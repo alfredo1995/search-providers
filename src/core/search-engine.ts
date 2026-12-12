@@ -496,12 +496,60 @@ export class SearchEngine {
   async healthCheck(inventory?: Awaited<ReturnType<SearchEngine['getProvidersStatus']>>) {
     inventory ??= await this.getProvidersStatus();
     const legacy = !this.managed && !this.config.server.zeroCostOnly ? await this.providerManager.healthCheckAll() : undefined;
-    const healthyProviders = legacy?.filter(item => item.healthy).length ?? inventory.filter(item => item.healthy).length;
+    const legacyHealthy = legacy?.filter(item => item.healthy).length ?? 0;
     const providers = inventory.length;
     const eligibleProviders = inventory.filter(item => item.eligible).length;
-    const status = providers > 0 && healthyProviders === providers ? 'healthy'
-      : healthyProviders || eligibleProviders ? 'degraded' : 'unhealthy';
-    return { status, providers, healthyProviders, eligibleProviders, timestamp: new Date() };
+    const inventoryHealthy = inventory.filter(item => item.healthy).length;
+    const eligibleHealthy = inventory.filter(item => item.eligible && item.healthy).length;
+    const costBlocked = inventory.filter(item => item.status === 'cost_blocked').length;
+    const unconfigured = inventory.filter(item => item.status === 'unconfigured').length;
+    const unimplemented = inventory.filter(item => item.status === 'unimplemented').length;
+    const disabled = inventory.filter(item => item.status === 'disabled').length;
+    const hasWebSearch = inventory.some(item => item.eligible && item.healthy && item.category === 'search');
+    const webSearchHealthy = inventory.filter(item => item.eligible && item.healthy && item.category === 'search').length;
+    const webSearchEligible = inventory.filter(item => item.eligible && item.category === 'search').length;
+
+    let status: 'healthy' | 'degraded' | 'unhealthy' | 'unknown';
+
+    if (legacy !== undefined) {
+      if (legacyHealthy === providers && providers > 0) {
+        status = 'healthy';
+      } else if (legacyHealthy > 0 || eligibleProviders > 0) {
+        status = 'degraded';
+      } else {
+        status = 'unhealthy';
+      }
+    } else {
+      if (eligibleProviders === 0) {
+        status = 'unknown';
+      } else if (webSearchEligible > 0 && webSearchHealthy === 0) {
+        status = 'unhealthy';
+      } else if (eligibleHealthy === eligibleProviders && hasWebSearch) {
+        status = 'healthy';
+      } else if (eligibleHealthy >= Math.max(1, Math.ceil(eligibleProviders * 0.5)) && hasWebSearch) {
+        status = 'healthy';
+      } else if (eligibleHealthy > 0) {
+        status = 'degraded';
+      } else {
+        status = 'unhealthy';
+      }
+    }
+
+    return {
+      status,
+      providers,
+      healthyProviders: legacy !== undefined ? legacyHealthy : inventoryHealthy,
+      eligibleProviders,
+      eligibleHealthy,
+      costBlocked,
+      unconfigured,
+      unimplemented,
+      disabled,
+      hasWebSearch,
+      webSearchHealthy,
+      webSearchEligible,
+      timestamp: new Date()
+    };
   }
 
   async getMetrics(consumer?: string) {
