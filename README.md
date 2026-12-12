@@ -1,6 +1,6 @@
-# Free Search Hub
+# SEARCH PROVIDERS
 
-O Free Search Hub é um motor de pesquisa e descoberta da web para aplicações. Ele recebe consultas por uma API HTTP autenticada ou pela biblioteca TypeScript, seleciona provedores conforme a consulta e centraliza cache, cotas, histórico e métricas. Projetos de descoberta também podem buscar, classificar e revalidar fontes ao longo do tempo. 
+O SEARCH PROVIDERS é um motor de pesquisa e descoberta da web para aplicações. Ele recebe consultas por uma API HTTP autenticada ou pela biblioteca TypeScript, seleciona provedores conforme a consulta e centraliza cache, cotas, histórico e métricas. Projetos de descoberta também podem buscar, classificar e revalidar fontes ao longo do tempo.
 
 [Painel em produção](https://search-providers.ag7.workers.dev) · [Guia de operação](./OPERACAO.md) · [Estado operacional](./PROJECT_STATUS.md)
 
@@ -52,6 +52,12 @@ flowchart LR
 ```
 
 O armazenamento do Hub conserva configurações, cache, cotas, histórico de pesquisas, projetos, execuções e fontes. O Usage Monitor reúne consumo, limites, renovações, alertas e custos registrados por serviço ou projeto. [Usage Monitor](./USAGE_MONITOR.md)
+
+## Conectar uma aplicação
+
+Entre em [Minha conta](https://search-providers.ag7.workers.dev/account) e abra **Como conectar** para testar a sessão ou chave e executar uma primeira pesquisa. Use `SEARCH_HUB_URL` e `SEARCH_HUB_API_KEY` para Senha Freeroll Poker e Auto Job. Os exemplos para novas aplicações usam `SEARCH_PROVIDERS_URL` e `SEARCH_PROVIDERS_API_KEY`. O painel só confirma atividade externa depois de receber uma pesquisa autenticada pela chave da aplicação.
+
+**Provedores** reúne o catálogo compartilhado e os provedores da conta. Há modalidades sem credencial e modalidades que exigem chave e validação do plano gratuito. O servidor cifra as chaves próprias com `BYOK_ENCRYPTION_KEY`. Ao operar outra instalação, configure um segredo aleatório persistente com pelo menos 32 caracteres fora do Git. O seletor de preferência aplica-se também às pesquisas do motor de descoberta vinculadas à conta.
 
 ## Tecnologias e módulos
 
