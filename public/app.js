@@ -38,7 +38,8 @@ const providerIcon = name => '<svg width="16" height="16" viewBox="0 0 24 24" fi
   'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + providerIcons[name] + '</svg>';
 const providerButton = (row, route, icon, title, disabled = false) => '<button type="button" class="btn provider-action" ' +
   'data-action="' + route + '" data-provider="' + esc(row.name) + '" aria-label="' + esc(title + ' · ' + row.name) +
-  '" title="' + esc(title) + '"' + (disabled ? ' disabled' : '') + '>' + providerIcon(icon) + '</button>';
+  '" title="' + esc(title) + '"' + (disabled ? ' disabled' : '') + '>' + providerIcon(icon) +
+  '<span class="provider-action-label">' + esc(title) + '</span></button>';
 
 const sectionFor = {
   runs: 'discovery',
@@ -153,7 +154,11 @@ class AdminPanel {
   }
 
   bind() {
-    document.querySelectorAll('#sidebar .nav-item, #sectionLinks a').forEach(link => link.addEventListener('click', event => {
+    document.querySelector('.skip-link').onclick = event => {
+      event.preventDefault();
+      id('pageTitle').focus();
+    };
+    document.querySelectorAll('#sidebar .nav-item, #sectionLinks a, .dashboard-intro a').forEach(link => link.addEventListener('click', event => {
       if (!this.adminUser || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       void this.navigate(link.hash.slice(1), true);
@@ -318,7 +323,8 @@ class AdminPanel {
     if (!id('view-' + view)?.classList.contains('view')) view = 'dashboard';
     const section = Object.hasOwn(sectionFor, view) ? sectionFor[view] : view;
     const active = document.querySelector('.nav-item[data-view="' + section + '"]');
-    const group = id('sectionLinks').querySelector('[data-section="' + (view === 'usage-overview' ? 'usage-services' : section) + '"]');
+    const groupSection = view === 'usage-overview' ? 'usage-services' : view === 'sources' ? 'discovery' : section;
+    const group = id('sectionLinks').querySelector('[data-section="' + groupSection + '"]');
     const title = view === section ? active : group.querySelector('a[href="#' + view + '"]');
     this.view = view;
     if (location.hash !== '#' + view) history[userAction ? 'pushState' : 'replaceState'](null, '', '#' + view);

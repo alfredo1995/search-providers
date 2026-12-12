@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FREE SEARCH HUB - Painel Administrativo</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css?v=9">
-  <link rel="stylesheet" href="/usage.css?v=2">
+  <link rel="stylesheet" href="/styles.css?v=10">
+  <link rel="stylesheet" href="/usage.css?v=3">
   <script src="/theme.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#pageTitle">Ir para o conteúdo</a>
   <div class="app">
     <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
@@ -29,7 +30,7 @@
         </button>
       </div>
       <nav class="sidebar-nav" aria-label="Navegação principal">
-        <div class="nav-group"><p>Visão geral</p>
+        <div class="nav-group">
         <a href="#dashboard" class="nav-item active" data-view="dashboard">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="3" y="3" width="7" height="7"></rect>
@@ -41,6 +42,7 @@
         </a>
         </div>
         <div class="nav-group"><p>Pesquisa</p>
+        <a href="#search-tester" class="nav-item" data-view="search-tester"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><span>Testador de pesquisa</span></a>
         <a href="#providers" class="nav-item" data-view="providers">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="2" y="2" width="20" height="20" rx="2"></rect>
@@ -64,9 +66,8 @@
           </svg>
           <span>Fallback</span>
         </a>
-        <a href="#search-tester" class="nav-item" data-view="search-tester"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><span>Testador de pesquisa</span></a>
         </div>
-        <div class="nav-group"><p>Discovery</p>
+        <div class="nav-group"><p>Descoberta</p>
         <a href="#discovery" class="nav-item" data-view="discovery">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"></circle>
@@ -132,29 +133,34 @@
         </div>
         <div class="top-bar-right">
           <button type="button" class="btn btn-secondary btn-sm theme-toggle" data-theme-toggle>Tema</button>
-          <div class="connection-status" id="connectionStatus">
+          <div class="connection-status" id="connectionStatus" role="status" aria-label="Estado do Hub">
             <span class="status-indicator" id="statusIndicator"></span>
             <span class="status-text" id="statusText">Consultando</span>
           </div>
           <div class="api-key-display" id="apiKeyDisplay">
             <span class="key-label">Chave de consumo</span>
             <code class="key-value" id="keyValue">Não configurada</code>
-            <button class="btn btn-secondary btn-sm" id="copyKeyBtn" title="Copiar API Key">Copiar</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="copyKeyBtn" aria-label="Copiar chave de consumo">Copiar chave</button>
           </div>
         </div>
       </header>
-      <nav class="section-links hub-actions" id="sectionLinks" aria-label="Páginas relacionadas">
+      <nav class="section-links" id="sectionLinks" aria-label="Páginas relacionadas" hidden>
         <div class="hub-actions" data-section="quotas" hidden>
+          <a href="#quotas">Cotas</a>
           <a href="#usage-renewals">Renovação de Cotas</a>
         </div>
         <div class="hub-actions" data-section="usage-services" hidden>
+          <a href="#usage-overview">Consumo global</a>
+          <a href="#usage-services">Serviços</a>
           <a href="#usage-history">Histórico de Consumo</a>
           <a href="#usage-alerts">Alertas</a>
           <a href="#usage-billing">Custos e Planos</a>
           <a href="#usage-optimizer">Otimização de Recursos</a>
         </div>
         <div class="hub-actions" data-section="discovery" hidden>
+          <a href="#discovery">Projetos</a>
           <a href="#runs">Execuções</a>
+          <a href="#sources">Fontes</a>
         </div>
       </nav>
       <p id="viewLoading" class="view-loading" role="status" hidden>Carregando dados…</p>
@@ -165,6 +171,16 @@
 
       <!-- View: Dashboard -->
       <section class="view active" id="view-dashboard" data-view="dashboard">
+        <div class="dashboard-intro">
+          <div>
+            <h2>Atividade do Hub</h2>
+            <p>Acompanhe pesquisas, fontes e disponibilidade dos provedores.</p>
+          </div>
+          <div class="hub-actions">
+            <a class="btn btn-secondary" href="#sources">Ver fontes</a>
+            <a class="btn btn-primary" href="#search-tester">Testar pesquisa</a>
+          </div>
+        </div>
         <div class="metrics-grid">
           <div class="metric-card"><div class="metric-info">
             <span class="metric-value" id="metricSearchesToday">—</span><span class="metric-label">Pesquisas hoje</span>
@@ -186,18 +202,6 @@
           </div></div>
         </div>
         <p class="help-text dashboard-history"><span id="metricTotalSearches">—</span> pesquisas no histórico · <span id="dashboardTotals"></span></p>
-        <div class="dashboard-layout">
-          <section class="card dashboard-card">
-            <div class="card-header"><h2>Operação de pesquisa</h2><a href="#quotas">Ver cotas</a></div>
-            <dl id="qualityMetrics" class="dashboard-details"></dl>
-            <details class="dashboard-quality"><summary>Qualidade dos resultados</summary><dl id="dashboardQuality" class="dashboard-details"></dl></details>
-          </section>
-          <section class="card dashboard-card">
-            <div class="card-header"><h2>Projetos e consumidores</h2><a href="#usage-projects">Ver clientes</a></div>
-            <ul id="dashboardProjects" class="dashboard-projects"></ul>
-          </section>
-        </div>
-
         <div class="card dashboard-card">
           <div class="card-header chart-header">
             <h2>Produtividade</h2>
@@ -221,6 +225,17 @@
               </table>
             </div>
           </details>
+        </div>
+        <div class="dashboard-layout">
+          <section class="card dashboard-card">
+            <div class="card-header"><h2>Operação de pesquisa</h2><a href="#quotas">Ver cotas</a></div>
+            <dl id="qualityMetrics" class="dashboard-details"></dl>
+            <details class="dashboard-quality"><summary>Qualidade dos resultados</summary><dl id="dashboardQuality" class="dashboard-details"></dl></details>
+          </section>
+          <section class="card dashboard-card">
+            <div class="card-header"><h2>Projetos e consumidores</h2><a href="#usage-projects">Ver clientes</a></div>
+            <ul id="dashboardProjects" class="dashboard-projects"></ul>
+          </section>
         </div>
 
       </section>
@@ -289,8 +304,8 @@
           </div>
           <form class="search-form" id="searchForm">
             <div class="form-group">
-              <label for="searchQuery">Consulta de Pesquisa</label>
-              <input type="text" id="searchQuery" placeholder="Digite sua consulta..." required>
+              <label for="searchQuery">O que você quer pesquisar?</label>
+              <input type="text" id="searchQuery" placeholder="Ex. documentação do Node.js" required>
             </div>
             <div class="form-row">
               <div class="form-group">
@@ -300,47 +315,50 @@
                 </select>
               </div>
               <div class="form-group">
-                <label for="searchMaxResults">Máx. Resultados</label>
+                <label for="searchMaxResults">Limite de resultados</label>
                 <input type="number" id="searchMaxResults" value="10" min="1" max="50">
-              </div>
-              <div class="form-group">
-                <label for="searchLanguage">Idioma</label>
-                <input type="text" id="searchLanguage" placeholder="pt" value="pt">
-              </div>
-              <div class="form-group">
-                <label for="searchRegion">Região</label>
-                <input type="text" id="searchRegion" placeholder="BR" value="BR">
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="searchSafeSearch">Safe Search</label>
-                <select id="searchSafeSearch">
-                  <option value="true">Ativado</option>
-                  <option value="false">Desativado</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="searchTimeRange">Período</label>
-                <select id="searchTimeRange">
-                  <option value="all">Todos</option>
-                  <option value="day">Último dia</option>
-                  <option value="week">Última semana</option>
-                  <option value="month">Último mês</option>
-                  <option value="year">Último ano</option>
-                </select>
               </div>
             </div>
             <div class="form-group" id="sourceField" hidden>
               <label for="searchSource">URL do feed ou sitemap</label>
               <input id="searchSource" type="url" placeholder="https://site.exemplo/feed.xml">
             </div>
+            <fieldset class="form-section">
+              <legend>Filtros da pesquisa</legend>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="searchLanguage">Idioma</label>
+                  <input type="text" id="searchLanguage" placeholder="pt" value="pt">
+                </div>
+                <div class="form-group">
+                  <label for="searchRegion">Região</label>
+                  <input type="text" id="searchRegion" placeholder="BR" value="BR">
+                </div>
+                <div class="form-group">
+                  <label for="searchSafeSearch">Filtro de conteúdo adulto</label>
+                  <select id="searchSafeSearch">
+                    <option value="true">Ativado</option>
+                    <option value="false">Desativado</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="searchTimeRange">Período</label>
+                  <select id="searchTimeRange">
+                    <option value="all">Todos</option>
+                    <option value="day">Último dia</option>
+                    <option value="week">Última semana</option>
+                    <option value="month">Último mês</option>
+                    <option value="year">Último ano</option>
+                  </select>
+                </div>
+              </div>
+            </fieldset>
             <button class="btn btn-primary" id="searchBtn">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
-              Executar Pesquisa
+              Executar pesquisa
             </button>
           </form>
           <div class="search-results" id="searchResults" style="display: none;">
@@ -458,12 +476,12 @@
             <div class="settings-section">
               <h3>Chaves de API</h3>
               <div class="form-group">
-                <label for="adminApiKey">Admin API Key</label>
+                  <label for="adminApiKey">Chave administrativa</label>
                 <div class="input-with-toggle">
                   <input type="password" id="adminApiKey" placeholder="Não configurada">
                   <button class="btn btn-secondary btn-sm" type="button" id="toggleAdminKey">Mostrar</button>
                 </div>
-                <p class="help-text">Chave necessária para operações administrativas (enable/disable providers)</p>
+                <p class="help-text">Usada para administrar provedores e configurações do Hub.</p>
               </div>
               <div class="form-group">
                 <label for="apiKey">Chave geral de consumo</label>
@@ -500,38 +518,50 @@
       <section class="view" id="view-discovery" data-view="discovery">
         <div class="card">
           <div class="card-header"><h2>Projetos de descoberta</h2></div>
-          <div class="hub-content">
-            <div id="discoveryProjects"></div>
-            <form id="discoveryForm" class="hub-form">
+          <div class="hub-content" id="discoveryProjects"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>Configurar projeto</h2></div>
+          <form id="discoveryForm" class="hub-form">
+            <fieldset class="form-section">
+              <legend>Identificação e frequência</legend>
               <div class="form-row">
                 <div class="form-group"><label for="projectId">Identificador</label><input id="projectId" pattern="[a-z0-9][a-z0-9\-]{0,63}" required></div>
                 <div class="form-group"><label for="projectTopic">Tema</label><input id="projectTopic" maxlength="500" required></div>
                 <div class="form-group"><label for="projectInterval">Intervalo em minutos</label><input id="projectInterval" type="number" min="5" max="43200" placeholder="Manual"></div>
                 <div class="form-group"><label for="projectMax">Máximo de fontes por execução</label><input id="projectMax" type="number" min="1" max="50" value="10" required></div>
               </div>
+            </fieldset>
+            <fieldset class="form-section">
+              <legend>Consultas e fontes</legend>
               <div class="form-row">
                 <div class="form-group"><label for="projectQueries">Consultas web, uma por linha</label><textarea id="projectQueries" rows="3"></textarea></div>
                 <div class="form-group"><label for="projectSeeds">Fontes, uma por linha</label><textarea id="projectSeeds" rows="3" placeholder="rss https://site.exemplo/feed.xml"></textarea><small>Tipos disponíveis: rss, atom, sitemap e html.</small></div>
               </div>
-              <label><input type="checkbox" id="projectAutoQueries"> Gerar e alternar consultas a partir do tema, das palavras-chave e das fontes</label>
+              <label class="form-check"><input type="checkbox" id="projectAutoQueries"> Gerar e alternar consultas a partir do tema, das palavras-chave e das fontes</label>
               <div class="form-row">
                 <div class="form-group"><label for="projectKeywords">Palavras-chave separadas por vírgulas</label><input id="projectKeywords"></div>
                 <div class="form-group"><label for="projectDomains">Domínios permitidos separados por vírgulas</label><input id="projectDomains"></div>
-                <div class="form-group"><label for="projectRelevance">Relevância mínima (0 a 1)</label><input id="projectRelevance" type="number" min="0" max="1" step="0.01" value="0"></div>
                 <div class="form-group"><label for="projectLanguage">Idioma</label><input id="projectLanguage" placeholder="pt-BR"></div>
                 <div class="form-group"><label for="projectConsumer">Identificador do consumidor</label><input id="projectConsumer" pattern="[a-z0-9][a-z0-9-]{0,63}"></div>
                 <div class="form-group"><label for="projectSearchProvider">Provedor de busca específico</label><input id="projectSearchProvider" pattern="[a-z0-9][a-z0-9-]{0,63}" placeholder="Seleção automática"></div>
               </div>
+            </fieldset>
+            <fieldset class="form-section">
+              <legend>Qualidade e verificação</legend>
               <div class="form-row">
+                <div class="form-group"><label for="projectRelevance">Relevância mínima (0 a 1)</label><input id="projectRelevance" type="number" min="0" max="1" step="0.01" value="0"></div>
                 <div class="form-group"><label for="projectMinQuality">Score mínimo (0 a 100)</label><input id="projectMinQuality" type="number" min="0" max="100"></div>
                 <div class="form-group"><label for="projectMonitor">Frequência mínima de verificação em minutos</label><input id="projectMonitor" type="number" min="15" max="43200"></div>
               </div>
-              <label><input type="checkbox" id="projectAdaptive"> Ajustar frequência com base nos resultados</label>
-              <label><input type="checkbox" id="projectPaused"> Projeto pausado</label>
+              <label class="form-check"><input type="checkbox" id="projectAdaptive"> Ajustar frequência com base nos resultados</label>
+              <label class="form-check"><input type="checkbox" id="projectPaused"> Projeto pausado</label>
+            </fieldset>
+            <div class="hub-actions">
               <button class="btn btn-primary" id="saveProject">Salvar projeto</button>
               <button class="btn btn-secondary" type="reset">Novo</button>
-            </form>
-          </div>
+            </div>
+          </form>
         </div>
       </section>
       <section class="view" id="view-sources" data-view="sources">
@@ -593,6 +623,6 @@
   </dialog>
 
   <script src="/usage.js?v=3"></script>
-  <script src="/app.js?v=9"></script>
+  <script src="/app.js?v=10"></script>
 </body>
 </html>

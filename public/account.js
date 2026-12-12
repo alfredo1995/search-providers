@@ -236,26 +236,60 @@ async function loadAccount() {
 }
 
 const viewTitles = { dashboard: 'Dashboard', sources: 'Fontes', discovery: 'Descoberta', providers: 'Provedores', connect: 'Como conectar', account: 'Minha conta' };
+const accountNavigation = [...document.querySelectorAll('.account-nav .nav-item')];
+const smallScreen = matchMedia('(max-width: 1024px)');
+function toggleAccountNavigation(open, restoreFocus = false) {
+  id('accountSidebar').classList.toggle('open', open);
+  id('accountMenuToggle').setAttribute('aria-expanded', String(open));
+  id('accountBackdrop').hidden = !open;
+  id('accountMain').inert = open;
+  if (open) id('accountMenuClose').focus();
+  else if (restoreFocus) id('accountMenuToggle').focus();
+}
+
 function showView(name) {
   document.querySelectorAll('.account-main .view').forEach(view => view.classList.toggle('active', view.id === 'view-' + name));
-  document.querySelectorAll('.account-nav .nav-item').forEach(item => item.classList.toggle('active', item.dataset.nav === name));
+  for (const item of accountNavigation) {
+    const current = item.dataset.nav === name;
+    item.classList.toggle('active', current);
+    if (current) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
   id('accountPageTitle').textContent = viewTitles[name] ?? 'Dashboard';
-  id('accountSidebar').classList.remove('open');
-  id('accountMenuToggle').setAttribute('aria-expanded', 'false');
+  toggleAccountNavigation(false);
+  window.scrollTo(0, 0);
 }
-for (const link of document.querySelectorAll('.account-nav .nav-item')) {
+function openAccountView(name) {
+  const link = accountNavigation.find(item => item.dataset.nav === name);
+  if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+  showView(name);
+  id('accountPageTitle').focus({ preventScroll: true });
+}
+function showLinkedAccountView() {
+  showView(accountNavigation.find(link => link.hash === location.hash)?.dataset.nav ?? 'dashboard');
+}
+for (const link of accountNavigation) {
   link.addEventListener('click', event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    showView(link.dataset.nav);
+    openAccountView(link.dataset.nav);
   });
 }
 for (const button of document.querySelectorAll('[data-goto]')) {
-  button.addEventListener('click', () => showView(button.dataset.goto));
+  button.addEventListener('click', () => openAccountView(button.dataset.goto));
 }
-id('accountMenuToggle').addEventListener('click', () => {
-  const open = id('accountSidebar').classList.toggle('open');
-  id('accountMenuToggle').setAttribute('aria-expanded', String(open));
+document.querySelector('.skip-link').onclick = event => {
+  event.preventDefault();
+  id('accountPageTitle').focus();
+};
+id('accountMenuToggle').onclick = () => toggleAccountNavigation(true);
+id('accountMenuClose').onclick = id('accountBackdrop').onclick = () => toggleAccountNavigation(false, true);
+smallScreen.addEventListener('change', () => toggleAccountNavigation(false));
+window.addEventListener('hashchange', showLinkedAccountView);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && id('accountSidebar').classList.contains('open')) toggleAccountNavigation(false, true);
 });
+showLinkedAccountView();
 id('accountSourcesMore').addEventListener('click', () => { void loadSources(sourcesState.projectId, true); });
 
 id('accountLogout').onclick = async () => {
