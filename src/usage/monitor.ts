@@ -216,6 +216,11 @@ export class UsageMonitor {
       : data.sync?.state ?? (usable ? 'operational' : 'unavailable') };
   }
 
+  schedulerStatus() {
+    const cron = this.cycles.find(cycle => cycle.trigger === 'cron');
+    return { lastCronAt: cron?.at ?? null, recentFailures: cron?.failed.length ?? 0 };
+  }
+
   async overview() {
     const services = await this.views({});
     const quotas = services.flatMap(service => service.quotas.map(row => ({ ...row, service: service.id })));

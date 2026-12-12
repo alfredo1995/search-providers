@@ -54,10 +54,10 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
   abstract normalizeResults(rawResults: unknown[]): SearchResult[];
   abstract validateResult(result: SearchResult): boolean;
 
-  protected async callMcpTool(url: string, name: string, args: Record<string, unknown>) {
+  protected async callMcpTool(url: string, name: string, args: Record<string, unknown>, headers?: Record<string, string>) {
     const response = await this.makeRequest<string | McpToolResponse>('post', url, {
       jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args },
-    }, undefined, { Accept: 'application/json, text/event-stream' });
+    }, undefined, { Accept: 'application/json, text/event-stream', ...headers });
     const message = typeof response === 'string' ? response.split(/\r?\n\r?\n/).flatMap(event => {
       const data = event.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n');
       return data ? [JSON.parse(data) as McpToolResponse] : [];

@@ -107,7 +107,7 @@ export interface DiscoveryFeedback {
 }
 
 type ScheduledProject = DiscoveryProject & { nextRun?: string; cycles?: number };
-interface DiscoveryState {
+export interface DiscoveryState {
   projects: ScheduledProject[];
   sources: DiscoveredSource[];
   runs: DiscoveryRun[];

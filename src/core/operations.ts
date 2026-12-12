@@ -9,6 +9,7 @@ export interface ProviderAttempt {
   latencyMs?: number;
   usefulResults?: number;
   sourceError?: boolean;
+  credentialScope?: 'personal';
 }
 
 export interface SearchExecution {
@@ -17,8 +18,10 @@ export interface SearchExecution {
   query: string;
   requestedProvider: string;
   provider?: string;
+  credentialScope?: 'personal';
   consumer?: string;
   project?: string;
+  channel?: 'external' | 'dashboard' | 'discovery';
   results: number;
   beforeDeduplication: number;
   latencyMs: number;
@@ -52,6 +55,11 @@ export interface ProviderObservation {
 }
 
 export type ProviderOverrides = Partial<Pick<ProviderConfig, 'enabled' | 'priority' | 'apiKey' | 'actorId' | 'dailyQuota' | 'monthlyQuota' | 'freeOnly'>>;
+export type ProviderPreference = 'automatic' | 'prefer_personal' | 'prefer_shared' | 'personal_only';
+export interface PersonalProvider {
+  encryptedKey?: string;
+  enabled: boolean;
+}
 export interface ManagedSettings {
   apiKey?: string;
   adminApiKey?: string;
@@ -63,12 +71,16 @@ export interface ManagedSettings {
     id: string;
     label: string;
     tokenHash?: string;
+    keyHint?: string;
+    previousTokenHashes?: string[];
     createdAt: string;
     validationKey?: { tokenHash: string; expiresAt: number };
     password?: { salt: string; hash: string };
     paused?: boolean;
     removedAt?: string;
     dailySearchLimit?: number;
+    providerPreference?: ProviderPreference;
+    personalProviders?: Record<string, PersonalProvider>;
   }>;
 }
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SQLiteStorageManager, type SQLiteDatabase, type SqlParameter } from '@/storage';
+import type { RecoverySnapshot } from './recovery';
 
 interface SqlCursor {
   toArray(): Record<string, SqlParameter>[];
@@ -54,12 +55,47 @@ export class WorkerStorage extends SQLiteStorageManager {
       );
       CREATE TABLE IF NOT EXISTS imports (id INTEGER PRIMARY KEY CHECK (id = 1));
       CREATE TABLE IF NOT EXISTS activation (id INTEGER PRIMARY KEY CHECK (id = 1));
+      CREATE TABLE IF NOT EXISTS legacy_recovery (id INTEGER PRIMARY KEY CHECK (id = 1));
     `);
   }
 
   hasImport() { return this.object.sql.exec('SELECT id FROM imports').toArray().length > 0; }
   isActive() { return this.object.sql.exec('SELECT id FROM activation').toArray().length > 0; }
   activate() { this.object.sql.exec('INSERT OR IGNORE INTO activation VALUES (1)'); }
+
+  hasRecoveredLegacy() { return this.object.sql.exec('SELECT id FROM legacy_recovery').toArray().length > 0; }
+
+  recoverySnapshot(): RecoverySnapshot {
+    const sql = this.object.sql;
+    const now = Date.now();
+    const parts = new Map<string, { key: string; value: string; expires_at: number }>();
+    for (const row of sql.exec('SELECT key, value, expires_at FROM managed_state WHERE expires_at > ? ORDER BY key, part', now).toArray()) {
+      const key = String(row.key);
+      const entry = parts.get(key) ?? { key, value: '', expires_at: Number(row.expires_at) };
+      entry.value += String(row.value);
+      parts.set(key, entry);
+    }
+    const counters = sql.exec(`SELECT key, value, expires_at, created_at, updated_at FROM quota_usage
+      WHERE expires_at > ? AND (key LIKE 'quota:%' OR key LIKE 'account:searches:%')`, now).toArray().map(row => ({
+      key: String(row.key), value: String(row.value), expires_at: Number(row.expires_at),
+      created_at: Number(row.created_at), updated_at: Number(row.updated_at),
+    }));
+    return { state: [...parts.values()], counters };
+  }
+
+  restoreLegacy(data: RecoverySnapshot) {
+    this.object.transactionSync(() => {
+      if (this.hasRecoveredLegacy()) throw new Error('Recuperação já aplicada');
+      const sql = this.object.sql;
+      for (const row of data.state) this.putManaged(row.key, row.value, row.expires_at);
+      for (const row of data.counters) {
+        sql.exec(`INSERT INTO quota_usage (key, value, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at, updated_at = excluded.updated_at`,
+        row.key, row.value, row.expires_at, row.created_at, row.updated_at);
+      }
+      sql.exec('INSERT INTO legacy_recovery VALUES (1)');
+    });
+  }
 
   private putManaged(key: string, value: string, expiresAt: number) {
     const sql = this.object.sql;

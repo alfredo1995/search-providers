@@ -18,6 +18,17 @@ for (const [dimension, label] of Object.entries(dimensions)) {
 }
 const toList = value => value.split(',').map(item => item.trim()).filter(Boolean);
 const localDate = value => new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+const dateOrEmpty = value => value ? localDate(value) : 'Sem registro';
+const providerLabels = {
+  duckduckgo: 'DuckDuckGo', firecrawl: 'Firecrawl', contextdev: 'Context.dev', exa: 'Exa', parallel: 'Parallel',
+  youcom: 'You.com', hackernews: 'Hacker News', langsearch: 'LangSearch', socialcrawl: 'SocialCrawl',
+  tavily: 'Tavily', apish: 'API.SH', rss: 'RSS', atom: 'Atom', sitemap: 'Sitemap',
+};
+const providerLabel = name => providerLabels[name] ?? name;
+const providerStatus = { available: 'Operacional', untested: 'A validar', stale: 'Validação antiga', disabled: 'Desativado',
+  cost_blocked: 'Bloqueado por custo', unconfigured: 'Sem configuração', unimplemented: 'Sem adaptador',
+  temporary_error: 'Temporariamente indisponível', quota_exhausted: 'Cota esgotada', circuit_open: 'Em recuperação',
+  auth_error: 'Falha de autenticação', operational_error: 'Falha operacional', empty: 'Sem resultados' };
 
 function status(message) {
   id('accountStatus').textContent = message;
@@ -150,33 +161,146 @@ async function loadProviders() {
   const list = id('accountProviders');
   list.replaceChildren();
   try {
-    const data = await api('/api/providers');
+    const [data, own] = await Promise.all([api('/api/providers'), api('/api/account/providers')]);
     const providers = data.providers ?? [];
-    const available = providers.filter(provider => provider.eligible);
+    const available = providers.filter(provider => provider.healthy);
     summary.textContent = providers.length
       ? `${available.length} de ${providers.length} provedores disponíveis para sua conta`
       : 'Nenhum provedor disponível para sua conta no momento.';
     for (const provider of providers) {
       const item = document.createElement('li');
       const label = document.createElement('span');
-      label.textContent = provider.name + (provider.category ? ` · ${provider.category}` : '');
+      label.textContent = providerLabel(provider.name);
       const badge = document.createElement('span');
-      badge.className = 'badge ' + (provider.eligible ? 'success' : 'warning');
-      badge.textContent = provider.eligible ? 'Disponível' : 'Indisponível';
+      badge.className = 'badge ' + (provider.healthy ? 'success' : 'warning');
+      badge.textContent = providerStatus[provider.status] ?? provider.status;
       item.append(label, badge);
       list.append(item);
     }
+    renderPersonalProviders(own);
   } catch {
     summary.textContent = 'Não foi possível carregar os provedores da sua conta.';
   }
 }
 
-async function loadDashboardChart() {
+let personalState = { providers: [], modes: {} };
+const editor = id('personalProviderForm');
+const selection = id('personalProvider');
+const personalInput = id('personalApiKey');
+function configureProviderEditor() {
+  const name = selection.value;
+  const mode = personalState.modes[name];
+  const existing = personalState.providers.find(row => row.provider === name);
+  id('personalKeyField').hidden = mode === 'none' || !personalState.canStoreKeys;
+  id('personalSourceField').hidden = !['rss', 'atom', 'sitemap'].includes(name);
+  id('personalProviderHelp').textContent = mode === 'none' ? 'Ativação direta sem chave. O teste consome uma pesquisa.'
+    : existing?.hasKey ? 'Deixe a chave em branco para usar a credencial salva no teste. Cada teste consome uma pesquisa.'
+      : 'Use uma chave da modalidade gratuita. Cada teste consome uma pesquisa.';
+  id('testPersonalProvider').disabled = !name;
+  id('savePersonalProvider').disabled = !name;
+}
+function renderPersonalProviders(own) {
+  personalState = own;
+  id('providerPreference').value = own.preference;
+  const prior = selection.value;
+  selection.replaceChildren(...Object.entries(own.modes).filter(([, mode]) => own.canStoreKeys || mode !== 'required')
+    .map(([value]) => new Option(providerLabel(value), value)));
+  if (Array.from(selection.options).some(option => option.value === prior)) selection.value = prior;
+  configureProviderEditor();
+  const list = id('personalProviders');
+  list.replaceChildren();
+  if (!own.providers.length) {
+    const item = document.createElement('li');
+    item.textContent = 'Você ainda não adicionou um provedor.';
+    list.append(item);
+  }
+  for (const row of own.providers) {
+    const item = document.createElement('li');
+    const detail = document.createElement('div');
+    const daily = row.quota?.daily;
+    const title = document.createElement('strong');
+    title.textContent = providerLabel(row.provider);
+    const note = document.createElement('small');
+    note.className = 'help-text';
+    note.textContent = [
+      !row.enabled ? 'Desativado' : row.available ? 'Operacional' : 'Em validação',
+      daily ? `${daily.used} de ${daily.limit ?? 'cota livre'} tentativas hoje` : null,
+      daily?.resetAt ? `renova às ${localDate(daily.resetAt)}` : null,
+      row.lastSeen ? `última atividade em ${localDate(row.lastSeen)}` : null,
+      row.lastError ? `último erro: ${row.lastError}` : null,
+    ].filter(Boolean).join(' · ');
+    detail.append(title, note);
+    const actions = document.createElement('div');
+    actions.className = 'hub-actions';
+    for (const [action, label] of [['edit', 'Testar ou atualizar'], ['toggle', row.enabled ? 'Desativar' : 'Ativar'], ['remove', 'Remover']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-secondary btn-sm';
+      button.textContent = label;
+      button.onclick = async () => {
+        if (action === 'edit') {
+          id('personalProviderEditor').open = true;
+          selection.value = row.provider;
+          personalInput.value = '';
+          configureProviderEditor();
+          selection.focus();
+          return;
+        }
+        if (action === 'remove' && !window.confirm('Remover este provedor e a credencial salva?')) return;
+        button.disabled = true;
+        try {
+          renderPersonalProviders(await api('/api/account/providers/' + row.provider,
+            action === 'remove' ? { remove: true } : { enabled: !row.enabled }, 'PUT'));
+          status('Provedor atualizado.');
+        } catch (error) { status(error.message); button.disabled = false; }
+      };
+      actions.append(button);
+    }
+    item.append(detail, actions);
+    list.append(item);
+  }
+}
+selection.onchange = () => { personalInput.value = ''; configureProviderEditor(); };
+id('providerPreference').onchange = async event => {
+  try {
+    const result = await api('/api/account/provider-preference', { preference: event.target.value }, 'PUT');
+    personalState.preference = result.preference;
+    status('Preferência de pesquisa salva.');
+  } catch (error) { status(error.message); event.target.value = personalState.preference; }
+};
+editor.onsubmit = async event => {
+  event.preventDefault();
+  const output = id('personalProviderResult');
+  const button = id('savePersonalProvider');
+  button.disabled = true;
+  try {
+    const data = await api('/api/account/providers/' + selection.value, { apiKey: personalInput.value || undefined, enabled: true }, 'PUT');
+    personalInput.value = '';
+    renderPersonalProviders(data);
+    output.textContent = 'Provedor salvo.';
+  } catch (error) { output.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+id('testPersonalProvider').onclick = async event => {
+  const button = event.target;
+  const output = id('personalProviderResult');
+  button.disabled = true;
+  output.textContent = 'Consultando provedor…';
+  try {
+    const result = await api('/api/account/providers/' + selection.value + '/test', {
+      apiKey: personalInput.value || undefined, sourceUrl: id('personalSourceUrl').value || undefined,
+    }, 'POST');
+    output.textContent = result.success ? `${result.count} resultados em ${result.latencyMs} ms.`
+      : result.reason ?? 'Conexão recebida sem resultados úteis.';
+  } catch (error) { output.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+
+function loadDashboardChart(metrics) {
   const chart = id('accountDailyChart');
   const empty = id('accountDailyEmpty');
   chart.replaceChildren();
   try {
-    const metrics = await api('/api/metrics');
     const daily = (metrics.aggregates?.daily ?? []).slice(-14);
     empty.hidden = daily.length > 0;
     const max = Math.max(1, ...daily.map(row => row.searches));
@@ -202,6 +326,130 @@ async function loadDashboardChart() {
   }
 }
 
+const apiBase = 'https://search-providers.ag7.workers.dev';
+let accountProject;
+let connectionChecked = '';
+const queryBody = '{"query":"TypeScript official documentation","options":{"maxResults":5}}';
+const webExample = [
+  'async function search(base, key) {',
+  '  const response = await fetch(base + "/api/search", {',
+  '    method: "POST",',
+  '    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },',
+  '    body: JSON.stringify(' + queryBody + '),',
+  '  });',
+  '  if (!response.ok) throw new Error("HTTP " + response.status);',
+  '  return response.json();',
+  '}',
+];
+const integrationExamples = {
+  env: [
+    'SEARCH_PROVIDERS_URL=' + apiBase, 'SEARCH_PROVIDERS_API_KEY=SUA_CHAVE', '',
+    '# Nomes usados pelo Auto Job e Senha Freeroll Poker',
+    'SEARCH_HUB_URL=' + apiBase, 'SEARCH_HUB_API_KEY=SUA_CHAVE',
+  ],
+  curl: [
+    'curl -X POST ' + apiBase + '/api/search \\',
+    '  -H "Authorization: Bearer $SEARCH_PROVIDERS_API_KEY" \\',
+    '  -H "Content-Type: application/json" \\',
+    "  --data '" + queryBody + "'",
+  ],
+  js: [...webExample, '', 'await search("' + apiBase + '", chaveDoServidor);'],
+  ts: webExample.map((line, index) => index === 0 ? 'async function search(base: string, key: string) {' : line)
+    .concat(['', 'await search("' + apiBase + '", chaveDoServidor);']),
+  node: [...webExample, '', 'const base = process.env.SEARCH_PROVIDERS_URL || "' + apiBase + '";',
+    'const key = process.env.SEARCH_PROVIDERS_API_KEY;', 'if (!key) throw new Error("Configure SEARCH_PROVIDERS_API_KEY");',
+    'console.log(await search(base, key));'],
+  python: ['import json, os', 'from urllib.request import Request, urlopen', '',
+    'request = Request("' + apiBase + '/api/search",', '    data=json.dumps(' + queryBody + ').encode(),',
+    '    headers={"Authorization": "Bearer " + os.environ["SEARCH_PROVIDERS_API_KEY"],',
+    '             "Content-Type": "application/json"}, method="POST")', 'with urlopen(request) as response:', '    print(json.load(response))'],
+  csharp: ['using System.Net.Http.Headers;', 'using System.Net.Http.Json;', '', 'using var client = new HttpClient();',
+    'var key = Environment.GetEnvironmentVariable("SEARCH_PROVIDERS_API_KEY");',
+    'client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);',
+    'using var response = await client.PostAsJsonAsync("' + apiBase + '/api/search",',
+    '    new { query = "TypeScript official documentation", options = new { maxResults = 5 } });',
+    'response.EnsureSuccessStatusCode();', 'Console.WriteLine(await response.Content.ReadAsStringAsync());'],
+};
+const renderExample = () => { id('integrationCode').textContent = integrationExamples[id('integrationLanguage').value].join('\n'); };
+id('integrationLanguage').onchange = renderExample;
+renderExample();
+id('copyIntegration').onclick = async () => {
+  try { await navigator.clipboard.writeText(id('integrationCode').textContent); status('Exemplo copiado.'); }
+  catch { status('Selecione o exemplo para copiar.'); }
+};
+id('generateAccountKey').onclick = async event => {
+  const button = event.target;
+  button.disabled = true;
+  try {
+    const data = await api('/api/account/key', {}, 'POST');
+    id('newAccountKey').value = data.apiKey;
+    id('newAccountKey').hidden = id('copyAccountKey').hidden = id('newAccountKeyMessage').hidden = false;
+    await loadAccount();
+  } catch (error) { status(error.message); }
+  finally { button.disabled = false; }
+};
+id('copyAccountKey').onclick = async () => {
+  try { await navigator.clipboard.writeText(id('newAccountKey').value); status('Chave copiada.'); }
+  catch { status('Selecione a chave para copiar.'); id('newAccountKey').select(); }
+};
+id('connectionCheck').onsubmit = async event => {
+  event.preventDefault();
+  const input = id('connectionKey');
+  const button = event.target.querySelector('button');
+  const output = id('connectionResult');
+  button.disabled = true;
+  output.textContent = 'Verificando conexão…';
+  try {
+    const result = await api('/api/account/connection', { apiKey: input.value || undefined }, 'POST');
+    connectionChecked = result.authentication === 'api_key' ? 'Chave autenticada neste painel' : 'Sessão autenticada neste painel';
+    output.textContent = [connectionChecked, result.consumer, result.quota.remaining + ' pesquisas restantes',
+      (result.searchReady ? 'Motor com provedores elegíveis' : 'Sem provedores elegíveis para pesquisa web'),
+      'Permissões: pesquisa, métricas, fontes e descoberta'].join(' · ');
+  } catch (error) { output.textContent = error.message; }
+  finally { input.value = ''; button.disabled = false; }
+};
+id('integrationSearch').onsubmit = async event => {
+  event.preventDefault();
+  const button = event.target.querySelector('button');
+  const resultStatus = id('integrationSearchStatus');
+  const list = id('integrationSearchResults');
+  button.disabled = true;
+  resultStatus.textContent = 'Pesquisando…';
+  list.replaceChildren();
+  id('integrationResponse').hidden = true;
+  try {
+    const response = await api('/api/search', { query: id('integrationQuery').value, options: { maxResults: 5, bypassCache: true } }, 'POST');
+    const account = await api('/api/account');
+    const execution = response.execution;
+    const usage = Object.entries(response.usage ?? {}).filter(([, value]) => typeof value === 'number')
+      .map(([key, value]) => key + ' ' + value);
+    resultStatus.textContent = [providerLabel(response.provider), response.tookMs + ' ms',
+      response.results.length + ' resultados', (execution?.fallbacks ?? 0) + ' fallbacks', '1 pesquisa consumida',
+      account.quota.remaining + ' pesquisas restantes', ...usage].join(' · ');
+    for (const row of response.results) {
+      const item = document.createElement('li');
+      item.append(sourceLink(row));
+      list.append(item);
+    }
+    id('integrationJson').textContent = JSON.stringify(response, null, 2);
+    id('integrationResponse').hidden = false;
+    await loadAccount();
+  } catch (error) { resultStatus.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+
+function renderDefinitions(target, rows) {
+  target.replaceChildren(...rows.map(([label, value]) => {
+    const row = document.createElement('div');
+    const title = document.createElement('dt');
+    const description = document.createElement('dd');
+    title.textContent = label;
+    description.textContent = value;
+    row.append(title, description);
+    return row;
+  }));
+}
+
 async function loadAccount() {
   const account = await api('/api/account');
   id('accountTitle').textContent = account.label;
@@ -217,9 +465,41 @@ async function loadAccount() {
     ? 'Sem limite diário' : `${account.quota.used ?? 0} de ${account.quota.limit} hoje`;
   id('accountInfoReset').textContent = quotaReset;
   const project = account.project;
+  accountProject = project;
+  const { metrics, history: searches = [], sources } = account;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const todaySearches = metrics.aggregates?.daily?.find(row => row.date === today)?.searches ?? 0;
+  const successRate = metrics.totalSearches ? Math.round(metrics.successfulSearches / metrics.totalSearches * 100) + '%' : '—';
+  renderDefinitions(id('accountActivity'), [
+    ['Pesquisas hoje', todaySearches], ['Sem resultados', metrics.emptySearches], ['Falhas', metrics.failedSearches],
+    ['Taxa com resultados', successRate], ['Provedores utilizados', Object.keys(metrics.providerBreakdown ?? {}).map(providerLabel).join(', ') || 'Sem registro'],
+    ['Provedores compartilhados operacionais', account.sharedAvailable], ['Provedores próprios ativos', account.personalActive],
+    ['Fontes descobertas', sources?.total ?? 0], ['Fontes válidas', sources?.valid ?? 0], ['Última pesquisa', dateOrEmpty(searches[0]?.timestamp)],
+    ['Última descoberta', dateOrEmpty(sources?.lastDiscovery)], ['Próxima descoberta', project?.nextRun ? localDate(project.nextRun) : 'Manual ou pausada'],
+    ['Latência média', metrics.totalSearches ? Math.round(metrics.averageLatencyMs) + ' ms' : '—'],
+    ['Fallbacks', metrics.fallbacks], ['Custo registrado', account.cost ?? 'Sem valor informado'],
+  ]);
+  const historyList = id('accountHistory');
+  historyList.replaceChildren();
+  for (const row of searches.length ? searches : [{ query: 'Sem pesquisas registradas' }]) {
+    const item = document.createElement('li');
+    item.textContent = [row.query, row.provider && providerLabel(row.provider), row.timestamp && localDate(row.timestamp),
+      typeof row.results === 'number' && row.results + ' resultados'].filter(Boolean).join(' · ');
+    historyList.append(item);
+  }
+  renderDefinitions(id('connectionDetails'), [
+    ['Projeto', account.label], ['ID do consumidor', account.id], ['URL da API', apiBase],
+    ['Credencial', account.hasKey ? account.keyHint : 'Chave ainda não gerada'],
+    ['Conexão autenticada', connectionChecked || 'Use o teste de conexão'],
+    ['Pesquisa de teste no painel', dateOrEmpty(account.lastDashboardSearch)],
+    ['Aplicação externa', account.external ? account.external.active ? 'Ativa nos últimos 7 dias' : 'Integração registrada' : 'Aguardando chamada com chave da aplicação'],
+    ['Última chamada externa', dateOrEmpty(account.external?.at)], ['Última pesquisa', dateOrEmpty(searches[0]?.timestamp)],
+  ]);
+  id('generateAccountKey').hidden = account.hasKey;
   id('accountInfoStatus').textContent = !project ? 'Sem projeto de descoberta' : project.paused ? 'Descoberta pausada' : 'Descoberta ativa';
   id('accountRun').disabled = !project || project.paused;
-  await Promise.all([loadSources(project?.id), loadProviders(), loadDashboardChart()]);
+  loadDashboardChart(metrics);
+  await Promise.all([loadSources(project?.id), loadProviders()]);
   if (!project) return;
   for (const field of lists) projectForm.elements[field].value = project[field]?.join(', ') ?? '';
   for (const dimension of Object.keys(dimensions)) {
@@ -311,9 +591,12 @@ projectForm.onsubmit = async event => {
       return weight ? [[dimension, Number(weight)]] : [];
     }));
     const [type, url] = get('seed').split(/\s+/, 2);
+    const seed = type ? [{ type, url }] : [];
+    const initialSeed = accountProject?.seeds?.[0];
+    const seeds = initialSeed && initialSeed.type === type && initialSeed.url === url ? accountProject.seeds : seed;
     await api('/api/account/project', {
       ...values, topic: get('topic'), autoQueries: true, paused: fields.has('paused'), adaptiveSchedule: fields.has('adaptiveSchedule'), qualityWeights,
-      sourceTypes: get('sourceTypes') ? toList(get('sourceTypes')) : undefined, seeds: type ? [{ type, url }] : [],
+      sourceTypes: get('sourceTypes') ? toList(get('sourceTypes')) : undefined, seeds,
       intervalMinutes: Number(get('intervalMinutes')) || null, monitorMinutes: Number(get('monitorMinutes')) || undefined,
       minQuality: Number(get('minQuality')), maxResults: Number(get('maxResults')) || 10, webhookUrl: get('webhookUrl') || undefined,
     }, 'PUT');

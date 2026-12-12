@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Painel do projeto · FREE SEARCH HUB</title>
+  <title>Painel do projeto · SEARCH PROVIDERS</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/styles.css?v=10">
   <script src="/account.js?v=2" defer></script>
@@ -15,7 +15,7 @@
     <div class="sidebar-header">
       <div class="logo">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
-        FREE SEARCH HUB
+        SEARCH PROVIDERS
       </div>
       <button type="button" class="sidebar-toggle" id="accountMenuClose" aria-label="Fechar navegação">×</button>
     </div>
@@ -77,11 +77,19 @@
       </div>
       <p id="accountQuotaReset" class="help-text dashboard-history"></p>
       <div class="card">
+        <div class="card-header"><h2>Atividade e capacidade</h2></div>
+        <div class="card-body account-section"><dl class="account-info" id="accountActivity"></dl></div>
+      </div>
+      <div class="card">
         <div class="card-header"><h2>Pesquisas por dia</h2></div>
         <div class="card-body account-section">
           <p class="help-text" id="accountDailyEmpty" hidden>Sem pesquisas registradas ainda.</p>
           <div class="account-chart" id="accountDailyChart" aria-label="Pesquisas nos últimos dias"></div>
         </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>Últimas pesquisas</h2></div>
+        <div class="card-body account-section"><ul class="account-providers" id="accountHistory"></ul></div>
       </div>
       <div class="card">
         <div class="card-header">
@@ -114,14 +122,17 @@
     <section class="view" id="view-discovery">
       <div class="card">
         <div class="card-header"><h2>Configurar descoberta</h2></div>
-        <form id="accountProject" class="card-body account-section">
+        <form id="accountProject" class="card-body account-section" autocomplete="off">
           <fieldset class="form-section">
-            <legend>O que buscar</legend>
+            <legend>Configuração</legend>
             <div class="form-group"><label for="objective">Objetivo do projeto</label><input id="objective" name="topic" maxlength="500" required></div>
-            <p class="help-text">Separe valores múltiplos por vírgulas.</p>
+            <div class="form-group"><label for="keywords">Palavras-chave</label><input id="keywords" name="keywords" autocomplete="off" aria-describedby="keywordHint"><small id="keywordHint" class="help-text">Separe por vírgulas. O motor combina objetivo, palavras-chave, idiomas e sinônimos cadastrados.</small></div>
+            <div class="form-group"><label for="intervalMinutes">Frequência em minutos</label><input id="intervalMinutes" name="intervalMinutes" type="number" min="30" max="43200" placeholder="Manual"></div>
+          </fieldset>
+          <details class="form-section">
+            <summary>Configurações avançadas</summary>
             <div class="hub-form-grid">
               <div class="form-group"><label for="categories">Categorias</label><input id="categories" name="categories"></div>
-              <div class="form-group"><label for="keywords">Palavras-chave</label><input id="keywords" name="keywords"></div>
               <div class="form-group"><label for="negativeKeywords">Palavras-chave excluídas</label><input id="negativeKeywords" name="negativeKeywords"></div>
               <div class="form-group"><label for="relatedTerms">Sinônimos e outros idiomas</label><input id="relatedTerms" name="relatedTerms"></div>
               <div class="form-group"><label for="languages">Idiomas</label><input id="languages" name="languages" placeholder="pt-BR, en"></div>
@@ -131,11 +142,7 @@
               <div class="form-group"><label for="sourceTypes">Tipos de fonte</label><input id="sourceTypes" name="sourceTypes" placeholder="web, html, rss, atom, sitemap, api"></div>
               <div class="form-group"><label for="seed">Semente pública opcional</label><input id="seed" name="seed" placeholder="rss https://exemplo.org/feed.xml"></div>
             </div>
-          </fieldset>
-          <fieldset class="form-section">
-            <legend>Frequência e qualidade</legend>
             <div class="hub-form-grid">
-              <div class="form-group"><label for="intervalMinutes">Intervalo de descoberta em minutos</label><input id="intervalMinutes" name="intervalMinutes" type="number" min="30" max="43200" placeholder="Manual"></div>
               <div class="form-group"><label for="monitorMinutes">Intervalo mínimo de verificação em minutos</label><input id="monitorMinutes" name="monitorMinutes" type="number" min="15" max="43200" placeholder="Adaptativo"></div>
               <div class="form-group"><label for="minQuality">Score mínimo</label><input id="minQuality" name="minQuality" type="number" min="0" max="100" value="50"></div>
               <div class="form-group"><label for="maxResults">Máximo de fontes por busca</label><input id="maxResults" name="maxResults" type="number" min="1" max="50" value="10"></div>
@@ -147,7 +154,7 @@
             </details>
             <label class="form-check"><input type="checkbox" name="adaptiveSchedule" checked> Ajustar intervalos com base nos resultados</label>
             <label class="form-check"><input type="checkbox" name="paused"> Pausar descoberta</label>
-          </fieldset>
+          </details>
           <div class="hub-actions">
             <button class="btn btn-primary" type="submit">Salvar configuração</button>
             <button class="btn btn-secondary" id="accountRun" type="button" disabled>Executar agora</button>
@@ -159,11 +166,37 @@
 
     <section class="view" id="view-providers">
       <div class="card">
-        <div class="card-header"><h2>Provedores</h2></div>
+        <div class="card-header"><h2>Meus provedores</h2></div>
+        <div class="card-body account-section">
+          <label for="providerPreference">Preferência de pesquisa</label>
+          <select id="providerPreference">
+            <option value="automatic">Automático — recomendado</option>
+            <option value="prefer_personal">Priorizar meus provedores</option>
+            <option value="prefer_shared">Priorizar provedores compartilhados</option>
+            <option value="personal_only">Utilizar somente meus provedores</option>
+          </select>
+          <ul class="account-providers" id="personalProviders"></ul>
+          <details id="personalProviderEditor">
+            <summary>Adicionar ou atualizar provedor</summary>
+            <form id="personalProviderForm" class="account-section">
+              <div class="form-group"><label for="personalProvider">Provedor</label><select id="personalProvider" required></select></div>
+              <div class="form-group" id="personalKeyField"><label for="personalApiKey">API Key</label><input id="personalApiKey" type="password" autocomplete="new-password" maxlength="2048"></div>
+              <div class="form-group" id="personalSourceField" hidden><label for="personalSourceUrl">URL pública para o teste</label><input id="personalSourceUrl" type="url"></div>
+              <p class="help-text" id="personalProviderHelp"></p>
+              <div class="hub-actions">
+                <button class="btn btn-secondary" type="button" id="testPersonalProvider">Testar conexão</button>
+                <button class="btn btn-primary" type="submit" id="savePersonalProvider">Salvar provedor</button>
+              </div>
+              <p id="personalProviderResult" role="status"></p>
+            </form>
+          </details>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>Provedores compartilhados</h2></div>
         <div class="card-body account-section">
           <p id="accountProvidersSummary">Carregando os provedores disponíveis para sua conta…</p>
           <ul class="account-providers" id="accountProviders"></ul>
-          <p class="help-text">As chaves dos provedores ficam com o proprietário do Hub — sua aplicação não precisa configurar nenhuma chave de provedor. O Hub escolhe automaticamente um provedor disponível para cada pesquisa.</p>
         </div>
       </div>
     </section>
@@ -172,13 +205,37 @@
       <div class="card">
         <div class="card-header"><h2>Como conectar sua aplicação</h2></div>
         <div class="card-body account-section">
-          <ol class="account-steps">
-            <li><strong>Configure sua descoberta</strong> na seção Descoberta: objetivo, palavras-chave e, se quiser, uma semente pública (feed ou página). Salve a configuração.</li>
-            <li><strong>Execute a descoberta</strong> com “Executar agora” (ou agende um intervalo) para gerar fontes em Fontes.</li>
-            <li><strong>Receba a chave da sua aplicação</strong> com o proprietário do Hub. Ela não é exibida nesta tela por segurança — guarde-a nas variáveis de ambiente da sua aplicação, nunca no código.</li>
-            <li><strong>Chame a API</strong> com o cabeçalho <code>Authorization: Bearer &lt;sua-chave&gt;</code> em <code>POST /api/search</code>, <code>GET /api/sources</code>, <code>GET /api/metrics</code> e <code>POST /api/feedback</code>.</li>
-            <li><strong>Use os provedores já conectados</strong> listados na seção Provedores — nenhum cadastro de provedor é necessário da sua parte.</li>
-          </ol>
+          <dl class="account-info" id="connectionDetails"></dl>
+          <h3>Chave da aplicação</h3>
+          <p class="help-text">Guarde a chave nas variáveis de ambiente do servidor da aplicação.</p>
+          <button class="btn btn-secondary" id="generateAccountKey" type="button" hidden>Gerar chave</button>
+          <p id="newAccountKeyMessage" hidden>A chave está visível só agora. Copie e guarde-a antes de sair.</p>
+          <input id="newAccountKey" type="password" readonly aria-label="Nova chave da aplicação" hidden>
+          <button class="btn btn-secondary" id="copyAccountKey" type="button" hidden>Copiar chave</button>
+          <h3>Configuração</h3>
+          <label for="integrationLanguage">Exemplo para copiar</label>
+          <select id="integrationLanguage">
+            <option value="env">Variáveis de ambiente</option><option value="curl">cURL</option>
+            <option value="js">JavaScript</option><option value="ts">TypeScript</option><option value="node">Node.js</option>
+            <option value="python">Python</option><option value="csharp">C#</option>
+          </select>
+          <pre class="integration-code" id="integrationCode"></pre>
+          <button class="btn btn-secondary" id="copyIntegration" type="button">Copiar exemplo</button>
+          <h3>Testar conexão</h3>
+          <form id="connectionCheck" class="account-section">
+            <div class="form-group"><label for="connectionKey">Chave da aplicação (opcional)</label><input id="connectionKey" type="password" autocomplete="new-password" maxlength="180"></div>
+            <button class="btn btn-secondary" type="submit">Testar minha conexão</button>
+            <p id="connectionResult" role="status"></p>
+          </form>
+          <h3>Primeira pesquisa</h3>
+          <form id="integrationSearch" class="account-section">
+            <div class="form-group"><label for="integrationQuery">Consulta</label><input id="integrationQuery" required maxlength="500"></div>
+            <p class="help-text">Cada execução consome uma pesquisa da cota diária.</p>
+            <button class="btn btn-primary" type="submit">Executar teste</button>
+            <p id="integrationSearchStatus" role="status"></p>
+            <ul id="integrationSearchResults"></ul>
+            <details id="integrationResponse" hidden><summary>Resposta JSON</summary><pre class="integration-code" id="integrationJson"></pre></details>
+          </form>
         </div>
       </div>
     </section>
@@ -194,7 +251,7 @@
             <div><dt>Cota diária</dt><dd id="accountInfoQuota">—</dd></div>
             <div><dt>Renovação da cota</dt><dd id="accountInfoReset">—</dd></div>
           </dl>
-          <p class="help-text">A chave da sua aplicação é fornecida pelo proprietário do Hub e não é exibida nesta tela. Para trocar a senha desta conta ou obter a chave, fale com o proprietário.</p>
+          <button class="btn btn-secondary" data-goto="connect" type="button">Ver chave e integração</button>
         </div>
       </div>
     </section>

@@ -31,7 +31,7 @@ function adapt(request: FastifyRequest): HubRequest {
 export async function createServer(config?: Partial<AppConfig>): Promise<FastifyInstance> {
   const service = await createHubService(config);
   const server = Fastify({ logger: false, bodyLimit: 262144 });
-  const identities = new WeakMap<FastifyRequest, Pick<HubRequest, 'consumer' | 'session' | 'account'>>();
+  const identities = new WeakMap<FastifyRequest, Pick<HubRequest, 'consumer' | 'consumerToken' | 'session' | 'account'>>();
   server.addHook('onClose', service.close);
   await server.register(helmet, { contentSecurityPolicy: {
     directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:'], styleSrc: ["'self'", "'unsafe-inline'"] },
@@ -49,7 +49,7 @@ export async function createServer(config?: Partial<AppConfig>): Promise<Fastify
     const failure = service.authorize(adapted);
     if (failure) return reply.code(failure.status).send({ message: failure.message });
     if (adapted.consumer || adapted.session || adapted.account) {
-      identities.set(request, { consumer: adapted.consumer, session: adapted.session, account: adapted.account });
+      identities.set(request, { consumer: adapted.consumer, consumerToken: adapted.consumerToken, session: adapted.session, account: adapted.account });
     }
   });
   for (const [route, file] of Object.entries({

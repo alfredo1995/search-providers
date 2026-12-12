@@ -17,6 +17,9 @@ build/
 .dev.vars*
 .wrangler/
 API-KEYS.txt
+/admin_login.json
+/login[123].json
+/password[123].json
 
 # IDE
 .vscode/

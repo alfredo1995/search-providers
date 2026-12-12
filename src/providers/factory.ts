@@ -23,6 +23,7 @@ import { RSSSearchProvider } from '@/adapters/rss-adapter';
 import { AtomSearchProvider } from '@/adapters/atom-adapter';
 import { SitemapSearchProvider } from '@/adapters/sitemap-adapter';
 import { LangSearchProvider } from '@/adapters/langsearch-adapter';
+import { ApishProvider } from '@/adapters/apish-adapter';
 import { HasDataProvider } from '@/adapters/hasdata-adapter';
 import { BrowserbaseProvider } from '@/adapters/browserbase-adapter';
 import { SocialCrawlProvider } from '@/adapters/socialcrawl-adapter';
@@ -54,6 +55,7 @@ export class ProviderFactory {
     this.adapters.set('atom', () => new AtomSearchProvider());
     this.adapters.set('sitemap', () => new SitemapSearchProvider());
     this.adapters.set('langsearch', () => new LangSearchProvider());
+    this.adapters.set('apish', () => new ApishProvider());
     this.adapters.set('hasdata', () => new HasDataProvider());
     this.adapters.set('browserbase', () => new BrowserbaseProvider());
     this.adapters.set('socialcrawl', () => new SocialCrawlProvider());

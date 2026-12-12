@@ -28,14 +28,14 @@ export class ProviderManager implements ProviderRegistry {
     this.storage = storage;
   }
 
-  register(provider: SearchProvider): void {
-    if (this.providers.has(provider.name)) {
-      this.logger.warn({ provider: provider.name }, 'Provider already registered, replacing');
+  register(provider: SearchProvider, name = provider.name): void {
+    if (this.providers.has(name)) {
+      this.logger.warn({ provider: name }, 'Provider already registered, replacing');
     }
-    this.providers.set(provider.name, provider);
+    this.providers.set(name, provider);
 
     const config = provider.getConfig();
-    this.circuitBreakers.set(provider.name, new CircuitBreaker(provider.name, this.circuitBreakerConfig));
+    this.circuitBreakers.set(name, new CircuitBreaker(name, this.circuitBreakerConfig));
 
     this.logger.info({ provider: provider.name, enabled: config.enabled }, 'Provider registered');
   }
@@ -84,14 +84,15 @@ export class ProviderManager implements ProviderRegistry {
   }
 
   async executeWithFallback<T>(
-    operation: (provider: SearchProvider) => Promise<T>,
+    operation: (provider: SearchProvider, name: string) => Promise<T>,
     fallbackOrder: string[],
     maxFallbacks: number,
     trace: ProviderAttempt[] = [],
     skipReason: (name: string) => string | undefined = () => undefined,
     durable = false,
     observe?: (attempt: ProviderAttempt) => Promise<void>,
-    isEmpty: (result: T) => boolean = () => false
+    isEmpty: (result: T) => boolean = () => false,
+    additionalReservation?: (provider: string) => Promise<boolean>,
   ): Promise<{ result: T; provider: string }> {
     let lastError: Error | undefined;
     let attempts = 0;
@@ -113,13 +114,15 @@ export class ProviderManager implements ProviderRegistry {
       let attempted = false;
       let result: T;
       try {
+        const config = { ...provider.getConfig(), name: providerName };
         const execute = async () => {
-          if (this.quotaManager && !(await this.quotaManager.reserve(provider.getConfig(), durable))) {
+          if (additionalReservation && !await additionalReservation(providerName)
+            || this.quotaManager && !(await this.quotaManager.reserve(config, durable))) {
             return { reserved: false as const };
           }
           attempted = true;
           attempts++;
-          return { reserved: true as const, result: await operation(provider) };
+          return { reserved: true as const, result: await operation(provider, providerName) };
         };
         if (this.quotaManager && !(await this.quotaManager.isQuotaAvailable(providerName, provider.getConfig()))) {
           trace.push({ provider: providerName, status: 'skipped', reason: 'Cota local esgotada' });

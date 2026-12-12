@@ -10,6 +10,7 @@ import { TavilySearchProvider } from '@/adapters/tavily-adapter';
 import { YouComSearchProvider } from '@/adapters/youcom-adapter';
 import { LangSearchProvider } from '@/adapters/langsearch-adapter';
 import { SocialCrawlProvider } from '@/adapters/socialcrawl-adapter';
+import { ApishProvider } from '@/adapters/apish-adapter';
 import axios from 'axios';
 import type { AppConfig, ProviderConfig, SearchQuery } from '@/types';
 
@@ -52,10 +53,70 @@ describe('HTTP e operação persistente do Hub', () => {
   afterEach(async () => {
     await server?.close();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     delete process.env.ADMIN_USERNAME;
     delete process.env.ADMIN_PASSWORD;
     delete process.env.ADMIN_API_KEY;
     await rm(directory, { recursive: true, force: true });
+  });
+
+  it('isola chaves próprias, reutiliza o motor no fallback e registra a pesquisa por chave externa', async () => {
+    vi.stubEnv('BYOK_ENCRYPTION_KEY', 'test-only-cryptographic-secret-0123456789');
+    config.providers = { ...providers, langsearch: provider('langsearch', 3) };
+    const original = ProviderFactory.createProvider.bind(ProviderFactory);
+    const sent: string[] = [];
+    const credential = 'langsearch-secret-for-only-one-consumer';
+    vi.spyOn(ProviderFactory, 'createProvider').mockImplementation((name, originalConfig) => {
+      const mock = original(name, originalConfig);
+      vi.spyOn(mock, 'search').mockImplementation(async query => {
+        if (name === 'langsearch') {
+          sent.push(mock.getConfig().apiKey!);
+          if (query.query === 'fallback') throw new Error('Timeout');
+        }
+        return { results: [{ id: 'r1', title: 'Documentação', url: 'https://typescriptlang.org/docs/', snippet: 'TypeScript', provider: name, source: 'web' }],
+          provider: name, query: query.query, tookMs: 1, totalResults: 1, page: 1, perPage: 1, fromCache: false };
+      });
+      return mock;
+    });
+    server = await createServer(config);
+    const register = async (username: string, remoteAddress: string) => {
+      const response = await server.inject({ method: 'POST', url: '/api/register', remoteAddress,
+        payload: { username, project: username, password: 'example-password-strong' } });
+      expect(response.statusCode).toBe(201);
+      return { cookie: extractSessionCookie(response.headers['set-cookie']) };
+    };
+    const alice = await register('auditoria-a', '192.0.2.10');
+    const bob = await register('auditoria-b', '192.0.2.11');
+    const put = (url: string, payload: object) => server.inject({ method: 'PUT', url, headers: alice, payload });
+    const own = '/api/account/providers/langsearch';
+    const draft = await server.inject({ method: 'POST', url: own + '/test', headers: alice, payload: { apiKey: credential } });
+    expect(draft.json()).toMatchObject({ success: true, count: 1 });
+    const saved = await put(own, { apiKey: credential });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.body).not.toContain(credential);
+    expect((await put('/api/account/providers/brave', { apiKey: credential })).statusCode).toBe(422);
+    expect((await server.inject({ url: '/api/account/providers', headers: bob })).json().providers).toEqual([]);
+    expect((await put('/api/account/provider-preference', { preference: 'prefer_personal' })).statusCode).toBe(200);
+    const key = await server.inject({ method: 'POST', url: '/api/account/key', headers: alice, payload: {} });
+    const token = key.json().apiKey;
+    const check = await server.inject({ method: 'POST', url: '/api/account/connection', headers: alice, payload: { apiKey: token } });
+    expect(check.json()).toMatchObject({ consumer: 'auditoria-a', authentication: 'api_key' });
+    const execute = (query: string) => server.inject({ method: 'POST', url: '/api/search',
+      headers: { authorization: 'Bearer ' + token }, payload: { query } });
+    expect((await execute('success')).json()).toMatchObject({ provider: 'langsearch',
+      execution: { credentialScope: 'personal', channel: 'external' } });
+    const fallback = (await execute('fallback')).json();
+    expect(fallback.provider).not.toBe('langsearch');
+    expect(fallback.execution.fallbacks).toBeGreaterThan(0);
+    expect(sent).toEqual([credential, credential, credential]);
+    expect((await server.inject({ url: '/api/account', headers: alice })).json()).toMatchObject({
+      quota: { used: 3 }, external: { active: true }, personalActive: 1,
+    });
+    await server.close();
+    server = await createServer(config);
+    const persisted = (await server.inject({ url: '/api/account/providers', headers: alice })).json();
+    expect(persisted.providers[0]).toMatchObject({ provider: 'langsearch', hasKey: true, quota: { daily: { used: 3 } } });
+    expect((await put(own, { remove: true })).json().providers).toEqual([]);
   });
 
   it('valida a sessão administrativa via cookie', async () => {
@@ -105,6 +166,22 @@ describe('HTTP e operação persistente do Hub', () => {
     const result = await adapter.search({ query: 'Node.js', options: { maxResults: 3 } });
     expect(result).toMatchObject({ usage: { tokens: 28 }, results: [{ url: 'https://nodejs.org', snippet: 'Docs' }] });
     expect(outgoing).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ contents: { text: false }, count: 3 }) }));
+  });
+
+  it('confirma a recarga desligada e limita a API.SH a uma página de créditos gratuitos', async () => {
+    const adapter = new ApishProvider();
+    adapter.updateConfig({ ...provider('apish', 1), apiKey: 'apish-test-key', verifyFreeAccount: true });
+    const status = { free_credits: 1000, payg_credits: 0, plan_credits: 0, plan: null, unlimited: false };
+    const mcp = (auto_topup: object | null) => ({ data: { id: 1, result: { structuredContent: { ...status, auto_topup } } } });
+    const request = vi.spyOn(adapter['client'], 'request').mockResolvedValueOnce(mcp({ enabled: true }));
+    await expect(adapter.search({ query: 'TypeScript' })).rejects.toThrow(/recarga/);
+    expect(request).toHaveBeenCalledTimes(1);
+    request.mockResolvedValueOnce(mcp(null)).mockResolvedValueOnce({ data: { credits_used: 3,
+      results: [{ title: 'TypeScript', url: 'https://www.typescriptlang.org/docs/', snippet: 'Official docs' }] } });
+    const search = await adapter.search({ query: 'TypeScript', options: { maxResults: 20 } });
+    expect(request.mock.calls[2]?.[0]).toMatchObject({ url: '/google/v1/search', params: { limit: 10, fast: true },
+      maxRedirects: 0 });
+    expect(search).toMatchObject({ usage: { credits: 3 }, results: [{ url: 'https://www.typescriptlang.org/docs/' }] });
   });
 
   it('cadastra uma conta, isola a chave e registra feedback idempotente', async () => {
@@ -412,7 +489,7 @@ describe('HTTP e operação persistente do Hub', () => {
     });
     expect((await adapter.search({ query: 'documentation' })).results).toHaveLength(1);
     expect(outgoing).toHaveBeenCalledWith(expect.objectContaining({
-      url: 'https://api.you.com/mcp?profile=free', method: 'post',
+      url: 'https://api.you.com/mcp/free', method: 'post',
       headers: { Accept: 'application/json, text/event-stream' },
     }));
   });

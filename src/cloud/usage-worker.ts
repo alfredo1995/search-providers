@@ -14,9 +14,10 @@ const notification = z.object({ alert: alertNotification, channels: notification
 const allowed = new Set<string>(privateUsageAdapters);
 
 export default {
-  async fetch(request: Request, env: { FSH_USAGE_CREDENTIALS?: string }) {
+  async fetch(request: Request, env: { FSH_USAGE_CREDENTIALS?: string; LEGACY_USAGE?: { fetch(request: Request): Promise<Response> } }) {
     const url = new URL(request.url);
     if (url.hostname !== 'usage.internal') return new Response(null, { status: 404 });
+    if (!env.FSH_USAGE_CREDENTIALS && env.LEGACY_USAGE) return env.LEGACY_USAGE.fetch(request);
     const [, path, id] = url.pathname.split('/');
     const credentials = parseUsageCredentials(env.FSH_USAGE_CREDENTIALS);
     try {

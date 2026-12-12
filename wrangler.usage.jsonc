@@ -3,6 +3,7 @@
   "main": "src/cloud/usage-worker.ts",
   "compatibility_date": "2026-11-30",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "services": [{ "binding": "LEGACY_USAGE", "service": "free-search-hub-usage" }],
   "workers_dev": false,
   "preview_urls": false
 }

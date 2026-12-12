@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { SearchEngine } from '@/core/search-engine';
 import { errorMessage, resultProof, SearchExecutionError } from '@/core/operations';
+import { personalProviderMode } from '@/core/provider-credentials';
 import { DiscoveryEngine, discoveryProjectSchema } from '@/discovery/engine';
 import { feedbackStatus } from '@/discovery/quality';
 import { publicUrl } from '@/utils/public-fetch';
@@ -96,6 +97,7 @@ export interface HubRequest {
   query?: unknown;
   params: Record<string, string>;
   consumer?: string;
+  consumerToken?: boolean;
   session?: { username: string; exp: number };
   account?: string;
 }
@@ -311,9 +313,11 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     if (provided?.startsWith('fsh_') && consumerRoute) {
       const hash = tokenHash(provided);
       const consumer = hub.managedSettings().consumers?.find(row => !row.paused && (equal(row.tokenHash, hash) ||
+        row.previousTokenHashes?.some(previous => equal(previous, hash)) ||
         Boolean(row.validationKey && row.validationKey.expiresAt > Date.now() && equal(row.validationKey.tokenHash, hash))));
       if (consumer) {
         request.consumer = consumer.id;
+        request.consumerToken = true;
         return;
       }
     }
@@ -415,23 +419,107 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
 
   server.get('/api/health', async (_request, reply) => {
     const state = await hub.healthCheck();
-    reply.code(state.status === 'unhealthy' ? 503 : 200);
-    return state;
+    const scheduler = usage.schedulerStatus();
+    const cronActive = scheduler.lastCronAt ? Date.now() - Date.parse(scheduler.lastCronAt) < 10 * 60000 : false;
+    const status = state.status === 'healthy' && options.cloud && !cronActive ? 'degraded' : state.status;
+    reply.code(status === 'unhealthy' ? 503 : 200);
+    return { ...state, status, dependencies: {
+      storage: 'available', authentication: key() && admin() ? 'configured' : 'unconfigured',
+      discovery: 'initialized', telemetry: { bindingConfigured: Boolean(options.usageTelemetry),
+        cronActive: options.cloud ? cronActive : null, ...scheduler },
+    } };
   });
   server.post('/api/search', async request => {
     const input = searchInput.parse(request.body);
     if (request.consumer && !await reserveProjectUse(request.consumer)) {
       throw httpError('Cota diária de pesquisas atingida. A cota é renovada às 00:00 UTC.', 429);
     }
-    return hub.search(input, { consumer: request.consumer });
+    return hub.search(input, { consumer: request.consumer,
+      channel: request.consumerToken ? 'external' : request.account ? 'dashboard' : undefined });
+  });
+  server.post('/api/account/connection', async request => {
+    const account = projectAccount(request.account!)!;
+    const { apiKey } = z.object({ apiKey: z.string().trim().max(180).optional() }).strict().parse(request.body ?? {});
+    const hash = apiKey ? tokenHash(apiKey) : undefined;
+    const verified = equal(hash, account.tokenHash) || account.previousTokenHashes?.some(previous => equal(previous, hash));
+    if (apiKey && !verified) throw httpError('A chave não pertence a este consumidor ou está inativa', 403);
+    const [quota, searchReady] = await Promise.all([
+      accounts.quota(account.id, account.dailySearchLimit), hub.canSearchWeb(account.id),
+    ]);
+    return { consumer: account.id, authenticated: true, authentication: verified ? 'api_key' : 'account_session',
+      permissions: ['search', 'metrics', 'sources', 'discovery'], quota, searchReady };
   });
   server.get('/api/account', async request => {
     const account = projectAccount(request.account!);
     if (!account) throw httpError('Conta de projeto inexistente', 404);
-    const { id, label, tokenHash: existingHash } = account;
-    const [metrics, quota] = await Promise.all([hub.getMetrics(id), accounts.quota(id, account.dailySearchLimit)]);
-    const project = discovery.projects().find(row => row.consumerId === id);
-    return { id, label, hasKey: Boolean(existingHash), metrics, quota, project };
+    const { id, label, tokenHash: existingHash, keyHint } = account;
+    const [metrics, quota, providerStatuses, personal] = await Promise.all([
+      hub.getMetrics(id), accounts.quota(id, account.dailySearchLimit), hub.getProvidersStatus(), hub.personalProviderStatus(id),
+    ]);
+    const projects = discovery.projects().filter(row => row.consumerId === id);
+    const project = projects[0];
+    const scope = new Set(projects.map(row => row.id));
+    const history = hub.searchHistory().filter(row => row.consumer === id);
+    const external = history.find(row => row.channel === 'external');
+    const dashboard = history.find(row => row.channel === 'dashboard' && row.status !== 'error');
+    const sources = discovery.sources().filter(row => scope.has(row.project));
+    const lastDiscovery = discovery.runs().find(row => scope.has(row.project) && row.ended)?.ended;
+    const resultCost = history.flatMap(row => typeof row.usage?.cost === 'number' ? [row.usage.cost] : []);
+    return { id, label, hasKey: Boolean(existingHash), keyHint: existingHash ? keyHint ?? 'fsh_••••••••' : undefined,
+      metrics, quota, project, sharedAvailable: providerStatuses.filter(row => row.healthy).length,
+      personalActive: personal.providers.filter(row => row.enabled).length,
+      sources: { total: sources.length, valid: sources.filter(row => row.availability === 'available').length, lastDiscovery },
+      history: history.slice(0, 10).map(({ id, timestamp, query, status, provider, results, channel }) =>
+        ({ id, timestamp, query, status, provider, results, channel })),
+      external: external ? { at: external.timestamp, active: Date.now() - Date.parse(external.timestamp) < 7 * 86400000 } : undefined,
+      lastDashboardSearch: dashboard?.timestamp, cost: resultCost.length ? resultCost.reduce((a, b) => a + b, 0) : null };
+  });
+  const personalKey = z.string().trim().min(8).max(2048).regex(/^\S+$/);
+  const validatePersonal = (name: string, apiKey?: string) => {
+    const mode = personalProviderMode(name);
+    if (!mode || (mode === 'none' && apiKey)) throw httpError('Provedor indisponível nessa modalidade a custo zero', 422);
+    return mode;
+  };
+  server.get('/api/account/providers', request => hub.personalProviderStatus(request.account!));
+  server.put('/api/account/provider-preference', async request => {
+    const { preference } = z.object({
+      preference: z.enum(['automatic', 'prefer_personal', 'prefer_shared', 'personal_only']),
+    }).strict().parse(request.body);
+    await hub.updateSettings(saved => ({ ...saved, consumers: saved.consumers?.map(row => row.id === request.account
+      ? { ...row, providerPreference: preference } : row) }));
+    return { preference };
+  });
+  server.put('/api/account/providers/:provider', async request => {
+    const consumer = request.account!;
+    const provider = slug.parse(request.params.provider);
+    const { apiKey, enabled, remove } = z.object({
+      apiKey: personalKey.optional(), enabled: z.boolean().optional(), remove: z.literal(true).optional(),
+    }).strict().parse(request.body);
+    const mode = validatePersonal(provider, apiKey);
+    const encrypted = apiKey && hub.savePersonalCredential(consumer, provider, apiKey);
+    await hub.updateSettings(saved => ({ ...saved, consumers: saved.consumers?.map(row => {
+      if (row.id !== consumer) return row;
+      const providers = { ...row.personalProviders };
+      if (remove) {
+        delete providers[provider];
+      } else {
+        const existing = providers[provider];
+        const encryptedKey = encrypted || existing?.encryptedKey;
+        if (mode === 'required' && !encryptedKey) throw httpError('Informe a chave do provedor', 422);
+        providers[provider] = { enabled: enabled ?? existing?.enabled ?? true, encryptedKey };
+      }
+      return { ...row, personalProviders: providers };
+    }) }));
+    return hub.personalProviderStatus(consumer);
+  });
+  server.post('/api/account/providers/:provider/test', async request => {
+    const consumer = request.account!;
+    const provider = slug.parse(request.params.provider);
+    const { apiKey, sourceUrl } = z.object({ apiKey: personalKey.optional(), sourceUrl: z.string().url().max(2000).optional() })
+      .strict().parse(request.body ?? {});
+    validatePersonal(provider, apiKey);
+    if (!await reserveProjectUse(consumer)) throw httpError('Cota diária de pesquisas atingida', 429);
+    return hub.testPersonalProvider(consumer, provider, apiKey, sourceUrl);
   });
   server.put('/api/account/project', async request => {
     const consumerId = request.account!;
@@ -441,12 +529,14 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       throw httpError('Identificador de descoberta indisponível', 409);
     }
     const project = discoveryProjectSchema.parse({
-      ...(request.body as object), id: projectId, consumerId, searchProvider: undefined, maxQueries: 1,
+      ...(request.body as object), id: projectId, consumerId, searchProvider: existing?.searchProvider, maxQueries: existing?.maxQueries ?? 1,
     });
-    if (project.intervalMinutes && project.intervalMinutes < 30) {
+    if (project.intervalMinutes && project.intervalMinutes < 30 && project.intervalMinutes !== existing?.intervalMinutes) {
       throw httpError('Use um intervalo de pelo menos 30 minutos', 422);
     }
-    if (project.seeds.length > 1) throw httpError('Informe até uma semente por projeto', 422);
+    if (project.seeds.length > 1 && JSON.stringify(project.seeds) !== JSON.stringify(existing?.seeds)) {
+      throw httpError('Informe até uma nova semente por projeto', 422);
+    }
     return discovery.saveProject(project);
   });
   server.post('/api/account/key', async request => {
@@ -457,13 +547,15 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       const account = consumers.find(row => row.id === request.account && row.password);
       if (!account) throw httpError('Conta de projeto inexistente', 404);
       if (account.tokenHash && !replace) throw httpError('O projeto já tem uma chave ativa', 409);
-      return { ...saved, consumers: consumers.map(row => row.id === account.id ? { ...row, tokenHash: tokenHash(apiKey) } : row) };
+      return { ...saved, consumers: consumers.map(row => row.id === account.id
+        ? { ...row, tokenHash: tokenHash(apiKey), keyHint: 'fsh_••••' + apiKey.slice(-4), previousTokenHashes: undefined } : row) };
     });
     return { apiKey };
   });
   const inventory = async (request: HubRequest) => {
     const providers = await hub.getProvidersStatus();
-    return { providers: request.consumer ? providers.map(({ name, category, status, eligible }) => ({ name, category, status, eligible })) : providers };
+    return { providers: request.consumer ? providers.map(({ name, category, capability, status, eligible, healthy }) =>
+      ({ name, category, capability, status, eligible, healthy })) : providers };
   };
   server.get('/api/providers', inventory);
   server.get('/api/providers/status', inventory);
@@ -583,7 +675,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     await hub.updateSettings(saved => {
       const consumers = saved.consumers ?? [];
       if (consumers.some(entry => entry.id === row.id)) throw httpError('Consumidor já cadastrado', 409);
-      return { ...saved, consumers: [...consumers, { ...row, tokenHash: tokenHash(apiKey) }] };
+      return { ...saved, consumers: [...consumers, { ...row, tokenHash: tokenHash(apiKey), keyHint: 'fsh_••••' + apiKey.slice(-4) }] };
     });
     return { ...row, apiKey };
   });
@@ -708,7 +800,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     await discovery.close();
     await hub.shutdown();
   };
-  return { routes, authorize, origins, close, discovery, usage };
+  return { routes, authorize, origins, close, discovery, usage, probeDue: () => hub.probeDue() };
 }
 
 export function apiError(error: unknown, request: { method: string; route?: string; id: string }) {

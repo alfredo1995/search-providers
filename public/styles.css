@@ -1,4 +1,25 @@
-/* FREE SEARCH HUB - Admin Panel Styles */
+/* SEARCH PROVIDERS */
+
+.account-info dd,
+.account-providers li > div,
+.account-providers small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-providers small {
+  display: block;
+}
+
+.integration-code {
+  max-width: 100%;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 :root {
   --primary: #1e3a8a;

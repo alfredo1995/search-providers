@@ -1,4 +1,4 @@
-# Provedores do FREE SEARCH HUB
+# Provedores do SEARCH PROVIDERS
 
 O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o painel, a fábrica e os tipos de consulta. O [estado operacional](./PROJECT_STATUS.md) registra quais provedores responderam na última validação. As cotas de conta variam conforme o plano, o endpoint usado, a data de renovação e o saldo disponível.
 
@@ -18,7 +18,7 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [Linkup](https://docs.linkup.so/) | Pesquisa | `LINKUP_API_KEY` | `api.linkup.so/v1/search` |
 | [SearchAPI](https://www.searchapi.io/docs/google) | Pesquisa | `SEARCHAPI_API_KEY` | `www.searchapi.io/api/v1/search` |
 | [Serper](https://serper.dev/) | Pesquisa | `SERPER_API_KEY` | `google.serper.dev/search` |
-| [You.com](https://docs.you.com/) | Pesquisa | `YOUCOM_API_KEY` | `ydc-index.io/v1/search` |
+| [You.com](https://you.com/docs/agents/mcp-server) | Pesquisa | Perfil gratuito sem chave no Worker | `api.you.com/mcp/free` |
 | [Parallel](https://docs.parallel.ai/search/search-quickstart) | Pesquisa | `PARALLEL_API_KEY` | `api.parallel.ai/v1/search` |
 | [Crawl4AI](https://docs.crawl4ai.com/) | Crawling | `CRAWL4AI_API_KEY` | `api.crawl4ai.com/tools/search` |
 | [DuckDuckGo](https://duckduckgo.com/duckduckgo-help-pages/features/non-js) | Pesquisa HTML | Sem chave | `html.duckduckgo.com/html/` |
@@ -30,7 +30,7 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [Browserbase](https://github.com/browserbase/skills/blob/main/skills/search/REFERENCE.md) | Pesquisa | `BROWSERBASE_API_KEY` | `api.browserbase.com/v1/search` |
 | [SocialCrawl](https://www.socialcrawl.dev/docs/web) | Scraping SERP | `SOCIALCRAWL_API_KEY` | `www.socialcrawl.dev/v1/web/search` |
 | [Hacker News](https://hn.algolia.com/api) | Pesquisa especializada | Sem chave | `hn.algolia.com/api/v1/search` |
-| APISH | Entrada do catálogo | — | Adaptador pendente |
+| [API.SH](https://api.sh/docs/google-search) | Pesquisa web via SERP | `APISH_API_KEY` | `api.api.sh/google/v1/search` |
 
 ## Política de chamadas e limites
 
@@ -43,5 +43,6 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 - LangSearch documenta um único plano Free de busca, medido em tokens. O Hub pede snippets, registra a utilização respondida pela API e limita as tentativas a 33 por dia. [Plano LangSearch](https://langsearch.com/pricing)
 - SocialCrawl usa créditos pré-pagos. Antes de cada pesquisa de até dez resultados, o Hub consulta o saldo gratuito de leitura e exige pelo menos dois créditos, recarga desligada e ausência de cartão. O Hub permite até cinco tentativas diárias. [Saldo e recarga](https://www.socialcrawl.dev/docs/api-reference/account) · [Créditos por pesquisa](https://www.socialcrawl.dev/docs/web)
 - Hacker News pesquisa histórias publicadas no índice Algolia sem chave. Use `options.provider: "hackernews"` ou `searchProvider: "hackernews"` em um projeto. O Hub limita a 100 chamadas diárias. [API HN Search](https://hn.algolia.com/api)
+- API.SH consulta `get_balance` antes de cada pesquisa. A chamada requer saldo gratuito suficiente, recarga desligada e ausência de saldo pago ou plano. Cada página usa até 3 créditos e o Hub permite 10 tentativas diárias. A resposta rápida pode trazer um link de saída do Google ou uma URL provável, identificada nos metadados. [Busca](https://api.sh/docs/google-search) · [Saldo](https://api.sh/mcp)
 
 Para cada provedor é possível configurar `*_ENABLED`, `*_PRIORITY`, `*_DAILY_QUOTA` e `*_MONTHLY_QUOTA` no ambiente. O valor `*_FREE_ONLY=true` indica confirmação administrativa de que a conta bloqueia cobrança. Ajustes persistidos no painel prevalecem. O Apify só participa de buscas individuais, pois o tipo de execução depende do Actor indicado.

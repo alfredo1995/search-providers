@@ -7,6 +7,7 @@ export { ScraperApiSearchProvider } from '@/adapters/scraperapi-adapter';
 export { ScrapingBeeSearchProvider } from '@/adapters/scrapingbee-adapter';
 export { ZenrowsSearchProvider } from '@/adapters/zenrows-adapter';
 export { ApifySearchProvider } from '@/adapters/apify-adapter';
+export { ApishProvider } from '@/adapters/apish-adapter';
 export { ZyteSearchProvider } from '@/adapters/zyte-adapter';
 export { FirecrawlSearchProvider } from '@/adapters/firecrawl-adapter';
 export { ContextDevSearchProvider } from '@/adapters/contextdev-adapter';

@@ -1,10 +1,12 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import axios from 'axios';
+import { z } from 'zod';
 import { apiError, createHubService, type HubRequest } from '@/api/routes';
 import { resolveAppConfig } from '@/config';
 import { useWorkerPublicFetch } from '@/utils/public-fetch';
 import { readLimitedBody } from '@/utils/limited-body';
 import { WorkerStorage, type ObjectStorage } from './storage';
+import { includeProviderCredentials, reconcileRecovery, type RecoverySnapshot } from './recovery';
 
 interface Fetcher {
   fetch(request: Request): Promise<Response>;
@@ -15,10 +17,18 @@ interface Env {
   HUB: { getByName(name: string): Fetcher };
   FSH_IMPORT_KEY?: string;
   USAGE_TELEMETRY?: Fetcher;
+  LEGACY_HUB?: { getByName(name: string): Fetcher };
 }
+declare const LEGACY_EXPORT: boolean;
 
 const bootstrapPath = '/api/admin/import-local-state';
 const scheduledPath = '/internal/scheduled';
+const legacySnapshotPath = '/internal/legacy-recovery-snapshot';
+const recoveryPath = '/api/admin/recover-legacy';
+const recoveryInput = z.object({
+  apply: z.boolean().default(false),
+  matchedAccounts: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/)).max(100),
+}).strict();
 useWorkerPublicFetch();
 axios.defaults.adapter = 'fetch';
 
@@ -31,6 +41,8 @@ export class HubObject implements Fetcher {
   private service?: ReturnType<typeof createHubService>;
   private requests = new Map<string, number>();
   private minute = -1;
+  private recovering = false;
+  private active = new Set<Promise<Response>>();
 
   constructor(context: { storage: ObjectStorage }, private readonly env: Env) {
     this.storage = new WorkerStorage(context.storage);
@@ -85,7 +97,57 @@ export class HubObject implements Fetcher {
     return requests > 100;
   }
 
-  async fetch(request: Request) {
+  fetch(request: Request): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    if (this.recovering) return Promise.resolve(json({ message: 'Recuperação em andamento. Tente novamente.' }, 503));
+    if (path === legacySnapshotPath) return this.legacySnapshot(request);
+    if (path === recoveryPath) return this.recoverLegacy(request);
+    const pending = this.handleRequest(request);
+    this.active.add(pending);
+    return pending.finally(() => this.active.delete(pending));
+  }
+
+  private async legacySnapshot(request: Request) {
+    if (typeof LEGACY_EXPORT === 'undefined' || !LEGACY_EXPORT || request.method !== 'POST') {
+      return json({ message: 'Rota inexistente' }, 404);
+    }
+    await this.initialize();
+    const data = this.storage.recoverySnapshot();
+    includeProviderCredentials(data, resolveAppConfig().providers);
+    return json(data);
+  }
+
+  private async recoverLegacy(request: Request) {
+    if (!this.env.LEGACY_HUB || request.method !== 'POST') return json({ message: 'Rota inexistente' }, 404);
+    if (!request.headers.get('Authorization')?.startsWith('Bearer ')) return json({ message: 'Informe a chave administrativa' }, 401);
+    const service = await this.initialize();
+    const auth: HubRequest = { path: '/api/admin/session', method: 'GET', headers: { authorization: request.headers.get('Authorization')! },
+      remoteAddress: '127.0.0.1', query: {}, params: {} };
+    service.authorize(auth);
+    if (!auth.session) return json({ message: 'Informe a chave administrativa' }, 403);
+    if (this.recovering || this.storage.hasRecoveredLegacy()) return json({ message: 'Recuperação em andamento ou já aplicada' }, 409);
+    this.recovering = true;
+    try {
+      const data = recoveryInput.parse(JSON.parse((await readLimitedBody(request.body, 16384)).toString('utf8')));
+      await Promise.allSettled(this.active);
+      const legacy = await this.env.LEGACY_HUB.getByName('primary').fetch(new Request('https://hub.internal' + legacySnapshotPath, { method: 'POST' }));
+      if (!legacy.ok) return json({ message: 'Base anterior indisponível' }, 502);
+      const plan = reconcileRecovery(this.storage.recoverySnapshot(), await legacy.json() as RecoverySnapshot, data.matchedAccounts);
+      if (data.apply) {
+        this.storage.restoreLegacy(plan);
+        this.service = undefined;
+      }
+      return json({ applied: data.apply, searches: plan.searches, consumers: plan.consumers });
+    } catch (error) {
+      if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ message: 'Dados de recuperação inválidos' }, 400);
+      // The reconciliation snapshot contains secrets. Never log its contents or raw storage errors.
+      return json({ message: 'A reconciliação das bases não pôde ser concluída' }, 409);
+    } finally {
+      this.recovering = false;
+    }
+  }
+
+  private async handleRequest(request: Request) {
     const url = new URL(request.url);
     const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin' });
     const send = (status: number, data?: object) => data === undefined || request.method === 'HEAD'
@@ -98,7 +160,10 @@ export class HubObject implements Fetcher {
       }
       const service = await this.initialize();
       if (url.pathname === scheduledPath) {
-        try { await service.discovery.runDue(); }
+        try {
+          await service.discovery.runDue();
+          await service.probeDue();
+        }
         finally { await service.usage.sync('cron'); }
         await this.storage.cleanupExpired();
         return new Response(null, { status: 204 });

@@ -60,7 +60,7 @@ export class YouComSearchProvider extends SearchApiAdapter {
     ].filter(Boolean);
     const text = [...query.trim().split(/\s+/), ...filters].slice(0, 50).join(' ').slice(0, 400);
     const days = options?.recencyDays;
-    const { structured, content } = await this.callMcpTool('https://api.you.com/mcp?profile=free', 'you-search', {
+    const { structured, content } = await this.callMcpTool('https://api.you.com/mcp/free', 'you-search', {
       query: text, count: Math.min(options?.maxResults || 10, 100),
       ...(days ? { freshness: days <= 1 ? 'day' : days <= 7 ? 'week' : days <= 30 ? 'month' : 'year' } : {}),
     });

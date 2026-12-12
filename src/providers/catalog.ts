@@ -28,7 +28,7 @@ export const providerCatalog: Readonly<Record<string, Definition>> = {
   hasdata: ['scraping', 'required', 'https://api.hasdata.com/scrape/google/serp'],
   browserbase: ['search', 'required', 'https://api.browserbase.com/v1/search'],
   socialcrawl: ['scraping', 'required', 'https://www.socialcrawl.dev/docs/web'],
-  apish: ['search', 'required', 'https://api.apish.io/'],
+  apish: ['search', 'required', 'https://api.sh/docs/google-search'],
   hackernews: ['search', 'none', 'https://hn.algolia.com/api'],
 };
 

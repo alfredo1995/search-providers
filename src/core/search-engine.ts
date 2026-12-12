@@ -11,17 +11,27 @@ import { ProviderManager } from './provider-manager';
 import { QuotaManager } from './quota-manager';
 import { DeduplicationEngine, ResultNormalizer } from './result-processor';
 import { recordSearch, reportingDay, searchRollups, type SearchRollups } from './search-rollups';
+import { ProviderCredentials, personalProviderMode, personalProviderModes } from './provider-credentials';
 import {
-  attachExecution, errorMessage, resultProof, SEARCH_HISTORY_KEY, SearchExecutionError, SETTINGS_KEY, writeState,
-  type ManagedSettings, type ProviderAttempt, type ProviderObservation, type SearchExecution,
+  attachExecution, errorMessage, resultProof, SEARCH_HISTORY_KEY, SearchExecutionError, SETTINGS_KEY, SourceDocumentError, writeState,
+  type ManagedSettings, type PersonalProvider, type ProviderAttempt, type ProviderObservation, type SearchExecution,
 } from './operations';
 
 const observationKey = (name: string) => `hub:observation:${name}`;
 const searchJournalKey = 'hub:search-journal:v2';
 const integratedProviders = new Set(ProviderFactory.getAvailableProviders());
 const keylessProviders = new Set(['contextdev', 'exa', 'parallel', 'youcom']);
-const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom'];
-const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100 };
+const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish'];
+const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10 };
+const validationAgeMs = 48 * 3600000;
+const probeState = 'hub:provider-probe';
+const probeSources: Record<string, string> = {
+  rss: 'https://nodejs.org/en/feed/blog.xml',
+  atom: 'https://go.dev/blog/feed.atom',
+  sitemap: 'https://nodejs.org/sitemap.xml',
+};
+const personalName = (consumer: string, provider: string) => `personal:${consumer}:${provider}`;
+const unconfirmedBilling = /PAYGO zero.*sem confirma|recarga.*sem bloqueio|bloqueio de recarga.*não foi confirmado|plano Free.*sem confirmação/i;
 type DiscoveryYield = Readonly<Record<string, number>>;
 const costReasons: Record<string, string> = {
   brave: 'Falta confirmar a política de cobrança da chave e a permissão de retenção de resultados',
@@ -37,7 +47,6 @@ const costReasons: Record<string, string> = {
   serper: 'Os créditos de entrada exigem verificação de saldo e de recarga',
   browserbase: 'A franquia existe, mas o plano e a cobrança de excedente desta chave precisam de confirmação',
   hasdata: 'Os créditos de teste precisam de verificação de cobrança e renovação',
-  apish: 'Entrada de catálogo sem adaptador HTTP',
 };
 
 export class SearchEngine {
@@ -57,6 +66,9 @@ export class SearchEngine {
   private observations = new Map<string, ProviderObservation>();
   private configured = new Set<string>();
   private accountUsage = new Map<string, Awaited<ReturnType<typeof readAccountUsage>>>();
+  private readonly credentials = new ProviderCredentials();
+  private readonly personal = new Map<string, { provider: string; config: ProviderConfig; entry: PersonalProvider }>();
+  private runningProbe?: Promise<void>;
 
   constructor(config?: Partial<AppConfig>, private readonly managed = false, private readonly storageOverride?: StorageBackend) {
     const resolved = resolveAppConfig(config);
@@ -101,6 +113,140 @@ export class SearchEngine {
       if (account) this.accountUsage.set(name, account);
       await this.register(name);
     }
+    for (const consumer of this.settings.consumers ?? []) await this.registerPersonalProviders(consumer);
+  }
+
+  private async registerPersonalProviders(consumer: NonNullable<ManagedSettings['consumers']>[number], previous?: typeof consumer) {
+    if (!this.config.server.zeroCostOnly) return;
+    const names = new Set([...Object.keys(previous?.personalProviders ?? {}), ...Object.keys(consumer.personalProviders ?? {})]);
+    for (const provider of names) {
+      const entry = consumer.personalProviders?.[provider];
+      const prior = previous?.personalProviders?.[provider];
+      if (previous && prior === entry && previous.paused === consumer.paused) continue;
+      const name = personalName(consumer.id, provider);
+      this.personal.delete(name);
+      this.providerManager.unregister(name);
+      if (previous && prior?.encryptedKey !== entry?.encryptedKey) {
+        this.observations.delete(name);
+        await this.storage.delete(observationKey(name));
+      }
+      if (!entry || consumer.paused || !personalProviderMode(provider)) continue;
+      try {
+        const key = entry.encryptedKey && this.credentials.decrypt(consumer.id, provider, entry.encryptedKey);
+        const config = this.personalConfig(provider, key, entry.enabled);
+        const adapter = ProviderFactory.createProvider(provider, config);
+        if (!adapter.validateConfig()) continue;
+        await adapter.initialize(config);
+        const observation = await this.storage.get<ProviderObservation>(observationKey(name));
+        if (observation) this.observations.set(name, observation);
+        this.personal.set(name, { provider, config, entry });
+        this.providerManager.register(adapter, name);
+      } catch {
+        this.logger.warn({ provider }, 'Personal provider unavailable');
+      }
+    }
+  }
+
+  private personalConfig(provider: string, apiKey?: string, enabled = true): ProviderConfig {
+    const config = this.providerConfig(provider);
+    return { ...config, name: provider, enabled, apiKey, maxRetries: 0, baseUrl: undefined, customHeaders: undefined,
+      timeoutMs: Math.min(config.timeoutMs ?? 8000, 8000), verifyFreeAccount: true,
+      dailyQuota: Math.min(config.dailyQuota ?? 20, defaultDailyLimits[provider] ?? 20) };
+  }
+
+  private personalBlocked(name: string, query: SearchQuery) {
+    const row = this.personal.get(name);
+    if (!row || !row.config.enabled) return 'Provedor próprio indisponível';
+    const category = providerDefinition(row.provider)[0];
+    if (category === 'discovery' && !query.options?.sourceUrls?.length && !query.options?.includeDomains?.length) {
+      return 'Informe a URL ou o domínio da fonte';
+    }
+    const requested = query.options?.category ?? (query.options?.sourceUrls?.length ? 'discovery' : 'search');
+    if (!query.options?.provider && (category !== requested || row.provider === 'hackernews')) return 'Categoria incompatível com a consulta';
+    const observation = this.observations.get(name);
+    if ((observation?.cooldownUntil ?? 0) > Date.now()) return 'Provedor próprio em recuperação';
+    if (observation?.error && Date.now() - Date.parse(observation.timestamp) < 3600000
+      && /Authentication failed|\b401\b|\b403\b|\b402\b|quota exceeded/i.test(observation.error)) return 'Credencial ou cota temporariamente indisponível';
+  }
+
+  private async personalOrder(consumer: string, names: string[], query: SearchQuery) {
+    const rows = await Promise.all(names.map(async name => {
+      const entry = this.personal.get(name);
+      const quota = entry && await this.quotaManager.getQuotaStatus(name, entry.config);
+      const observation = this.observations.get(name);
+      const latency = (observation?.averageLatencyMs ?? 1500) / 1000;
+      const failure = (observation?.consecutiveFailures ?? 0) * 3;
+      const cost = entry?.config.apiKey ? 1 : 0;
+      return { name, score: latency + failure + cost, available: Boolean(entry && !this.personalBlocked(name, query)
+        && !quota?.isExhausted && this.providerManager.isCircuitAvailable(name)) };
+    }));
+    return rows.filter(row => row.available && row.name.startsWith('personal:' + consumer + ':'))
+      .sort((a, b) => a.score - b.score).map(row => row.name);
+  }
+
+  async personalProviderStatus(consumerId: string) {
+    const account = this.settings.consumers?.find(row => row.id === consumerId);
+    const providers = await Promise.all(Object.entries(account?.personalProviders ?? {}).map(async ([provider, entry]) => {
+      const name = personalName(consumerId, provider);
+      const runtime = this.personal.get(name);
+      const observation = this.observations.get(name);
+      const quota = runtime && await this.quotaManager.getQuotaStatus(name, runtime.config);
+      return { provider, enabled: entry.enabled, hasKey: Boolean(entry.encryptedKey), quota,
+        lastSeen: observation?.timestamp, lastError: observation?.lastError, available: Boolean(entry.enabled && runtime
+          && observation?.success && observation.results && Date.now() - Date.parse(observation.timestamp) <= validationAgeMs
+          && (observation.cooldownUntil ?? 0) <= Date.now() && !quota?.isExhausted && this.providerManager.isCircuitAvailable(name)),
+      };
+    }));
+    return { providers, preference: account?.providerPreference ?? 'automatic', canStoreKeys: this.credentials.available, modes: personalProviderModes };
+  }
+
+  async canSearchWeb(consumerId: string) {
+    const account = this.settings.consumers?.find(row => row.id === consumerId);
+    const query = { query: 'documentação oficial' };
+    const names = Object.keys(account?.personalProviders ?? {}).map(provider => personalName(consumerId, provider));
+    if ((await this.personalOrder(consumerId, names, query)).length) return true;
+    return account?.providerPreference !== 'personal_only' && (await this.fallbackPlan(query)).effectiveOrder.length > 0;
+  }
+
+  async testPersonalProvider(consumer: string, provider: string, credential?: string, sourceUrl?: string) {
+    const mode = personalProviderMode(provider);
+    if (!mode || (mode === 'none' && credential)) throw Object.assign(new Error('Modalidade indisponível a custo zero'), { statusCode: 422 });
+    const name = personalName(consumer, provider);
+    const saved = this.personal.get(name)?.config.apiKey;
+    const key = credential ?? saved;
+    if (mode === 'required' && !key) throw Object.assign(new Error('Informe a chave do provedor'), { statusCode: 422 });
+    const config = this.personalConfig(provider, key);
+    const sourceUrls = sourceUrl ? [sourceUrl] : undefined;
+    if (providerDefinition(provider)[0] === 'discovery' && !sourceUrls) {
+      throw Object.assign(new Error('Informe a URL pública da fonte'), { statusCode: 422 });
+    }
+    const adapter = ProviderFactory.createProvider(provider, config);
+    const start = Date.now();
+    try {
+      if (!await this.quotaManager.reserve({ ...config, name }, true)
+        || (!key && !await this.quotaManager.reserve(this.providerConfig(provider), true))) {
+        throw Object.assign(new Error('Cota do provedor esgotada'), { statusCode: 429 });
+      }
+      await adapter.initialize(config);
+      const response = await adapter.search({ query: sourceUrls ? '' : 'TypeScript official documentation', options: { maxResults: 3, sourceUrls } });
+      const count = response.results.filter(row => /^https?:\/\//i.test(row.url) && row.title?.trim()).length;
+      if (!credential || credential === saved) await this.observe({ provider: name, status: count ? 'success' : 'empty', latencyMs: Date.now() - start }, count);
+      return { success: count > 0, count, latencyMs: Date.now() - start };
+    } catch (error) {
+      const reason = this.personalError(errorMessage(error), key);
+      if (!credential || credential === saved) await this.observe({ provider: name, status: 'error', latencyMs: Date.now() - start, reason }, 0);
+      return { success: false, count: 0, latencyMs: Date.now() - start, reason };
+    } finally {
+      await adapter.shutdown();
+    }
+  }
+
+  savePersonalCredential(consumer: string, provider: string, value: string) {
+    return this.credentials.encrypt(consumer, provider, value);
+  }
+
+  private personalError(reason?: string, key?: string) {
+    return reason && key ? reason.replaceAll(key, '[redacted]') : reason;
   }
 
   private providerConfig(name: string): ProviderConfig {
@@ -122,7 +268,6 @@ export class SearchEngine {
     try {
       const stored = this.providerConfig(name);
       const source = providerDefinition(name)[0] === 'discovery' ? this.config.discovery : undefined;
-      if (name === 'apish') return;
       const config = {
         ...stored, userAgent: source?.userAgent, respectRobotsTxt: source?.respectRobotsTxt,
         ...(this.config.server.zeroCostOnly && verifiedProviders.includes(name)
@@ -145,16 +290,14 @@ export class SearchEngine {
     if (!this.config.server.zeroCostOnly) return true;
     const [, authentication] = providerDefinition(config.name);
     if (authentication === 'none' || keylessProviders.has(config.name)) return true;
-    if (verifiedProviders.includes(config.name)) return true;
-    // Tavily's adapter checks the billing policy and balance again before each search.
-    return config.name === 'tavily' && this.accountUsage.get(config.name)?.freePlan === true;
+    return verifiedProviders.includes(config.name);
   }
 
   private blocked(name: string, query: SearchQuery): string | undefined {
     if (!Object.hasOwn(this.config.providers, name)) return 'Provedor inexistente';
     const config = this.providerConfig(name);
     if (!config.enabled) return 'Desabilitado';
-    if (!this.configured.has(name)) return name === 'apish' ? costReasons.apish : 'Configuração obrigatória ausente';
+    if (!this.configured.has(name)) return 'Configuração obrigatória ausente';
     if (!this.safeToCall(config)) return costReasons[name] ?? 'Limite de cobrança zero da conta sem confirmação pela API';
     const category = providerDefinition(name)[0];
     const hasSource = Boolean(query.options?.sourceUrls?.length || query.options?.includeDomains?.length);
@@ -171,6 +314,7 @@ export class SearchEngine {
         return 'Falha de autenticação. Reavaliação em até uma hora.';
       }
       if (elapsed < 3600000 && /\b402\b|quota exceeded/i.test(previousError)) return 'Franquia externa temporariamente esgotada';
+      if (elapsed < 3600000 && unconfirmedBilling.test(previousError)) return 'Aguardando nova validação da política de cobrança';
     }
     const until = this.observations.get(name)?.cooldownUntil ?? 0;
     if (until > Date.now()) return `Aguarde até ${new Date(until).toISOString()}`;
@@ -207,7 +351,7 @@ export class SearchEngine {
       const failures = (attempts - successes) / (attempts + 3);
       const empty = (successes - (observation?.usefulSearches ?? successes)) / (attempts + 3);
       const latency = Math.min((observation?.averageLatencyMs ?? 0) / 1000, 5) * attempts / (attempts + 3);
-      const metered = ['firecrawl', 'tavily', 'socialcrawl'].includes(name);
+      const metered = ['firecrawl', 'tavily', 'socialcrawl', 'apish'].includes(name);
       const useful = Math.min((observation?.usefulResults ?? 0) / (attempts + 3), 8);
       const novelty = Math.min(discoveryYield?.[name] ?? 0, 2);
       const streak = Math.min(observation?.consecutiveFailures ?? 0, 5);
@@ -252,7 +396,7 @@ export class SearchEngine {
     return 'cache:search:v2:' + createHash('sha256').update(JSON.stringify(values)).digest('hex');
   }
 
-  async search(query: SearchQuery, attribution?: { consumer?: string; project?: string }, discoveryYield?: DiscoveryYield): Promise<SearchResponse> {
+  async search(query: SearchQuery, attribution?: Pick<SearchExecution, 'consumer' | 'project' | 'channel'>, discoveryYield?: DiscoveryYield): Promise<SearchResponse> {
     await this.initialize();
     const start = Date.now();
     const { query: original, options } = query;
@@ -260,9 +404,16 @@ export class SearchEngine {
     const execution: SearchExecution = {
       id: randomUUID(), timestamp: new Date(start).toISOString(), query: original, requestedProvider: selected ?? 'auto',
       results: 0, beforeDeduplication: 0, latencyMs: 0, status: 'error', fromCache: false, fallbacks: 0, attempts: [],
+      channel: attribution?.project ? 'discovery' : undefined,
       ...attribution,
     };
-    const cache = this.config.cache.enabled && !selected && !options?.bypassCache && !options?.sourceUrls?.length;
+    const account = attribution?.consumer && this.settings.consumers?.find(row => row.id === attribution.consumer);
+    const preference = account ? account.providerPreference : undefined;
+    const personalNames = account ? Object.keys(account.personalProviders ?? {})
+      .filter(provider => account.personalProviders?.[provider]?.enabled && (!selected || selected === provider))
+      .map(provider => personalName(account.id, provider)) : [];
+    const cache = this.config.cache.enabled && preference !== 'personal_only' && personalNames.length === 0
+      && !selected && !options?.bypassCache && !options?.sourceUrls?.length;
     const key = this.cacheKey(query);
     let response: SearchResponse;
     try {
@@ -271,11 +422,28 @@ export class SearchEngine {
         response = { ...cached, query: original, fromCache: true };
         execution.beforeDeduplication = cached.execution?.beforeDeduplication ?? cached.results.length;
       } else {
-        const order = selected ? [selected] : this.managed ? (await this.fallbackPlan(query, discoveryYield)).candidates : this.fallbackOrder();
+        const shared = selected ? [selected] : this.managed ? (await this.fallbackPlan(query, discoveryYield)).candidates : this.fallbackOrder();
+        const personal = account && personalNames.length ? await this.personalOrder(account.id, personalNames, query) : [];
+        const maxFallbacks = selected && !personal.length ? 1 : this.config.fallback.maxFallbacks;
+        const firstShared = shared.find(name => !this.blocked(name, query) && this.providerManager.isCircuitAvailable(name));
+        const sharedLatency = firstShared && this.observations.get(firstShared)?.averageLatencyMs;
+        const firstPersonal = personal[0] && this.observations.get(personal[0]);
+        const personalFirst = preference === 'prefer_personal' || (preference !== 'prefer_shared'
+          && (!firstShared || Boolean(firstPersonal && firstPersonal.success && firstPersonal.averageLatencyMs <= (sharedLatency || 1500))));
+        const preferred = personalFirst ? personal : shared;
+        const alternate = personalFirst ? shared : personal;
+        const order = preference === 'personal_only' ? personal : personal.length
+          ? [...preferred.slice(0, Math.max(1, maxFallbacks - 1)), ...alternate, ...preferred.slice(Math.max(1, maxFallbacks - 1))] : shared;
         const observed = new Map<string, { raw: number; useful: number; usage?: SearchResponse['usage'] }>();
         const outcome = await this.providerManager.executeWithFallback(
-          async provider => {
-            const raw = await provider.search(query);
+          async (provider, name) => {
+            const own = this.personal.get(name);
+            let raw: SearchResponse;
+            try { raw = await provider.search(query); }
+            catch (error) {
+              if (!own || error instanceof SourceDocumentError) throw error;
+              throw new Error(this.personalError(errorMessage(error), own.config.apiKey));
+            }
             const valid = raw.results.filter(result => {
               try {
                 const url = new URL(result.url);
@@ -284,21 +452,27 @@ export class SearchEngine {
             });
             const normalized = this.resultNormalizer.normalize(valid, provider.name, options);
             const results = this.deduplicationEngine.deduplicate(normalized).slice(0, options?.maxResults ?? 10);
-            observed.set(provider.name, { raw: raw.results.length, useful: results.length, usage: raw.usage });
+            observed.set(name, { raw: raw.results.length, useful: results.length, usage: raw.usage });
             return results;
           },
           order,
-          selected ? 1 : this.config.fallback.maxFallbacks,
+          maxFallbacks,
           execution.attempts,
-          name => this.blocked(name, query),
+          name => name.startsWith('personal:') ? this.personalBlocked(name, query) : this.blocked(name, query),
           Boolean(this.config.server.zeroCostOnly),
           attempt => this.observe(attempt, observed.get(attempt.provider)?.useful ?? 0),
-          results => this.managed && !selected && results.length === 0
+          results => this.managed && (!selected || personal.length > 0) && results.length === 0,
+          async name => {
+            const own = this.personal.get(name);
+            return !own || Boolean(own.config.apiKey) || this.quotaManager.reserve(this.providerConfig(own.provider), true);
+          },
         );
         execution.beforeDeduplication = observed.get(outcome.provider)?.raw ?? 0;
         execution.usage = observed.get(outcome.provider)?.usage;
+        const own = this.personal.get(outcome.provider);
+        if (own) execution.credentialScope = 'personal';
         response = {
-          results: outcome.result, provider: outcome.provider, query: original, tookMs: 0,
+          results: outcome.result, provider: own?.provider ?? outcome.provider, query: original, tookMs: 0,
           totalResults: outcome.result.length, page: 1, perPage: options?.maxResults ?? 10, fromCache: false, usage: execution.usage,
         };
       }
@@ -332,6 +506,8 @@ export class SearchEngine {
 
   private async finish(execution: SearchExecution, start: number): Promise<void> {
     execution.latencyMs = Date.now() - start;
+    execution.attempts = execution.attempts.map(attempt => attempt.provider.startsWith('personal:')
+      ? { ...attempt, provider: attempt.provider.split(':').at(-1)!, credentialScope: 'personal' } : attempt);
     execution.fallbacks = Math.max(0, execution.attempts.filter(row => row.status !== 'skipped').length - 1);
     if (!this.managed && !this.config.metrics.enabled) return;
     this.history = this.recentHistory([...this.history, execution]);
@@ -382,8 +558,9 @@ export class SearchEngine {
       const observation = this.observations.get(name);
       const circuitBreaker = this.providerManager.getCircuitBreakerState(name) ?? 'unknown';
       const cooldown = Boolean(observation?.cooldownUntil && observation.cooldownUntil > Date.now());
-      const eligible = config.enabled && configured && this.safeToCall(config) && !quota.isExhausted && !cooldown
-        && this.providerManager.isCircuitAvailable(name);
+      const eligible = config.enabled && configured && this.safeToCall(config);
+      const lastUseful = observation?.lastUsefulAt ?? (observation?.results ? observation.timestamp : undefined);
+      const validatedRecently = Boolean(lastUseful && Date.now() - Date.parse(lastUseful) <= validationAgeMs);
       let status = 'untested';
       if (!config.enabled) status = 'disabled';
       else if (!integrated) status = 'unimplemented';
@@ -392,22 +569,27 @@ export class SearchEngine {
       else if (quota.isExhausted) status = 'quota_exhausted';
       else if (circuitBreaker === 'open' && !this.providerManager.isCircuitAvailable(name)) status = 'circuit_open';
       else if (cooldown) status = 'temporary_error';
-      else if (observation?.success && (observation.lastUsefulAt || observation.results)) status = 'available';
+      else if (observation?.success && observation.results && validatedRecently) status = 'available';
+      else if (observation?.success && observation.results) status = 'stale';
       else if (observation?.success) status = 'empty';
+      else if (unconfirmedBilling.test(observation?.error ?? '')) status = 'cost_blocked';
       else if (/Authentication failed|\b401\b|\b403\b/i.test(observation?.error ?? '')) status = 'auth_error';
       else if (/\b402\b|quota exceeded/i.test(observation?.error ?? '')) status = 'quota_exhausted';
       else if (observation) status = /429|\b5\d\d\b|timeout|econn|network|timed out/i.test(observation.error ?? '') ? 'temporary_error' : 'operational_error';
       const quotaState = !configured ? 'unconfigured' : status === 'quota_exhausted' ? 'exhausted'
         : Number.isFinite(quota.limit) ? 'limited' : authentication === 'none' ? 'unlimited' : 'unknown';
-      const reason = status === 'unimplemented' ? costReasons[name]
-        : status === 'cost_blocked' ? costReasons[name] ?? 'Limite de cobrança zero da conta sem confirmação pela API'
+      const reason = status === 'unimplemented' ? 'Entrada de catálogo sem adaptador disponível'
+        : status === 'cost_blocked' ? observation?.error ?? costReasons[name] ?? 'Limite de cobrança zero da conta sem confirmação pela API'
         : status === 'unconfigured' ? 'Credencial ou configuração obrigatória ausente'
           : status === 'quota_exhausted' ? quota.isExhausted ? 'Cota local esgotada' : 'Franquia do provedor esgotada'
             : status === 'disabled' ? 'Desabilitado nas configurações'
               : cooldown ? `Aguarde até ${new Date(observation!.cooldownUntil!).toISOString()}`
                 : observation?.error;
       return {
-        name, category, authentication, documentation, status, integrated, configured, eligible, hasCredential: Boolean(config.apiKey),
+        name, category, authentication, documentation, status, integrated, configured, eligible, validatedRecently,
+        capability: name === 'hackernews' ? 'specialized_search' : category === 'search' ? 'web_search'
+          : category === 'discovery' ? name : category,
+        hasCredential: Boolean(config.apiKey),
         priority: config.priority, enabled: config.enabled, healthy: status === 'available', circuitBreaker,
         quota: { ...quota, state: quotaState, account: this.accountUsage.get(name) }, observation, reason, freeOnly: Boolean(config.freeOnly),
         canReadAccount: supportedAccountUsage.some(provider => provider === name) && Boolean(config.apiKey),
@@ -438,6 +620,14 @@ export class SearchEngine {
         }
         await this.register(name);
       }
+      if (before.consumers !== after.consumers) {
+        for (const consumer of after.consumers ?? []) {
+          const previous = before.consumers?.find(row => row.id === consumer.id);
+          if (consumer.personalProviders !== previous?.personalProviders || consumer.paused !== previous?.paused) {
+            await this.registerPersonalProviders(consumer, previous);
+          }
+        }
+      }
       if (before.providers !== after.providers || before.fallbackOrder !== after.fallbackOrder) await this.clearCache();
       await this.storage.flush?.();
     });
@@ -458,6 +648,32 @@ export class SearchEngine {
     await writeState(this.storage, `hub:account:${name}`, account);
     this.accountUsage.set(name, account);
     return account;
+  }
+
+  probeDue(): Promise<void> {
+    this.runningProbe ??= this.probeProvider().finally(() => { this.runningProbe = undefined; });
+    return this.runningProbe;
+  }
+
+  private async probeProvider() {
+    const now = Date.now();
+    const prior = await this.storage.get<number>(probeState);
+    if (prior && now - prior < 3600000) return;
+    const inventory = (await this.getProvidersStatus()).filter(row => row.eligible && !row.quota.isExhausted
+      && !['circuit_open', 'quota_exhausted'].includes(row.status) && (row.observation?.cooldownUntil ?? 0) <= now
+      && (row.category === 'search' || Object.hasOwn(probeSources, row.name))
+      && now - (row.observation ? Date.parse(row.observation.timestamp) : 0) >= 6 * 3600000);
+    inventory.sort((left, right) => (left.observation?.timestamp ?? '').localeCompare(right.observation?.timestamp ?? ''));
+    const candidate = inventory[0];
+    if (!candidate) return;
+    await writeState(this.storage, probeState, now);
+    const source = probeSources[candidate.name];
+    try {
+      await this.search({ query: source ? '' : candidate.name === 'hackernews' ? 'TypeScript' : 'TypeScript documentation',
+        options: { provider: candidate.name, maxResults: 3, sourceUrls: source ? [source] : undefined } });
+    } catch (error) {
+      if (!(error instanceof SearchExecutionError)) throw error;
+    }
   }
   storageBackend(): StorageBackend { return this.storage; }
   searchHistory(): SearchExecution[] { return this.recentHistory(this.history).slice().reverse(); }
@@ -505,9 +721,16 @@ export class SearchEngine {
     const unconfigured = inventory.filter(item => item.status === 'unconfigured').length;
     const unimplemented = inventory.filter(item => item.status === 'unimplemented').length;
     const disabled = inventory.filter(item => item.status === 'disabled').length;
-    const hasWebSearch = inventory.some(item => item.eligible && item.healthy && item.category === 'search');
-    const webSearchHealthy = inventory.filter(item => item.eligible && item.healthy && item.category === 'search').length;
-    const webSearchEligible = inventory.filter(item => item.eligible && item.category === 'search').length;
+    const webSearchHealthy = inventory.filter(item => item.healthy && item.capability === 'web_search').length;
+    const webSearchEligible = inventory.filter(item => item.eligible && item.capability === 'web_search').length;
+    const hasWebSearch = webSearchHealthy > 0;
+    const configured = inventory.filter(item => item.configured).length;
+    const temporarilyUnavailable = inventory.filter(item => ['temporary_error', 'circuit_open', 'quota_exhausted'].includes(item.status)).length;
+    const needsValidation = inventory.filter(item => item.eligible && !item.validatedRecently).length;
+    const missingCredentials = inventory.filter(item => item.integrated && item.authentication === 'required' && !item.hasCredential).length;
+    const reference = { eligibleProviders: 13, healthyProviders: 11, webSearchHealthy: 7 };
+    const capacityReduced = this.managed && (eligibleProviders < reference.eligibleProviders
+      || inventoryHealthy < reference.healthyProviders || webSearchHealthy < reference.webSearchHealthy);
 
     let status: 'healthy' | 'degraded' | 'unhealthy' | 'unknown';
 
@@ -519,20 +742,10 @@ export class SearchEngine {
       } else {
         status = 'unhealthy';
       }
+    } else if (!hasWebSearch) {
+      status = eligibleProviders ? 'unhealthy' : 'unknown';
     } else {
-      if (eligibleProviders === 0) {
-        status = 'unknown';
-      } else if (webSearchEligible > 0 && webSearchHealthy === 0) {
-        status = 'unhealthy';
-      } else if (eligibleHealthy === eligibleProviders && hasWebSearch) {
-        status = 'healthy';
-      } else if (eligibleHealthy >= Math.max(1, Math.ceil(eligibleProviders * 0.5)) && hasWebSearch) {
-        status = 'healthy';
-      } else if (eligibleHealthy > 0) {
-        status = 'degraded';
-      } else {
-        status = 'unhealthy';
-      }
+      status = capacityReduced || webSearchHealthy < 2 || temporarilyUnavailable > 0 ? 'degraded' : 'healthy';
     }
 
     return {
@@ -545,6 +758,11 @@ export class SearchEngine {
       unconfigured,
       unimplemented,
       disabled,
+      configured,
+      temporarilyUnavailable,
+      needsValidation,
+      missingCredentials,
+      capacity: { reduced: capacityReduced, reference, validationHours: validationAgeMs / 3600000 },
       hasWebSearch,
       webSearchHealthy,
       webSearchEligible,
