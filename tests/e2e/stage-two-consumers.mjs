@@ -52,7 +52,7 @@ function runClient(directory, apiKey, code) {
 
 const clients = [
   {
-    id: 'job-agent-ai', directory: '../job-agent-ai', code: `
+    id: 'auto-job', directory: '../auto-job', code: `
       import { createHubSearchProvider } from './src/modules/job-discovery/providers/hub-search.ts';
       const provider = createHubSearchProvider();
       const results = await provider.search({query:'remote TypeScript software engineer', limit:5, page:1, sort_by:'date', sort_order:'desc'});

@@ -75,7 +75,7 @@ node tests/e2e/consumer.mjs
 O E2E usa Microsoft Edge por padrão e aceita `FSH_BROWSER_PATH` para outro Chromium. As capturas e o relatório de consultas individuais ficam em [audit/evidence](./audit/evidence/). O relatório distingue resposta da rede, leitura de saldo, configuração local e chamadas impedidas pela política de custo.
 ## Integrar um consumidor
 
-O cadastro público está na [tela de login](https://free-search-hub.alfredogomes1995.workers.dev/login). Em **Criar conta**, defina o usuário e o nome do projeto. A área da conta é o painel do próprio projeto: exibe as métricas, as fontes descobertas e a configuração da sua descoberta, e permite iniciar uma execução manual. A chave individual da aplicação é provisionada pelo proprietário no painel administrativo (aparece uma vez por emissão); a tela do consumidor não gera nem exibe chaves. O cadastro público limita cada conta a 20 pesquisas por dia e compartilha uma reserva de 200 pesquisas diárias entre contas e consumidores com limite local. A reserva reinicia à meia-noite UTC.
+O cadastro público está na [tela de login](https://search-providers.ag7.workers.dev/login). Em **Criar conta**, defina o usuário e o nome do projeto. A área da conta é o painel do próprio projeto: exibe as métricas, as fontes descobertas e a configuração da sua descoberta, e permite iniciar uma execução manual. A chave individual da aplicação é provisionada pelo proprietário no painel administrativo (aparece uma vez por emissão); a tela do consumidor não gera nem exibe chaves. O cadastro público limita cada conta a 20 pesquisas por dia e compartilha uma reserva de 200 pesquisas diárias entre contas e consumidores com limite local. A reserva reinicia à meia-noite UTC.
 
 As credenciais de operação ficam nas variáveis `SEARCH_HUB_URL` e `SEARCH_HUB_API_KEY` dos consumidores. As configurações do Hub, os hashes das chaves e os hashes das senhas de contas ficam no armazenamento privado do serviço. O login administrativo usa a chave existente ou o par e-mail/senha do proprietário (`ADMIN_USERNAME`/`ADMIN_PASSWORD` do ambiente, ou o login do proprietário confirmado com a chave administrativa no campo de confirmação). Nenhum valor de credencial é necessário nos arquivos versionados.
 
@@ -118,7 +118,7 @@ if (result.execution && result.results[0]) {
 
 ```js
 const base = (process.env.SEARCH_HUB_URL ??
-  'https://free-search-hub.alfredogomes1995.workers.dev').replace(/\/$/, '');
+  'https://search-providers.ag7.workers.dev').replace(/\/$/, '');
 const key = process.env.SEARCH_HUB_API_KEY;
 if (!key) throw new Error('SEARCH_HUB_API_KEY é obrigatória');
 

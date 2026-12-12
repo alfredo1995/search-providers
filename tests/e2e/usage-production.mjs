@@ -8,7 +8,7 @@ assert.ok(base && folder && snapshotPath);
 await mkdir(folder, { recursive: true });
 const snapshot = JSON.parse(await readFile(snapshotPath, 'utf8'));
 const admin = JSON.parse(snapshot.quota_usage['hub:settings'].value).adminApiKey;
-const projects = ['free-search-hub', 'job-agent-ai', 'senha-freeroll-poker'];
+const projects = ['search-providers', 'auto-job', 'senha-freeroll-poker'];
 
 async function fetchJSON(path, key = admin, method = 'GET') {
   const response = await fetch(new URL('/api/' + path, base), {
@@ -28,7 +28,7 @@ let overview;
 let services;
 const started = Date.now();
 const deployedAt = process.env.FSH_DEPLOYED_AT ? Date.parse(process.env.FSH_DEPLOYED_AT) : 0;
-const mandatoryCollectors = ['free-search-hub', 'github', 'job-production', 'poker-production', 'firecrawl'];
+const mandatoryCollectors = ['search-providers', 'github', 'job-production', 'poker-production', 'firecrawl'];
 const requiredBalances = ['scrapingbee', 'searchapi'];
 const privateBalancesReady = services => requiredBalances.every(id =>
   services.find(row => row.id === id)?.quotas.some(quota =>
@@ -58,7 +58,7 @@ for (const id of mandatoryCollectors) assert.ok(services.find(row => row.id === 
 assert.ok(privateBalancesReady(services), 'Saldos oficiais retornados pelo Worker auxiliar');
 const git = services.find(row => row.id === 'github');
 const comparisons = [];
-for (const [project, repo] of projects.map((project, index) => [project, ['free-seach-hub', 'job-agent-ai', 'poker-senha-freeroll'][index]])) {
+for (const [project, repo] of projects.map((project, index) => [project, ['search-providers', 'auto-job', 'poker-senha-freeroll'][index]])) {
   const hub = git.quotas.find(row => row.project === project && row.id === 'workflow-runs');
   if (!hub) continue;
   const search = new URLSearchParams({ per_page: '1', created: '>=' + hub.periodStart });

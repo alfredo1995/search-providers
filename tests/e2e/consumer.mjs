@@ -29,7 +29,7 @@ const cached = await search(query, { maxResults: 3, language: 'en' });
 assert.equal(cached.data.fromCache, true);
 assert.equal(cached.data.execution.attempts.length, 0);
 
-const id = 'job-agent-ai-fontes';
+const id = 'auto-job-fontes';
 const before = await request('/discovery/projects', { token });
 const existing = before.data.projects.some(project => project.id === id);
 if (!existing) {

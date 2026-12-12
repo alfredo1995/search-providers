@@ -2,7 +2,7 @@
 
 O Free Search Hub é um motor de pesquisa e descoberta da web para aplicações. Ele recebe consultas por uma API HTTP autenticada ou pela biblioteca TypeScript, seleciona provedores conforme a consulta e centraliza cache, cotas, histórico e métricas. Projetos de descoberta também podem buscar, classificar e revalidar fontes ao longo do tempo. 
 
-[Painel em produção](https://free-search-hub.alfredogomes1995.workers.dev) · [Guia de operação](./OPERACAO.md) · [Estado operacional](./PROJECT_STATUS.md)
+[Painel em produção](https://search-providers.ag7.workers.dev) · [Guia de operação](./OPERACAO.md) · [Estado operacional](./PROJECT_STATUS.md)
 
 ## Arquitetura
 

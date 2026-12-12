@@ -75,7 +75,7 @@ try {
   const metrics = await (await request(desktop, '/metrics', 'GET', undefined, key)).json();
   assert.equal(metrics.feedback.accepted, 1);
   assert.deepEqual(Object.keys(metrics.searchesByConsumer), [username]);
-  assert.equal((await request(desktop, '/discovery/run', 'POST', { project: 'job-agent-ai-fontes' }, key)).status(), 404);
+  assert.equal((await request(desktop, '/discovery/run', 'POST', { project: 'auto-job-fontes' }, key)).status(), 404);
   await page.locator('.account-nav a[data-nav="discovery"]').click();
   await page.locator('#objective').fill('Publicações técnicas do Node.js');
   await page.locator('#seed').fill('rss https://nodejs.org/en/feed/blog.xml');

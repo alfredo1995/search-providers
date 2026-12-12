@@ -1,6 +1,6 @@
 # Continuidade do FREE SEARCH HUB · 12 de dezembro de 2026
 
-O painel de produção usa a revisão [`606a583`](https://github.com/alfredo1995/free-seach-hub/commit/606a583), versão Cloudflare `2e161f25-c55f-4514-9ec0-30b41b6f4866`. O Worker privado de telemetria usa a mesma revisão, versão `6505ceca-8d47-4eb1-a857-4faed39a0f33`. Cada versão recebe 100% do tráfego de seu Worker. O trabalho partiu de `0d21e01180ecf91b217cd6b4caca3b4a136b578e`. [Painel](https://free-search-hub.alfredogomes1995.workers.dev/admin) · [Estado operacional](./PROJECT_STATUS.md)
+O painel de produção usa a revisão [`606a583`](https://github.com/alfredo1995/search-providers/commit/606a583), versão Cloudflare `2e161f25-c55f-4514-9ec0-30b41b6f4866`. O Worker privado de telemetria usa a mesma revisão, versão `6505ceca-8d47-4eb1-a857-4faed39a0f33`. Cada versão recebe 100% do tráfego de seu Worker. O trabalho partiu de `0d21e01180ecf91b217cd6b4caca3b4a136b578e`. [Painel](https://search-providers.ag7.workers.dev/admin) · [Estado operacional](./PROJECT_STATUS.md)
 
 ## Acesso pelo painel
 

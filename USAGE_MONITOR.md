@@ -1,19 +1,19 @@
 # Usage Monitor
 
-O [Consumo Global](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-overview) reúne leituras de contas, medições dos projetos, cotas locais do Hub e registros administrativos. Os dados globais exigem uma sessão de proprietário ou a chave administrativa.
+O [Consumo Global](https://search-providers.ag7.workers.dev/admin#usage-overview) reúne leituras de contas, medições dos projetos, cotas locais do Hub e registros administrativos. Os dados globais exigem uma sessão de proprietário ou a chave administrativa.
 
 No painel, **Serviços** reúne os atalhos de consumo, histórico, alertas, custos e otimização. A renovação de cotas fica em **Cotas**. Os projetos do monitor e as chaves individuais de consumidores ficam em **Clientes**. As URLs diretas abaixo abrem a mesma página após o login.
 
 | Área | Endereço |
 | --- | --- |
-| Consumo Global | [Abrir](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-overview) |
-| Serviços | [Abrir](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-services) |
-| Projetos | [Abrir](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-projects) |
-| Renovação de Cotas | [Abrir](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-renewals) |
-| Histórico de Consumo | [Abrir](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-history) |
-| Alertas | [Abrir](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-alerts) |
-| Custos e Planos | [Abrir](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-billing) |
-| Otimização de Recursos | [Abrir](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-optimizer) |
+| Consumo Global | [Abrir](https://search-providers.ag7.workers.dev/admin#usage-overview) |
+| Serviços | [Abrir](https://search-providers.ag7.workers.dev/admin#usage-services) |
+| Projetos | [Abrir](https://search-providers.ag7.workers.dev/admin#usage-projects) |
+| Renovação de Cotas | [Abrir](https://search-providers.ag7.workers.dev/admin#usage-renewals) |
+| Histórico de Consumo | [Abrir](https://search-providers.ag7.workers.dev/admin#usage-history) |
+| Alertas | [Abrir](https://search-providers.ag7.workers.dev/admin#usage-alerts) |
+| Custos e Planos | [Abrir](https://search-providers.ag7.workers.dev/admin#usage-billing) |
+| Otimização de Recursos | [Abrir](https://search-providers.ag7.workers.dev/admin#usage-optimizer) |
 
 ## Cadastro
 
@@ -37,12 +37,12 @@ O cadastro aceita alertas por percentual e limite operacional. A sincronização
 | OpenAI | Modelos disponíveis (validação de chave) | A coleta implementada usa uma chave de API. O relatório da organização usa uma chave administrativa em endpoints próprios. [OpenAI Usage](https://developers.openai.com/api/reference/python/resources/admin/subresources/organization/subresources/usage) |
 | Google Gemini | Modelos disponíveis (validação de chave) | A coleta implementada usa uma chave de API. Tokens e outras métricas de uso têm fontes no Google AI Studio e no Cloud Monitoring do projeto. [Gemini](https://ai.google.dev/gemini-api/docs/rate-limits) · [Cloud Monitoring](https://docs.cloud.google.com/monitoring/api/metrics_gcp_d_h) |
 | Hugging Face | Saldo oficial de créditos com permissão de billing, ou validação de conta com token básico | Configure `huggingfaceBilling` com escopo de leitura de billing. A API informa o saldo e as expirações disponíveis. O consumo detalhado depende da fonte de cada produto. [Hugging Face Hub](https://huggingface.co/docs/huggingface_hub/package_reference/hf_api#huggingface_hub.HfApi.get_credits) |
-| Job Agent AI e Senha Freeroll Poker | Saúde pública e contadores publicados pelo site de poker | A saúde do Job Agent informa configuração. Persistência e sucesso do agente exigem evidência própria. [Vagas](https://job-agent-ai.alfredogomes1995.workers.dev/api/health) · [Poker](https://www.senhafreeroll.com/api/status) |
+| Job Agent AI e Senha Freeroll Poker | Saúde pública e contadores publicados pelo site de poker | A saúde do Job Agent informa configuração. Persistência e sucesso do agente exigem evidência própria. [Vagas](https://auto-job.alfredogomes1995.workers.dev/api/health) · [Poker](https://www.senhafreeroll.com/api/status) |
 | Codex, Cline e Kilo Code | Suporte atual no Hub por medições manuais e eventos autenticados | Cotas de assinatura dependem da conta. O Kilo Gateway inclui consumo por chamada na própria resposta. [Kilo Gateway](https://kilo.ai/docs/gateway/usage-and-billing) |
 | Claude Code | Suporte atual no Hub por medições manuais e eventos autenticados | A Claude Platform e o Claude Enterprise oferecem APIs de analytics com permissões próprias da organização. [Anthropic Analytics](https://platform.claude.com/docs/en/manage-claude/analytics-api) |
 | GitHub Copilot | Créditos de IA do relatório pessoal do mês UTC, quando a API devolve itens Copilot | Requer o usuário titular e um token com permissão Plan Read. Licenças de organizações e empresas têm relatórios próprios. A franquia e a renovação dependem da conta. [GitHub Billing](https://docs.github.com/en/rest/billing/usage#get-billing-ai-credit-usage-report-for-a-user) |
 
-O [inventário reproduzível](./audit/evidence/etapa4/inventario.json) cruza dependências, workflows, código e configurações versionadas. Rode `node scripts/usage-inventory.mjs . ../job-agent-ai ../poker-senha-freeroll ../ai-coding-agent` para repetir a análise. A presença de um conector no código indica suporte. Um projeto adicional entra no painel após confirmação da identidade e do vínculo.
+O [inventário reproduzível](./audit/evidence/etapa4/inventario.json) cruza dependências, workflows, código e configurações versionadas. Rode `node scripts/usage-inventory.mjs . ../auto-job ../poker-senha-freeroll ../ai-coding-agent` para repetir a análise. A presença de um conector no código indica suporte. Um projeto adicional entra no painel após confirmação da identidade e do vínculo.
 
 ## API e SDK
 
@@ -61,14 +61,14 @@ Todas as rotas abaixo usam o prefixo `/api/usage`. As listagens aceitam `page` e
 import { createHubClient } from 'free-search-hub';
 
 const hub = createHubClient({
-  baseUrl: 'https://free-search-hub.alfredogomes1995.workers.dev',
+  baseUrl: 'https://search-providers.ag7.workers.dev',
   apiKey: process.env.FSH_PROJECT_KEY,
 });
 
 await hub.reportUsage({
   id: measurement.id,
   service: 'groq',
-  project: 'job-agent-ai',
+  project: 'auto-job',
   metric: 'input-tokens',
   observedAt: measurement.observedAt,
   used: measurement.dailyInputTokens,

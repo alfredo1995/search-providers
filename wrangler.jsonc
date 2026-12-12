@@ -1,11 +1,11 @@
 {
-  "name": "free-search-hub",
+  "name": "search-providers",
   "main": "src/cloud/worker.ts",
   "compatibility_date": "2026-11-30",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "workers_dev": true,
   "preview_urls": false,
-  "services": [{ "binding": "USAGE_TELEMETRY", "service": "free-search-hub-usage" }],
+  "services": [{ "binding": "USAGE_TELEMETRY", "service": "search-providers-usage" }],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

@@ -69,8 +69,8 @@ async function get<T>(fetcher: typeof fetch, url: string, schema: z.ZodType<T, z
 }
 
 const healthTargets = {
-  'job-agent-ai': {
-    url: 'https://job-agent-ai.alfredogomes1995.workers.dev/api/health',
+  'auto-job': {
+    url: 'https://auto-job.ag7.workers.dev/api/health',
     schema: z.object({ status: z.string().max(30) }).transform(data => ({ ready: data.status === 'ok', counts: [] as Array<[string, string, number]> })),
   },
   'senha-freeroll-poker': {

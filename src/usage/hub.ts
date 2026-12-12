@@ -8,8 +8,8 @@ import { projectSchema, serviceSchema, type UsageProject, type UsageReading, typ
 
 const owner = 'https://github.com/alfredo1995/';
 export const initialUsageProjects = [
-  { id: 'free-search-hub', name: 'FREE SEARCH HUB', repository: owner + 'free-seach-hub', production: 'https://free-search-hub.alfredogomes1995.workers.dev' },
-  { id: 'job-agent-ai', name: 'JOB AGENT AI', repository: owner + 'job-agent-ai', production: 'https://job-agent-ai.alfredogomes1995.workers.dev', consumer: 'job-agent-ai' },
+  { id: 'search-providers', name: 'SEARCH PROVIDERS', repository: owner + 'search-providers', production: 'https://search-providers.ag7.workers.dev' },
+  { id: 'auto-job', name: 'AUTO JOB', repository: owner + 'auto-job', production: 'https://auto-job.ag7.workers.dev', consumer: 'auto-job' },
   { id: 'senha-freeroll-poker', name: 'SENHA FREEROLL POKER', repository: owner + 'poker-senha-freeroll', production: 'https://www.senhafreeroll.com', consumer: 'senha-freeroll-poker' },
 ].map(row => projectSchema.parse(row));
 
@@ -43,7 +43,7 @@ const roster: Array<[string, string, string, string, string[]?, string?, string?
   ['telegram', 'Telegram Bot API', 'Mensageria', 'https://core.telegram.org/bots/api', [poker], 'events'],
   ['redis', 'Redis e BullMQ', 'Cache e filas', 'https://redis.io/', [poker], 'events', 'Dependências autohospedáveis. Hospedagem e cotas externas sem confirmação.'],
   ['oracle-cloud', 'Oracle Cloud', 'Hospedagem', 'https://cloud.oracle.com/', [poker], 'manual', 'Script de implantação identificado. Operação ativa sem confirmação.'],
-  ['job-production', 'Job Agent AI em produção', 'Operação', 'https://job-agent-ai.alfredogomes1995.workers.dev', [jobs], 'production-health'],
+  ['job-production', 'Auto Job em produção', 'Operação', 'https://auto-job.ag7.workers.dev', [jobs], 'production-health'],
   ['poker-production', 'Senha Freeroll em produção', 'Operação', 'https://www.senhafreeroll.com', [poker], 'production-health'],
 ];
 
@@ -81,7 +81,7 @@ const serviceTargets: Partial<Record<string, string>> = {
 };
 
 const services: UsageService[] = [
-  serviceSchema.parse({ id: hubId, name: 'FREE SEARCH HUB', category: 'Pesquisa e descoberta',
+  serviceSchema.parse({ id: hubId, name: 'SEARCH PROVIDERS', category: 'Pesquisa e descoberta',
     url: initialUsageProjects[0]!.production, projects: all, adapter: 'hub-projects', authentication: 'existing', intervalMinutes: 5,
     metrics: [resource('searches', 'Pesquisas reservadas', 'requisições', 'day')],
   }),

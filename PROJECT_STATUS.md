@@ -4,10 +4,10 @@
 
 O Free Search Hub completou a **recuperação máxima possível de provedores** dentro da política de custo zero. Três provedores elegíveis mas não testados foram validados em produção e passaram a operacionais.
 
-**Commit:** [`4be3b38`](https://github.com/alfredo1995/free-seach-hub/commit/4be3b38)  
+**Commit:** [`4be3b38`](https://github.com/alfredo1995/search-providers/commit/4be3b38)  
 **Worker:** `d9b067ed-6ea2-43c9-a61b-dd6ff8d1e639`  
-**Produção:** https://free-search-hub.alfredogomes1995.workers.dev  
-**Health Check:** https://free-search-hub.alfredogomes1995.workers.dev/api/health
+**Produção:** https://search-providers.ag7.workers.dev  
+**Health Check:** https://search-providers.ag7.workers.dev/api/health
 
 ### Resultados
 
@@ -59,11 +59,11 @@ Mantidos corretamente classificados sem recuperação forçada: brave, tavily, j
 
 ## Polimento visual · 12 de dezembro de 2026
 
-O painel em manutenção recebeu tipografia Inter servida pelo próprio Hub e ajustes de densidade em ambos os temas. A tela de Provedores reúne pesquisa, filtro de status, prioridade, cotas locais e latência. O atalho para Fallback indica a primeira opção elegível da pesquisa web no plano retornado pelo Hub. Os detalhes de indisponibilidade podem ser expandidos na linha. [Provedores](https://free-search-hub.alfredogomes1995.workers.dev/admin#providers) · [Fallback](https://free-search-hub.alfredogomes1995.workers.dev/admin#fallback)
+O painel em manutenção recebeu tipografia Inter servida pelo próprio Hub e ajustes de densidade em ambos os temas. A tela de Provedores reúne pesquisa, filtro de status, prioridade, cotas locais e latência. O atalho para Fallback indica a primeira opção elegível da pesquisa web no plano retornado pelo Hub. Os detalhes de indisponibilidade podem ser expandidos na linha. [Provedores](https://search-providers.ag7.workers.dev/admin#providers) · [Fallback](https://search-providers.ag7.workers.dev/admin#fallback)
 
 ## Entrega final · 12 de dezembro de 2026
 
-O Free Search Hub está **finalizado e em manutenção** como orquestrador de provedores gratuitos de pesquisa. A revisão de produção [`18f5b24`](https://github.com/alfredo1995/free-seach-hub/commit/18f5b24) permanece no Worker `5edd2fe6-4edc-4850-8822-9105c382a3e3`. [Painel](https://free-search-hub.alfredogomes1995.workers.dev/admin) · [Health check](https://free-search-hub.alfredogomes1995.workers.dev/api/health)
+O Free Search Hub está **finalizado e em manutenção** como orquestrador de provedores gratuitos de pesquisa. A revisão de produção [`18f5b24`](https://github.com/alfredo1995/search-providers/commit/18f5b24) permanece no Worker `5edd2fe6-4edc-4850-8822-9105c382a3e3`. [Painel](https://search-providers.ag7.workers.dev/admin) · [Health check](https://search-providers.ag7.workers.dev/api/health)
 
 - **Pesquisa.** Às 13:30 BRT, oito dos 27 provedores cadastrados estavam disponíveis. Uma consulta em produção retornou três URLs distintas via Parallel. A repetição veio do cache, sem nova tentativa. O histórico registrou Tavily com erro seguido de Parallel com cinco resultados.
 - **Discovery.** O Cron registrou cinco ciclos consecutivos. A execução automatizada de `nodejs-monitoramento` às 13:28 BRT encontrou quatro resultados já conhecidos. Às 06:55 BRT, o projeto de vagas gerou uma consulta por regras determinísticas, adicionou seis fontes e verificou seis. A leitura de produção encontrou 301 fontes persistidas. O mecanismo de geração automatizada do Hub é determinístico.
@@ -73,7 +73,7 @@ O Free Search Hub está **finalizado e em manutenção** como orquestrador de pr
 
 ## Continuidade do painel · 12 de dezembro de 2026
 
-O trabalho partiu de `0d21e01`. A revisão [`606a583`](https://github.com/alfredo1995/free-seach-hub/commit/606a583) gerou a versão principal `2e161f25-c55f-4514-9ec0-30b41b6f4866` e a versão auxiliar privada `6505ceca-8d47-4eb1-a857-4faed39a0f33`, ambas confirmadas com 100% do tráfego. O CSS que a produção servia antes da correção correspondia a `932ce32`. Os seis arquivos estáticos conferidos depois do deploy correspondem à revisão local. [Painel](https://free-search-hub.alfredogomes1995.workers.dev/admin)
+O trabalho partiu de `0d21e01`. A revisão [`606a583`](https://github.com/alfredo1995/search-providers/commit/606a583) gerou a versão principal `2e161f25-c55f-4514-9ec0-30b41b6f4866` e a versão auxiliar privada `6505ceca-8d47-4eb1-a857-4faed39a0f33`, ambas confirmadas com 100% do tráfego. O CSS que a produção servia antes da correção correspondia a `932ce32`. Os seis arquivos estáticos conferidos depois do deploy correspondem à revisão local. [Painel](https://search-providers.ag7.workers.dev/admin)
 
 Após a referência `749be00` do handoff anterior, o histórico registrou a interface do consumidor em `2089c98`, os novos coletores em `ea32078`, a documentação em `9be182b` e a revisão visual e de navegação em `74f4928`, `8ce1320`, `932ce32` e `0d21e01`. A auditoria conferiu o conteúdo servido antes da correção e confirmou a revisão efetiva pelos hashes dos assets após o deploy.
 
@@ -110,7 +110,7 @@ Os coletores REST foram corrigidos para Inngest e Copilot. O Hugging Face tem le
 
 ## Etapa 4 · 12 de dezembro de 2026
 
-O [Consumo Global](https://free-search-hub.alfredogomes1995.workers.dev/admin#usage-overview) está em produção no Worker `6a02ab42-4417-4568-b1f0-1a80507ebf36`, revisão [`ea32078`](https://github.com/alfredo1995/free-seach-hub/commit/ea32078). O auxiliar de telemetria usa a versão `f8b3cb1a-2a27-4424-a6e7-6d536399c2b1` e recebe chamadas somente por service binding. O painel reúne cotas, saldos, origem, renovações, histórico, projeções, alertas, custos registrados e otimização. O [guia do Usage Monitor](./USAGE_MONITOR.md) contém as oito URLs do painel, o contrato da API e a configuração do SDK.
+O [Consumo Global](https://search-providers.ag7.workers.dev/admin#usage-overview) está em produção no Worker `6a02ab42-4417-4568-b1f0-1a80507ebf36`, revisão [`ea32078`](https://github.com/alfredo1995/search-providers/commit/ea32078). O auxiliar de telemetria usa a versão `f8b3cb1a-2a27-4424-a6e7-6d536399c2b1` e recebe chamadas somente por service binding. O painel reúne cotas, saldos, origem, renovações, histórico, projeções, alertas, custos registrados e otimização. O [guia do Usage Monitor](./USAGE_MONITOR.md) contém as oito URLs do painel, o contrato da API e a configuração do SDK.
 
 ### Inventário e cobertura
 
@@ -141,8 +141,8 @@ Adapters adicionados ao Worker auxiliar e registrados no roster do Usage Monitor
 
 | Serviço | Adapter | Projetos | Status |
 | --- | --- | --- | --- |
-| Inngest | `inngest` | job-agent-ai | Implementado, aguarda Event Key |
-| Groq | `groq` | job-agent-ai | Implementado, aguarda API Key |
+| Inngest | `inngest` | auto-job | Implementado, aguarda Event Key |
+| Groq | `groq` | auto-job | Implementado, aguarda API Key |
 | OpenAI | `openai` | senha-freeroll-poker | Implementado, aguarda API Key |
 | Google Gemini | `gemini` | — | Implementado, aguarda API Key |
 | Hugging Face | `huggingface` | — | Implementado, aguarda token |
@@ -184,7 +184,7 @@ Cada ciclo executa `service.discovery.runDue()` e `service.usage.sync('cron')`, 
 
 ## Etapa 3 · 11 de dezembro de 2026
 
-**Situação da etapa — concluída.** O Hub está em produção no Worker `3e79c383-612f-4915-88de-79d6ec35ff52`, revisão `549963fc-576b-41fc-ab2e-2d784cbac715`. A opção **Criar conta** vincula um projeto a uma chave individual, configura a descoberta e mostra sua produtividade com informação de renovação da cota diária. O painel administrativo permite editar os consumidores, ajustar cotas, pausar, reativar e excluir o acesso preservando os registros históricos. A persistência de vagas pelo Job Agent AI está bloqueada pela credencial da base desse consumidor. [Hub em produção](https://free-search-hub.alfredogomes1995.workers.dev) · [Revisão publicada](https://github.com/alfredo1995/free-seach-hub/commit/549963fc)
+**Situação da etapa — concluída.** O Hub está em produção no Worker `3e79c383-612f-4915-88de-79d6ec35ff52`, revisão `549963fc-576b-41fc-ab2e-2d784cbac715`. A opção **Criar conta** vincula um projeto a uma chave individual, configura a descoberta e mostra sua produtividade com informação de renovação da cota diária. O painel administrativo permite editar os consumidores, ajustar cotas, pausar, reativar e excluir o acesso preservando os registros históricos. A persistência de vagas pelo Job Agent AI está bloqueada pela credencial da base desse consumidor. [Hub em produção](https://search-providers.ag7.workers.dev) · [Revisão publicada](https://github.com/alfredo1995/search-providers/commit/549963fc)
 
 ### Descoberta e produtividade
 
@@ -211,13 +211,13 @@ O reteste confirmou Firecrawl, Parallel, RSS, Atom, Sitemap, LangSearch, SocialC
 ### Consumidores
 
 - **Senha Freeroll Poker.** O cliente passou a aproveitar fontes verificadas do Hub e a devolver avaliações após a persistência. A verificação real buscou a documentação pública de freerolls da PokerStars, confirmou o conteúdo e executou duas gravações idempotentes, com uma única linha para a URL. O workflow da revisão publicada concluiu com sucesso. [Site em produção](https://www.senhafreeroll.com) · [Código do consumidor](https://github.com/alfredo1995/poker-senha-freeroll/commit/d156d4a) · [Execução do GitHub Actions](https://github.com/alfredo1995/poker-senha-freeroll/actions/runs/48851801077)
-- **Job Agent AI.** O Worker foi publicado na versão `77895609-fcf5-4fde-a3a7-b0bb563dd00a`. O cliente usa as fontes verificadas, seleciona URLs de vagas individuais e registra feedback após a confirmação de persistência. O teste encontrou uma página de vaga com metadados `JobPosting`. A gravação falhou no ambiente local e na execução do Worker acionada pelo Inngest, com `Unregistered API key` do Supabase. A configuração disponível identifica uma única credencial desse projeto e a validação de persistência do consumidor ficou bloqueada. [Worker em produção](https://job-agent-ai.alfredogomes1995.workers.dev) · [Código do consumidor](https://github.com/alfredo1995/job-agent-ai/commit/a917467) · [Evidência de execução](./audit/evidence/etapa3/job-inngest.json)
+- **Job Agent AI.** O Worker foi publicado na versão `77895609-fcf5-4fde-a3a7-b0bb563dd00a`. O cliente usa as fontes verificadas, seleciona URLs de vagas individuais e registra feedback após a confirmação de persistência. O teste encontrou uma página de vaga com metadados `JobPosting`. A gravação falhou no ambiente local e na execução do Worker acionada pelo Inngest, com `Unregistered API key` do Supabase. A configuração disponível identifica uma única credencial desse projeto e a validação de persistência do consumidor ficou bloqueada. [Worker em produção](https://auto-job.alfredogomes1995.workers.dev) · [Código do consumidor](https://github.com/alfredo1995/auto-job/commit/a917467) · [Evidência de execução](./audit/evidence/etapa3/job-inngest.json)
 
 Os ciclos do Cron após a publicação estão sendo acompanhados em produção. A primeira execução de cada consumidor concluiu com sucesso e adicionou cinco fontes para vagas e quatro para poker.
 
 ## Etapa 2 em produção · 11 de dezembro de 2026
 
-O [painel público do Hub](https://free-search-hub.alfredogomes1995.workers.dev) e a API autenticada operam no Workers Free. O Worker em produção usa a versão `37740e91-9fea-478c-8020-4bba9608445d`. A medição final ocorreu às 15:12, horário de Brasília.
+O [painel público do Hub](https://search-providers.ag7.workers.dev) e a API autenticada operam no Workers Free. O Worker em produção usa a versão `37740e91-9fea-478c-8020-4bba9608445d`. A medição final ocorreu às 15:12, horário de Brasília.
 
 | Indicador | Referência inicial da etapa | Medição final |
 | --- | ---: | ---: |
@@ -274,7 +274,7 @@ O teste de fallback após o último deploy enviou o sitemap do Node.js à catego
 
 Os quatro ciclos concluíram com sucesso, registraram dez domínios inéditos em seus projetos e persistiram na base SQLite através dos deploys. Entre as fontes confirmadas estão RemoteLanders, a página de carreiras da Halliburton, PokerNews, FreerollTracker e a agenda da Americas Cardroom. Os dois projetos passaram para 30 minutos entre execuções, com a próxima janela às 15:41. O Cron da Cloudflare verifica os vencimentos a cada minuto.
 
-Os clientes originais de ambos os repositórios retornaram cinco links cada do Hub publicado. O teste usou uma chave temporária individual de 15 minutos para cada identidade existente. O endpoint `GET /api/metrics` confirmou a atribuição e o isolamento dos totais, e as chaves de operação permaneceram válidas. [Cliente Job Agent AI](https://github.com/alfredo1995/job-agent-ai/commit/e77b0bf) · [Cliente Senha Freeroll](https://github.com/alfredo1995/poker-senha-freeroll/commit/f753560)
+Os clientes originais de ambos os repositórios retornaram cinco links cada do Hub publicado. O teste usou uma chave temporária individual de 15 minutos para cada identidade existente. O endpoint `GET /api/metrics` confirmou a atribuição e o isolamento dos totais, e as chaves de operação permaneceram válidas. [Cliente Job Agent AI](https://github.com/alfredo1995/auto-job/commit/e77b0bf) · [Cliente Senha Freeroll](https://github.com/alfredo1995/poker-senha-freeroll/commit/f753560)
 
 ### Infraestrutura, validação e evidências
 
@@ -282,11 +282,11 @@ Os clientes originais de ambos os repositórios retornaram cinco links cada do H
 - Passaram 253 testes unitários e oito de integração com rede externa, TypeScript, ESLint, build, empacotamento npm e dry-run do Worker. O emulador importou uma cópia isolada e reconheceu a mesma execução agendada e suas quatro fontes após reiniciar. O hash da base operacional local coincidiu com o da cópia. O pacote instalado em diretório isolado retornou três links reais pelo Hacker News.
 - O Edge validou 11 telas, três telas em viewport mobile de 390 px, os três períodos de produtividade e nove resultados em uma pesquisa web. Os campos de chaves foram mascarados e o navegador registrou zero erros de página. As capturas estão em `C:\Users\7\Downloads\Evidencias\FREE-SEARCH-HUB\2026-12-11-etapa-2\edge-final\`. A pasta do nível imediatamente anterior contém os relatórios HTTP e as provas de Cron, cotas, fallback e clientes.
 - O gráfico de pesquisas usa o histórico retido de até 5.000 pesquisas, com janela padrão de 30 dias. A atribuição de novas fontes a provedores começa nesta versão. Cotas e perfis públicos de pesquisa podem variar por IP. Os provedores sem confirmação de custo zero permanecem bloqueados.
-- Commits publicados e implantados. [Descoberta e operação](https://github.com/alfredo1995/free-seach-hub/commit/bbc8557) · [Limite do Workers Free](https://github.com/alfredo1995/free-seach-hub/commit/acf4688) · [Validação de consumidores](https://github.com/alfredo1995/free-seach-hub/commit/6a3b7b6) · [Falhas de formato no fallback](https://github.com/alfredo1995/free-seach-hub/commit/9d4638d)
+- Commits publicados e implantados. [Descoberta e operação](https://github.com/alfredo1995/search-providers/commit/bbc8557) · [Limite do Workers Free](https://github.com/alfredo1995/search-providers/commit/acf4688) · [Validação de consumidores](https://github.com/alfredo1995/search-providers/commit/6a3b7b6) · [Falhas de formato no fallback](https://github.com/alfredo1995/search-providers/commit/9d4638d)
 
 ## Produção · 11 de dezembro de 2026
 
-O Hub está publicado em [free-search-hub.alfredogomes1995.workers.dev](https://free-search-hub.alfredogomes1995.workers.dev), com [API de pesquisa autenticada](https://free-search-hub.alfredogomes1995.workers.dev/api/search) e [health público](https://free-search-hub.alfredogomes1995.workers.dev/api/health). Cloudflare Static Assets serve o painel e um Durable Object SQLite guarda as configurações, cotas, cache, histórico e descoberta. A conta retornou zero assinaturas pagas e a implantação permaneceu no Workers Free. [Limites do Workers](https://developers.cloudflare.com/workers/platform/limits/) · [Preços de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+O Hub está publicado em [search-providers.ag7.workers.dev](https://search-providers.ag7.workers.dev), com [API de pesquisa autenticada](https://search-providers.ag7.workers.dev/api/search) e [health público](https://search-providers.ag7.workers.dev/api/health). Cloudflare Static Assets serve o painel e um Durable Object SQLite guarda as configurações, cotas, cache, histórico e descoberta. A conta retornou zero assinaturas pagas e a implantação permaneceu no Workers Free. [Limites do Workers](https://developers.cloudflare.com/workers/platform/limits/) · [Preços de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/)
 
 O JSON local permaneceu no diretório `data/`, com o mesmo SHA-256 da cópia usada na migração. Foram importadas 77 chaves de estado, 3 entradas de cache, 64 métricas e 10 registros de saúde. A base remota abriu com o histórico das 64 pesquisas e as 54 fontes anteriores. O projeto adicional `nodejs-monitoramento` registrou quatro fontes RSS às 04:30 e revalidou as quatro sem falhas às 04:40, em horários de Brasília e com o Hub local desligado. A segunda execução ocorreu após a publicação de outra versão do Worker. A medição às 04:40 registrou 98 pesquisas e 58 fontes. O Cron verifica projetos vencidos a cada minuto. O painel mostra a última e a próxima execução de cada projeto, as verificações das fontes e a ordem efetiva do fallback.
 
@@ -316,7 +316,7 @@ O JSON local permaneceu no diretório `data/`, com o mesmo SHA-256 da cópia usa
 | Serper | Mantido bloqueado. Há 2.500 consultas de entrada. A conta associada à chave ficou sem verificação de saldo e recarga. [Oferta](https://serper.dev/) |
 | Crawl4AI | Sem credencial do serviço Cloud. O crawler também possui opção de autohospedagem. [Documentação](https://docs.crawl4ai.com/) |
 
-**Consumidores.** Cinco resultados de freeroll vieram pelo adaptador HTTP do Poker. O [workflow em produção](https://github.com/alfredo1995/poker-senha-freeroll/actions/runs/48737111620) também concluiu com sucesso e registrou quatro novas chamadas com a chave do Poker. O módulo de descoberta do Job Agent AI consultou a mesma API com uma chave própria e retornou cinco páginas de vagas. O Worker do Job Agent AI recebeu a integração e seu health público retornou 200. [Commit do Poker](https://github.com/alfredo1995/poker-senha-freeroll/commit/f753560) · [Commit do Job Agent AI](https://github.com/alfredo1995/job-agent-ai/commit/e77b0bf) · [Job Agent AI em produção](https://job-agent-ai.alfredogomes1995.workers.dev)
+**Consumidores.** Cinco resultados de freeroll vieram pelo adaptador HTTP do Poker. O [workflow em produção](https://github.com/alfredo1995/poker-senha-freeroll/actions/runs/48737111620) também concluiu com sucesso e registrou quatro novas chamadas com a chave do Poker. O módulo de descoberta do Job Agent AI consultou a mesma API com uma chave própria e retornou cinco páginas de vagas. O Worker do Job Agent AI recebeu a integração e seu health público retornou 200. [Commit do Poker](https://github.com/alfredo1995/poker-senha-freeroll/commit/f753560) · [Commit do Job Agent AI](https://github.com/alfredo1995/auto-job/commit/e77b0bf) · [Job Agent AI em produção](https://auto-job.alfredogomes1995.workers.dev)
 
 **Validação.** Foram aprovados 250 testes unitários, 6 de integração com rede externa, cinco cenários de regressão do painel, TypeScript, ESLint, build e empacotamento npm. O tarball foi instalado fora do repositório e retornou três itens RSS reais. O Edge abriu os 11 módulos, executou uma pesquisa com 10 resultados em produção e verificou três telas em mobile. A execução agendada foi confirmada no emulador e em produção.
 
@@ -394,7 +394,7 @@ A origem das cotas e condições de uso está documentada nos serviços. [Firecr
 - **Descoberta.** Dois projetos de demonstração persistiram 30 fontes, 20 de documentação e publicações técnicas e 10 do projeto de vagas. A repetição deduplicou URLs, 20 fontes receberam verificações e uma execução agendada foi concluída automaticamente. Um trabalho interrompido durante a validação foi identificado após reiniciar. O projeto de vagas voltou ao modo manual ao fim do teste automático para conservar a franquia de busca.
 - **Navegador.** Microsoft Edge validou as 11 telas em 52 requisições ao Fastify, com zero erros no console. O teste cobriu busca individual, pesquisa automática, filtros, paginação, alterações de provedores, saldo remoto, CORS, acesso administrativo, fallback, cadastro de projeto e leitura das fontes.
 - **Automação.** 245 testes unitários e de regressão passaram, incluindo fallback, reserva concorrente de cotas, controle de cobrança e durabilidade. Os seis testes de integração com rede externa passaram. TypeScript, ESLint, build e empacotamento npm passaram. O tarball foi inspecionado e nenhum dos arquivos locais de credenciais ou dados operacionais foi incluído.
-- **Biblioteca e serviço.** O tarball `free-search-hub@1.0.1` foi instalado em diretório externo, retornou três resultados web e persistiu duas fontes RSS pelo Discovery Engine exportado. O script original do projeto Poker usou o pacote empacotado e retornou cinco resultados. O clone do Job Agent AI usa conectores próprios e não contém um cliente Hub. O contrato de consumo foi exercitado externamente com uma consulta de vagas, cache e um projeto de descoberta, que persistiu 10 fontes. [Cliente Poker](https://github.com/alfredo1995/poker-senha-freeroll) · [Job Agent AI](https://github.com/alfredo1995/job-agent-ai)
+- **Biblioteca e serviço.** O tarball `free-search-hub@1.0.1` foi instalado em diretório externo, retornou três resultados web e persistiu duas fontes RSS pelo Discovery Engine exportado. O script original do projeto Poker usou o pacote empacotado e retornou cinco resultados. O clone do Job Agent AI usa conectores próprios e não contém um cliente Hub. O contrato de consumo foi exercitado externamente com uma consulta de vagas, cache e um projeto de descoberta, que persistiu 10 fontes. [Cliente Poker](https://github.com/alfredo1995/poker-senha-freeroll) · [Job Agent AI](https://github.com/alfredo1995/auto-job)
 - **Persistência.** O reinício recuperou configurações, chaves locais, histórico, projetos, fontes e registros de execução. Um bloqueio transitório de rename no Windows foi reproduzido e corrigido com retry e proteção contra perda de modificações simultâneas. O módulo SQLite nativo opcional não carregou no Node 26.15.0 deste host. O backend JSON foi o utilizado em operação.
 
 | Telas | Capturas |

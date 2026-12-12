@@ -2,8 +2,8 @@
 
 **Data:** 12 de dezembro de 2026  
 **Commit:** `4be3b38`  
-**Produção:** https://free-search-hub.alfredogomes1995.workers.dev  
-**Health Check:** https://free-search-hub.alfredogomes1995.workers.dev/api/health
+**Produção:** https://search-providers.ag7.workers.dev  
+**Health Check:** https://search-providers.ag7.workers.dev/api/health
 
 ---
 
@@ -179,12 +179,12 @@ Executados testes individuais nos 3 provedores elegíveis mas não testados:
 
 ## URLS DE PRODUÇÃO (CLICÁVEIS)
 
-- **Painel:** https://free-search-hub.alfredogomes1995.workers.dev/admin
-- **Health Check:** https://free-search-hub.alfredogomes1995.workers.dev/api/health
-- **Testador:** https://free-search-hub.alfredogomes1995.workers.dev/admin#search-tester
-- **Provedores:** https://free-search-hub.alfredogomes1995.workers.dev/admin#providers
-- **Fallback:** https://free-search-hub.alfredogomes1995.workers.dev/admin#fallback
-- **Métricas:** https://free-search-hub.alfredogomes1995.workers.dev/api/metrics
+- **Painel:** https://search-providers.ag7.workers.dev/admin
+- **Health Check:** https://search-providers.ag7.workers.dev/api/health
+- **Testador:** https://search-providers.ag7.workers.dev/admin#search-tester
+- **Provedores:** https://search-providers.ag7.workers.dev/admin#providers
+- **Fallback:** https://search-providers.ag7.workers.dev/admin#fallback
+- **Métricas:** https://search-providers.ag7.workers.dev/api/metrics
 
 ---
 

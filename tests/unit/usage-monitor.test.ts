@@ -123,11 +123,11 @@ describe('Usage Monitor', () => {
   });
   it('consulta o endpoint público com redirecionamentos manuais e recusa respostas de redirecionamento', async () => {
     const project = seed.projects[0]!;
-    const service = serviceSchema.parse({ id: 'job-production', name: 'Aplicação', category: 'Operação', url: 'https://example.com',
-      adapter: 'production-health', target: 'job-agent-ai' });
-    const context = { service, now: new Date(now), projects: [{ ...project, id: 'job-agent-ai' }] };
+    const service = serviceSchema.parse({ id: 'auto-job-production', name: 'Aplicação', category: 'Operação', url: 'https://example.com',
+      adapter: 'production-health', target: 'auto-job' });
+    const context = { service, now: new Date(now), projects: [{ ...project, id: 'auto-job' }] };
     const adapter = createUsageAdapters({}, async (url, options) => {
-      expect(String(url)).toBe('https://job-agent-ai.alfredogomes1995.workers.dev/api/health');
+      expect(String(url)).toBe('https://auto-job.ag7.workers.dev/api/health');
       expect(options?.redirect).toBe('manual');
       return Response.json({ status: 'ok' });
     });

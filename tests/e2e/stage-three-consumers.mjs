@@ -43,7 +43,7 @@ async function run(consumer, directory, envFile, code) {
 }
 
 const programs = [
-  ['job-agent-ai', '../job-agent-ai', '.env.local', `
+  ['auto-job', '../auto-job', '.env.local', `
     import assert from 'node:assert/strict';
     import { createClient } from '@supabase/supabase-js';
     import { createHubSearchProvider, reportHubConversions } from './src/modules/job-discovery/providers/hub-search.ts';
