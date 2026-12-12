@@ -1,5 +1,62 @@
 # Estado operacional do FREE SEARCH HUB
 
+## Recuperação definitiva de provedores · 12 de dezembro de 2026
+
+O Free Search Hub completou a **recuperação máxima possível de provedores** dentro da política de custo zero. Três provedores elegíveis mas não testados foram validados em produção e passaram a operacionais.
+
+**Commit:** [`4be3b38`](https://github.com/alfredo1995/free-seach-hub/commit/4be3b38)  
+**Worker:** `d9b067ed-6ea2-43c9-a61b-dd6ff8d1e639`  
+**Produção:** https://free-search-hub.alfredogomes1995.workers.dev  
+**Health Check:** https://free-search-hub.alfredogomes1995.workers.dev/api/health
+
+### Resultados
+
+| Métrica | Antes | Depois |
+|---------|-------|--------|
+| Provedores cadastrados | 27 | 27 |
+| Provedores operacionais | 8 | **11** |
+| Provedores elegíveis (custo zero) | 13 | 13 |
+| Disponibilidade | 29,63% | **40,74%** |
+| Buscadores web generalistas operacionais | 5 | **7** |
+| Health Check | `degraded` | **`healthy`** |
+
+### Provedores Recuperados (3)
+
+| Provedor | Status Anterior | Evidência de Funcionamento |
+|----------|-----------------|----------------------------|
+| **langsearch** | `untested` / elegível | 3 resultados, 1.025 tokens, ~4s |
+| **socialcrawl** | `untested` / elegível | 3 resultados, 2 créditos, ~3s |
+| **hackernews** | `untested` / elegível | 3 resultados, ~620ms |
+
+### Health Check Refinado
+
+O critério de saúde agora separa conceitos operacionais:
+- **Elegíveis (custo zero):** 13 provedores — baseline para saúde
+- **Cost-blocked:** 10 provedores — não degradam saúde isoladamente
+- **Unconfigured/unimplemented:** 4 provedores — categorias distintas
+- **Web search capacity:** 7/9 elegíveis operacionais
+
+Estados: `HEALTHY` (todos elegíveis saudáveis OU ≥50% com capacidade web), `DEGRADED`, `UNHEALTHY`, `UNKNOWN`.
+
+### Provedores Bloqueados por Política (10)
+
+Mantidos corretamente classificados sem recuperação forçada: brave, tavily, jina, scraperapi, scrapingbee, zenrows, apify, zyte, linkup, searchapi, serper (falta comprovação programática de plano gratuito permanente).
+
+### Validação
+
+- ✅ 264 testes unitários + 8 integração
+- ✅ TypeScript, ESLint, build, npm pack
+- ✅ Cloudflare deploy dry-run + produção
+- ✅ Health check `healthy` em produção
+- ✅ Pesquisa real com fallback funcional
+- ✅ Consumidores (Job Agent AI, Senha Freeroll Poker) operacionais
+- ✅ Discovery Engine e Cron ativos
+- ✅ Custo adicional: R$ 0,00
+
+[Relatório completo](./RECOVERY_REPORT.md)
+
+---
+
 ## Polimento visual · 12 de dezembro de 2026
 
 O painel em manutenção recebeu tipografia Inter servida pelo próprio Hub e ajustes de densidade em ambos os temas. A tela de Provedores reúne pesquisa, filtro de status, prioridade, cotas locais e latência. O atalho para Fallback indica a primeira opção elegível da pesquisa web no plano retornado pelo Hub. Os detalhes de indisponibilidade podem ser expandidos na linha. [Provedores](https://free-search-hub.alfredogomes1995.workers.dev/admin#providers) · [Fallback](https://free-search-hub.alfredogomes1995.workers.dev/admin#fallback)
