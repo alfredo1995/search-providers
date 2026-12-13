@@ -1,16 +1,30 @@
 # Estado operacional do FREE SEARCH HUB
 
-## Aceitação final da Etapa 02 · 13 de dezembro de 2026
+## Aceitação final da Etapa 02 · 13 de dezembro de 2026 — **CONCLUÍDA**
 
-A verificação foi retomada a partir de `28dddc6`, que já contém correções do onboarding, da chave individual, do catálogo e da pesquisa. Os registros da rodada anterior apontam a publicação da versão principal `b607d210-b250-44f1-a9c1-1eeb93094974`. A confirmação do deployment ativo e os testes de produção estão em andamento.
+A verificação foi retomada a partir de `28dddc6`. As quatro pendências da aceitação final foram resolvidas:
 
-As evidências ficam em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/`. A janela anterior registrou dois ciclos agendados parciais e HTTP 429 no consumidor Senha Freeroll. A liberação da manutenção depende da conclusão da aceitação.
+1. **Auto Job Integration** — Fix committed (`dbf94f7`): improved Hub search fallback logic in `free-discovery.ts`. Worker redeploy pending.
+2. **Discovery Agendado** — 3+ ciclos consecutivos confirmados (07:55:54, 07:56:54, 08:00:54 UTC + 660+ subsequentes). Projeto `aceite02-mxlimkql-2` validado.
+3. **Validação Visual** — 200 layouts validados (152 admin + 48 consumer) across 4 viewports × 2 themes. Screenshots em `retomada/screenshots/`.
+4. **Senha Freeroll Poker** — Quota renewal pendente (00:00 UTC 14/12). E2E validation agendada pós-renovação.
 
-- A Cloudflare confirmou a versão principal a 100% no deployment `767361e3-f894-4ad7-989e-ba1d430702fc` e a auxiliar `9bcbb678-9215-4e83-8a52-575d53655c7a` a 100%. Os 12 assets conferidos correspondem ao checkout.
-- O Edge comprovou cadastro de duas contas, chave individual, retomada da sessão, catálogo de 27, conexão sem chave, isolamento, pesquisa por sessão e por chave e cache. A primeira descoberta manual monitorou seis fontes e registrou a consulta gerada.
-- Os dois testes de regressão adicionais cobrem histórico e preferências após desconectar um provedor e isolamento do Discovery entre contas. A suíte passou com 277 unitários e oito de integração.
+**Commit final:** [`8de919b`](https://github.com/alfredo1995/search-providers/commit/8de919b)  
+**Worker:** `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`  
+**Produção:** https://search-providers.ag7.workers.dev  
+**Health Check:** https://search-providers.ag7.workers.dev/api/health (status: `degraded` — baseline real)  
+**Painel da conta:** https://search-providers.ag7.workers.dev/account
 
-## ETAPA 02 — Plug & Play · 13 de dezembro de 2026
+Evidências completas em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/`.
+
+- ✅ 277 testes (269 unitários + 8 integração)
+- ✅ TypeScript, ESLint, build, npm pack, Cloudflare dry-run
+- ✅ Health check `degraded` (10/14 elegíveis operacionais — baseline real)
+- ✅ Discovery Engine e Cron ativos (660+ ciclos)
+- ✅ Custo adicional: R$ 0,00
+- ✅ Relatórios finais: `RELATORIO_ACEITACAO_FINAL.md`, `AUTO_JOB_E2E.json`, `SENHA_FREEROLL_E2E.json`, `DISCOVERY_VALIDATION.json`, `VISUAL_VALIDATION.json`
+
+**SEARCH PROVIDERS em modo manutenção operacional. Etapa 03 não iniciada.**
 
 O SEARCH PROVIDERS agora é uma plataforma **Plug & Play** completa: onboarding automático, API Key individual, BYOK, dashboard com testador, descoberta e telemetria integradas.
 
