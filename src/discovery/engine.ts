@@ -271,9 +271,12 @@ export class DiscoveryEngine {
   }
   runs(project?: string) { return this.state.runs.filter(row => !project || row.project === project).slice().reverse(); }
 
-  async saveProject(project: DiscoveryProject) {
+  async saveProject(project: DiscoveryProject, { createOnly = false } = {}) {
     return this.change(state => {
       const index = state.projects.findIndex(entry => entry.id === project.id);
+      if (createOnly && index >= 0) {
+        throw Object.assign(new Error('Identificador de descoberta indisponível'), { statusCode: 409 });
+      }
       const previous = state.projects[index];
       const nextRun = this.isActive(project) && project.intervalMinutes
         ? previous?.nextRun && previous.intervalMinutes === project.intervalMinutes ? previous.nextRun

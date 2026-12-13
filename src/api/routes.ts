@@ -384,6 +384,9 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     if (hub.managedSettings().consumers?.some(row => row.id === username)) {
       throw httpError('Esse nome de usuário já está em uso', 409);
     }
+    if (discovery.projects().some(row => row.id === username)) {
+      throw httpError('Identificador de descoberta indisponível', 409);
+    }
     const credentials = await accounts.hashPassword(password);
     const apiKey = `fsh_${randomBytes(32).toString('base64url')}`;
     const tokenHashValue = tokenHash(apiKey);
@@ -397,6 +400,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       password: credentials,
       tokenHash: tokenHashValue,
       keyHint,
+      keyCreatedAt: now,
       dailySearchLimit: 20,
       providerPreference: 'automatic' as const,
       personalProviders: {} as Record<string, { encryptedKey?: string; enabled: boolean }>,
@@ -439,8 +443,13 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
         consumers: [...consumers, consumerEntry],
       };
     });
-    await discovery.saveProject(discoveryProject);
-    reply.code(201);
+    try {
+      await discovery.saveProject(discoveryProject, { createOnly: true });
+    } catch (error) {
+      await hub.updateSettings(saved => ({ ...saved, consumers: saved.consumers?.filter(row => row.tokenHash !== tokenHashValue) }));
+      throw error;
+    }
+    reply.header('Cache-Control', 'no-store').code(201);
     const sessionResult = startAccountSession(username, reply, request);
     return { ...sessionResult, apiKey, projectId };
   });
@@ -517,6 +526,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     const lastDiscovery = discovery.runs().find(row => scope.has(row.project) && row.ended)?.ended;
     const resultCost = history.flatMap(row => typeof row.usage?.cost === 'number' ? [row.usage.cost] : []);
     return { id, label, hasKey: Boolean(existingHash), keyHint: existingHash ? keyHint ?? 'fsh_••••••••' : undefined,
+      keyCreatedAt: account.keyCreatedAt,
       metrics, quota, project, sharedAvailable: providerStatuses.filter(row => row.healthy).length,
       personalActive: personal.providers.filter(row => row.enabled).length,
       sources: { total: sources.length, valid: sources.filter(row => row.availability === 'available').length, lastDiscovery },
@@ -540,13 +550,12 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       ? { ...row, providerPreference: preference } : row) }));
     return { preference };
   });
-  server.put('/api/account/providers/:provider', async request => {
-    const consumer = request.account!;
-    const provider = slug.parse(request.params.provider);
-    const { apiKey, enabled, remove } = z.object({
-      apiKey: personalKey.optional(), enabled: z.boolean().optional(), remove: z.literal(true).optional(),
-    }).strict().parse(request.body);
+  async function saveAccountProvider(consumer: string, provider: string, { apiKey, enabled, remove }:
+    { apiKey?: string; enabled?: boolean; remove?: boolean }) {
     const mode = validatePersonal(provider, apiKey);
+    if (apiKey && !(await hub.personalProviderStatus(consumer)).canStoreKeys) {
+      throw httpError('Armazenamento protegido de credenciais indisponível', 503);
+    }
     const encrypted = apiKey && hub.savePersonalCredential(consumer, provider, apiKey);
     await hub.updateSettings(saved => ({ ...saved, consumers: saved.consumers?.map(row => {
       if (row.id !== consumer) return row;
@@ -561,6 +570,14 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       }
       return { ...row, personalProviders: providers };
     }) }));
+  }
+  server.put('/api/account/providers/:provider', async request => {
+    const consumer = request.account!;
+    const provider = slug.parse(request.params.provider);
+    const changes = z.object({
+      apiKey: personalKey.optional(), enabled: z.boolean().optional(), remove: z.literal(true).optional(),
+    }).strict().parse(request.body);
+    await saveAccountProvider(consumer, provider, changes);
     return hub.personalProviderStatus(consumer);
   });
   server.post('/api/account/providers/:provider/test', async request => {
@@ -590,7 +607,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     }
     return discovery.saveProject(project);
   });
-  server.post('/api/account/key', async request => {
+  server.post('/api/account/key', async (request, reply) => {
     const { replace } = z.object({ replace: z.boolean().default(false) }).strict().parse(request.body ?? {});
     const apiKey = `fsh_${randomBytes(32).toString('base64url')}`;
     await hub.updateSettings(saved => {
@@ -599,8 +616,10 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       if (!account) throw httpError('Conta de projeto inexistente', 404);
       if (account.tokenHash && !replace) throw httpError('O projeto já tem uma chave ativa', 409);
       return { ...saved, consumers: consumers.map(row => row.id === account.id
-        ? { ...row, tokenHash: tokenHash(apiKey), keyHint: 'fsh_••••' + apiKey.slice(-4), previousTokenHashes: undefined } : row) };
+        ? { ...row, tokenHash: tokenHash(apiKey), keyHint: 'fsh_••••' + apiKey.slice(-4),
+          keyCreatedAt: new Date().toISOString(), previousTokenHashes: undefined } : row) };
     });
+    reply.header('Cache-Control', 'no-store');
     return { apiKey };
   });
 
@@ -614,32 +633,46 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       authentication,
       documentation,
       mode: mode ?? 'unsupported',
+      requiresSource: mode !== undefined && category === 'discovery',
+      requiresAdditionalConfiguration: name === 'apify',
       hasAdapter: ProviderFactory.getAvailableProviders().includes(name),
       defaultDailyLimit: mode === 'required' || mode === 'optional' ? 20 : 0,
     };
   });
-  server.get('/api/account/provider-catalog', () => ({ providers: providerCatalog }));
+  server.get('/api/account/provider-catalog', async () => {
+    const status = new Map((await hub.getProvidersStatus()).map(row => [row.name, row.status]));
+    return { providers: providerCatalog.map(row => ({ ...row, sharedStatus: status.get(row.name) })) };
+  });
 
-  server.post('/api/account/connect-provider', async request => {
+  server.post('/api/account/connect-provider', async (request, reply) => {
     const consumer = request.account!;
-    const { provider, apiKey } = z.object({
-      provider: slug,
-      apiKey: z.string().trim().min(8).max(2048).regex(/^\S+$/).optional(),
+    const input = z.object({
+      provider: slug, providerName: z.string().trim().min(1).max(80).optional(),
+      apiKey: personalKey.optional(), sourceUrl: z.string().url().max(2000).optional(),
     }).strict().parse(request.body);
-    const mode = personalProviderMode(provider);
-    if (!mode) throw httpError('Provedor não suportado para conexão individual', 422);
-    if (mode === 'required' && !apiKey) throw httpError('Este provedor requer uma API Key', 422);
-    if (mode === 'none' && apiKey) throw httpError('Este provedor não aceita API Key na modalidade gratuita', 422);
-    const encrypted = apiKey && hub.savePersonalCredential(consumer, provider, apiKey);
-    await hub.updateSettings(saved => ({ ...saved, consumers: saved.consumers?.map(row => {
-      if (row.id !== consumer) return row;
-      const providers = { ...row.personalProviders };
-      const existing = providers[provider];
-      providers[provider] = { enabled: true, encryptedKey: encrypted || existing?.encryptedKey };
-      return { ...row, personalProviders: providers };
-    }) }));
-    const testResult = await hub.testPersonalProvider(consumer, provider, apiKey);
-    return { success: true, provider, test: testResult };
+    const { apiKey, sourceUrl } = input;
+    const name = input.provider === 'other' ? input.providerName?.toLowerCase().replace(/[^a-z0-9]/g, '') : input.provider;
+    const entry = providerCatalog.find(row => row.name === name);
+    const rejected = (status: string, message: string) => {
+      reply.code(422);
+      return { success: false, saved: false, status, message };
+    };
+    if (entry?.requiresAdditionalConfiguration) {
+      return rejected('configuration_required', 'O Apify exige um Actor configurado e uma franquia gratuita verificada pela administração.');
+    }
+    if (!entry || entry.mode === 'unsupported') {
+      const state = entry && (await hub.getProvidersStatus()).find(row => row.name === entry.name);
+      return state?.status === 'cost_blocked'
+        ? rejected('cost_blocked', 'Conexão bloqueada pela política de custo zero.')
+        : rejected('unsupported', 'Provedor não suportado para conexão individual. Consulte o catálogo.');
+    }
+    if (entry.requiresSource && !sourceUrl) return rejected('configuration_required', 'Informe a URL pública da fonte para validar a conexão.');
+    if (entry.mode === 'required' && !apiKey) return rejected('configuration_required', 'Este provedor requer uma API Key.');
+    validatePersonal(entry.name, apiKey);
+    if (!await reserveProjectUse(consumer)) throw httpError('Cota diária de pesquisas atingida', 429);
+    await saveAccountProvider(consumer, entry.name, { apiKey, enabled: true });
+    const test = await hub.testPersonalProvider(consumer, entry.name, apiKey, sourceUrl);
+    return { success: test.success, saved: true, provider: entry.name, status: test.status, test };
   });
 
   server.get('/api/account/shared-providers', async () => {

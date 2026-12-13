@@ -72,6 +72,7 @@ export interface ManagedSettings {
     label: string;
     tokenHash?: string;
     keyHint?: string;
+    keyCreatedAt?: string;
     previousTokenHashes?: string[];
     createdAt: string;
     validationKey?: { tokenHash: string; expiresAt: number };

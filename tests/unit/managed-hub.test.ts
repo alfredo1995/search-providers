@@ -60,6 +60,137 @@ describe('HTTP e operação persistente do Hub', () => {
     await rm(directory, { recursive: true, force: true });
   });
 
+  const registration = (username: string) => ({
+    method: 'POST' as const, url: '/api/register',
+    payload: { username, project: 'Documentação oficial', password: 'acceptance-in-isolated-storage' },
+  });
+  const registerAccount = async (username: string) => {
+    const reply = await server.inject(registration(username));
+    expect(reply.statusCode).toBe(201);
+    return { cookie: extractSessionCookie(reply.headers['set-cookie']), key: reply.json().apiKey as string };
+  };
+
+  it('entrega a chave assim que cadastra, inicializa o projeto e persiste a identidade sem revelar a chave depois', async () => {
+    server = await createServer(config);
+    const { cookie, key } = await registerAccount('onboarding-aceite');
+    const state = await server.inject({ url: '/api/account', headers: { cookie } });
+    expect(state.json()).toMatchObject({
+      id: 'onboarding-aceite', hasKey: true, keyCreatedAt: expect.any(String),
+      keyHint: 'fsh_••••' + key.slice(-4),
+      project: { id: 'onboarding-aceite', consumerId: 'onboarding-aceite', autoQueries: true, nextRun: expect.any(String) },
+      quota: { used: 0, limit: 20, remaining: 20, resetAt: expect.any(String) },
+      metrics: { totalSearches: 0 }, history: [], sources: { total: 0 },
+    });
+    expect(state.body).not.toContain(key);
+    const authorization = 'Bearer ' + key;
+    const metrics = await server.inject({ url: '/api/metrics', headers: { authorization } });
+    expect(metrics.statusCode).toBe(200);
+    await server.close();
+    server = await createServer(config);
+    const login = await server.inject({ ...registration('onboarding-aceite'), url: '/api/login',
+      payload: { username: 'onboarding-aceite', password: 'acceptance-in-isolated-storage' } });
+    expect(login.statusCode).toBe(200);
+    const connection = await server.inject({ method: 'POST', url: '/api/account/connection',
+      headers: { cookie: extractSessionCookie(login.headers['set-cookie']) }, payload: { apiKey: key } });
+    expect(connection.json()).toMatchObject({ consumer: 'onboarding-aceite', authentication: 'api_key' });
+  });
+
+  it('serializa cadastros concorrentes do mesmo usuário sem duplicar a conta ou o projeto', async () => {
+    server = await createServer(config);
+    const results = await Promise.all([server.inject(registration('mesma-conta')), server.inject(registration('mesma-conta'))]);
+    expect(results.map(row => row.statusCode).sort()).toEqual([201, 409]);
+    const catalog = await server.inject({ url: '/api/discovery/projects',
+      headers: { authorization: 'Bearer administrator-test-key-32-chars-minimum' } });
+    expect(catalog.json().projects.filter((row: { id: string }) => row.id === 'mesma-conta')).toHaveLength(1);
+  });
+
+  it('reserva o projeto existente quando seu identificador coincide com um novo cadastro', async () => {
+    server = await createServer(config);
+    const seed = await server.inject({ method: 'PUT', url: '/api/discovery/projects',
+      headers: { authorization: 'Bearer administrator-test-key-32-chars-minimum' },
+      payload: { id: 'conta-reservada', topic: 'Projeto legado', queries: ['preservar legado'] } });
+    expect(seed.statusCode).toBe(200);
+    expect((await server.inject(registration('conta-reservada'))).statusCode).toBe(409);
+    const catalog = await server.inject({ url: '/api/discovery/projects',
+      headers: { authorization: 'Bearer administrator-test-key-32-chars-minimum' } });
+    expect(catalog.json().projects).toContainEqual(expect.objectContaining({ id: 'conta-reservada', topic: 'Projeto legado' }));
+  });
+
+  it('permite rotacionar somente a chave da própria conta e preserva a autenticação de outro consumidor', async () => {
+    server = await createServer(config);
+    const older = await registerAccount('rotacao-isolada');
+    const other = await registerAccount('outra-conta');
+    const check = (key: string) => server.inject({ url: '/api/metrics', headers: { authorization: 'Bearer ' + key } });
+    const rotate = await server.inject({ method: 'POST', url: '/api/account/key', headers: { cookie: older.cookie }, payload: { replace: true } });
+    expect(rotate.statusCode).toBe(200);
+    expect((await check(older.key)).statusCode).toBe(401);
+    expect((await check(rotate.json().apiKey)).statusCode).toBe(200);
+    expect((await check(other.key)).statusCode).toBe(200);
+  });
+
+  it('representa o catálogo completo e distingue conexão sem chave, configuração adicional, custo e provedor desconhecido', async () => {
+    config.server = { ...config.server!, zeroCostOnly: true };
+    delete config.providers;
+    const original = ProviderFactory.createProvider.bind(ProviderFactory);
+    vi.spyOn(ProviderFactory, 'createProvider').mockImplementation((name, adapterConfig) => {
+      const adapter = original(name, adapterConfig);
+      if (name === 'hackernews') vi.spyOn(adapter, 'search').mockResolvedValue({
+        results: [{ id: 'public-story', title: 'Typescript', url: 'https://example.org/story', provider: name, source: 'web' }],
+        provider: name, query: 'Typescript', tookMs: 1, totalResults: 1, page: 1, perPage: 1, fromCache: false,
+      });
+      return adapter;
+    });
+    server = await createServer(config);
+    const { cookie } = await registerAccount('catalogo-aceite');
+    const call = (payload: object) => server.inject({ method: 'POST', url: '/api/account/connect-provider', headers: { cookie }, payload });
+    const catalog = await server.inject({ url: '/api/account/provider-catalog', headers: { cookie } });
+    const entries = catalog.json().providers;
+    expect(entries).toHaveLength(27);
+    expect(entries).toContainEqual(expect.objectContaining({ name: 'rss', mode: 'none', requiresSource: true }));
+    expect((await call({ provider: 'rss' })).json()).toMatchObject({ success: false, saved: false, status: 'configuration_required' });
+    expect((await call({ provider: 'apify' })).json()).toMatchObject({ success: false, saved: false, status: 'configuration_required' });
+    expect((await call({ provider: 'other', providerName: 'Desconhecido' })).json()).toMatchObject({ success: false, status: 'unsupported' });
+    expect((await call({ provider: 'other', providerName: 'Hacker News' })).json())
+      .toMatchObject({ success: true, provider: 'hackernews', status: 'available', test: { count: 1 } });
+    expect((await server.inject({ url: '/api/account', headers: { cookie } })).json().quota.used).toBe(1);
+  });
+
+  it('registra falhas de autenticação, transitoriedade e política de custo sem reportar sucesso ou revelar credenciais', async () => {
+    vi.stubEnv('BYOK_ENCRYPTION_KEY', 'test-only-cryptographic-secret-0123456789');
+    config.server = { ...config.server!, zeroCostOnly: true };
+    config.providers = { ...providers, langsearch: provider('langsearch', 4) };
+    const original = ProviderFactory.createProvider.bind(ProviderFactory);
+    const failures: Record<string, string> = {
+      'invalid-credential': 'Authentication failed (401)',
+      'temporary-upstream': 'HTTP 503',
+      'unverified-billing': 'Limite PAYGO zero sem confirmação',
+    };
+    vi.spyOn(ProviderFactory, 'createProvider').mockImplementation((name, adapterConfig) => {
+      const adapter = original(name, adapterConfig);
+      if (name === 'langsearch') vi.spyOn(adapter, 'search').mockImplementation(async () => {
+        const key = adapter.getConfig().apiKey ?? '';
+        throw new Error(failures[key] + ' ' + key);
+      });
+      return adapter;
+    });
+    server = await createServer(config);
+    const { cookie } = await registerAccount('falhas-aceite');
+    for (const [apiKey, status] of [['invalid-credential', 'auth_error'], ['temporary-upstream', 'temporary_error'],
+      ['unverified-billing', 'cost_blocked']]) {
+      const reply = await server.inject({ method: 'POST', url: '/api/account/connect-provider',
+        headers: { cookie }, payload: { provider: 'langsearch', apiKey } });
+      expect(reply.json()).toMatchObject({ success: false, saved: true, status });
+      expect(reply.body).not.toContain(apiKey);
+      const list = await server.inject({ url: '/api/account/providers', headers: { cookie } });
+      expect(list.json().providers).toContainEqual(expect.objectContaining({ status, available: false, hasKey: true }));
+      expect(list.body).not.toContain(apiKey);
+    }
+    const blocked = await server.inject({ method: 'POST', url: '/api/account/connect-provider',
+      headers: { cookie }, payload: { provider: 'brave' } });
+    expect(blocked.json()).toMatchObject({ success: false, saved: false, status: 'cost_blocked' });
+    expect((await server.inject({ url: '/api/account', headers: { cookie } })).json().quota.used).toBe(3);
+  });
+
   it('isola chaves próprias, reutiliza o motor no fallback e registra a pesquisa por chave externa', async () => {
     vi.stubEnv('BYOK_ENCRYPTION_KEY', 'test-only-cryptographic-secret-0123456789');
     config.providers = { ...providers, langsearch: provider('langsearch', 3) };

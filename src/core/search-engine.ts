@@ -32,6 +32,14 @@ const probeSources: Record<string, string> = {
 };
 const personalName = (consumer: string, provider: string) => `personal:${consumer}:${provider}`;
 const unconfirmedBilling = /PAYGO zero.*sem confirma|recarga.*sem bloqueio|bloqueio de recarga.*não foi confirmado|plano Free.*sem confirmação/i;
+
+function personalFailureStatus(reason: string) {
+  if (unconfirmedBilling.test(reason)) return 'cost_blocked';
+  if (/Authentication failed|Unauthorized|invalid api key|\b401\b|\b403\b/i.test(reason)) return 'auth_error';
+  if (/\b402\b|quota exceeded|cota do provedor esgotada/i.test(reason)) return 'quota_exhausted';
+  if (/\b429\b|\b5\d\d\b|timeout|timed out|econn|network/i.test(reason)) return 'temporary_error';
+  return 'operational_error';
+}
 type DiscoveryYield = Readonly<Record<string, number>>;
 const costReasons: Record<string, string> = {
   brave: 'Falta confirmar a política de cobrança da chave e a permissão de retenção de resultados',
@@ -166,7 +174,9 @@ export class SearchEngine {
     const observation = this.observations.get(name);
     if ((observation?.cooldownUntil ?? 0) > Date.now()) return 'Provedor próprio em recuperação';
     if (observation?.error && Date.now() - Date.parse(observation.timestamp) < 3600000
-      && /Authentication failed|\b401\b|\b403\b|\b402\b|quota exceeded/i.test(observation.error)) return 'Credencial ou cota temporariamente indisponível';
+      && ['auth_error', 'quota_exhausted', 'cost_blocked'].includes(personalFailureStatus(observation.error))) {
+      return 'Credencial, cota ou política de cobrança temporariamente indisponível';
+    }
   }
 
   private async personalOrder(consumer: string, names: string[], query: SearchQuery) {
@@ -191,11 +201,13 @@ export class SearchEngine {
       const runtime = this.personal.get(name);
       const observation = this.observations.get(name);
       const quota = runtime && await this.quotaManager.getQuotaStatus(name, runtime.config);
-      return { provider, enabled: entry.enabled, hasKey: Boolean(entry.encryptedKey), quota,
-        lastSeen: observation?.timestamp, lastError: observation?.lastError, available: Boolean(entry.enabled && runtime
-          && observation?.success && observation.results && Date.now() - Date.parse(observation.timestamp) <= validationAgeMs
-          && (observation.cooldownUntil ?? 0) <= Date.now() && !quota?.isExhausted && this.providerManager.isCircuitAvailable(name)),
-      };
+      const status = !entry.enabled ? 'disabled' : !runtime ? 'unconfigured' : quota?.isExhausted ? 'quota_exhausted'
+        : observation?.error ? personalFailureStatus(observation.error)
+          : (observation?.cooldownUntil ?? 0) > Date.now() || !this.providerManager.isCircuitAvailable(name) ? 'temporary_error'
+            : !observation ? 'untested' : !observation.results ? 'empty'
+              : Date.now() - Date.parse(observation.timestamp) <= validationAgeMs ? 'available' : 'stale';
+      return { provider, enabled: entry.enabled, hasKey: Boolean(entry.encryptedKey), quota, status,
+        lastSeen: observation?.timestamp, lastError: observation?.error, available: status === 'available' };
     }));
     return { providers, preference: account?.providerPreference ?? 'automatic', canStoreKeys: this.credentials.available, modes: personalProviderModes };
   }
@@ -231,11 +243,11 @@ export class SearchEngine {
       const response = await adapter.search({ query: sourceUrls ? '' : 'TypeScript official documentation', options: { maxResults: 3, sourceUrls } });
       const count = response.results.filter(row => /^https?:\/\//i.test(row.url) && row.title?.trim()).length;
       if (!credential || credential === saved) await this.observe({ provider: name, status: count ? 'success' : 'empty', latencyMs: Date.now() - start }, count);
-      return { success: count > 0, count, latencyMs: Date.now() - start };
+      return { success: count > 0, status: count > 0 ? 'available' : 'empty', count, latencyMs: Date.now() - start };
     } catch (error) {
       const reason = this.personalError(errorMessage(error), key);
       if (!credential || credential === saved) await this.observe({ provider: name, status: 'error', latencyMs: Date.now() - start, reason }, 0);
-      return { success: false, count: 0, latencyMs: Date.now() - start, reason };
+      return { success: false, status: personalFailureStatus(reason ?? ''), count: 0, latencyMs: Date.now() - start, reason };
     } finally {
       await adapter.shutdown();
     }

@@ -33,6 +33,13 @@ const providerStatus = { available: 'Operacional', untested: 'A validar', stale:
   temporary_error: 'Temporariamente indisponível', quota_exhausted: 'Cota esgotada', circuit_open: 'Em recuperação',
   auth_error: 'Falha de autenticação', operational_error: 'Falha operacional', empty: 'Sem resultados' };
 
+let issuedKey;
+try {
+  const pendingKey = sessionStorage.getItem('fsh-onboarding-key');
+  sessionStorage.removeItem('fsh-onboarding-key');
+  if (pendingKey) issuedKey = JSON.parse(pendingKey);
+} catch { /* The dashboard remains available without session storage. */ }
+
 function status(message) {
   id('accountStatus').textContent = message;
 }
@@ -161,7 +168,7 @@ async function loadSources(projectId, append = false) {
 
 async function loadProviders() {
   const summary = id('accountProvidersSummary');
-  const list = id('accountProviders');
+  const list = id('accountSharedProviders');
   list.replaceChildren();
   try {
     const [data, own] = await Promise.all([api('/api/account/shared-providers'), api('/api/account/providers')]);
@@ -234,7 +241,8 @@ function renderPersonalProviders(own) {
     const note = document.createElement('small');
     note.className = 'help-text';
     note.textContent = [
-      !row.enabled ? 'Desativado' : row.available ? 'Operacional' : 'Em validação',
+      row.status === 'untested' ? row.hasKey ? 'Credencial salva, aguardando validação' : 'Aguardando validação'
+        : providerStatus[row.status] ?? (row.available ? 'Operacional' : 'Aguardando validação'),
       daily ? `${daily.used} de ${daily.limit ?? 'cota livre'} tentativas hoje` : null,
       daily?.resetAt ? `renova às ${localDate(daily.resetAt)}` : null,
       row.lastSeen ? `última atividade em ${localDate(row.lastSeen)}` : null,
@@ -340,7 +348,8 @@ function loadDashboardChart(metrics) {
   }
 }
 
-const apiBase = 'https://search-providers.ag7.workers.dev';
+const apiBase = location.origin;
+id('accountApiUrl').textContent = apiBase + '/api/search';
 let accountProject;
 let connectionChecked = '';
 const queryBody = '{"query":"TypeScript official documentation","options":{"maxResults":5}}';
@@ -400,24 +409,37 @@ async function loadConnectProviders() {
     projectSelect.replaceChildren(new Option(account.label, account.id));
     projectSelect.value = account.id;
     const catalog = await api('/api/account/provider-catalog');
-    const connectable = catalog.providers.filter(p => p.mode === 'required' || p.mode === 'optional');
-    providerSelect.replaceChildren(...connectable.map(p => new Option(providerLabel(p.name), p.name)));
-    providerSelect.onchange = () => {
-      const selected = connectable.find(p => p.name === providerSelect.value);
-      const keyField = id('connectKeyField');
-      const help = id('connectProviderHelp');
-      if (selected?.mode === 'none') {
-        keyField.hidden = true;
-        help.textContent = 'Este provedor não requer API Key na modalidade gratuita.';
-      } else if (selected?.mode === 'required') {
-        keyField.hidden = false;
-        help.textContent = 'Informe sua API Key. A conexão será testada automaticamente.';
-      } else {
-        keyField.hidden = false;
-        help.textContent = 'API Key opcional. Se não informada, será usado o acesso compartilhado.';
-      }
-    };
-    providerSelect.dispatchEvent(new Event('change'));
+    const previous = providerSelect.value;
+    const options = catalog.providers.map(row => new Option(providerLabel(row.name), row.name));
+    const names = new Map(catalog.providers.map(row => [row.name, row]));
+    providerSelect.replaceChildren(new Option('Selecione um provedor', ''), ...options, new Option('Outro provedor', 'other'));
+    providerSelect.value = previous && (previous === 'other' || names.has(previous)) ? previous : '';
+    const otherName = id('connectOtherName');
+    const key = id('connectApiKey');
+    const source = id('connectSourceUrl');
+    function fields() {
+      const other = providerSelect.value === 'other';
+      const name = other ? otherName.value.toLowerCase().replace(/[^a-z0-9]/g, '') : providerSelect.value;
+      const selected = names.get(name);
+      id('connectOtherField').hidden = !other;
+      otherName.required = other;
+      id('connectKeyField').hidden = selected?.mode !== 'required' && selected?.mode !== 'optional';
+      key.required = selected?.mode === 'required';
+      id('connectSourceField').hidden = !selected?.requiresSource;
+      source.required = Boolean(selected?.requiresSource);
+      id('connectProviderHelp').textContent = selected?.requiresAdditionalConfiguration
+        ? 'Requer configuração adicional pela administração.'
+        : selected?.mode === 'required' ? 'Informe sua API Key para validar o acesso individual.'
+          : selected?.mode === 'optional' ? 'A API Key é opcional para a modalidade gratuita.'
+            : selected?.requiresSource ? 'Informe a URL pública da fonte. Este provedor dispensa API Key.'
+              : selected?.mode === 'none' ? 'Este provedor dispensa API Key na modalidade gratuita.'
+                : selected?.sharedStatus === 'cost_blocked' ? 'Bloqueado pela política de custo zero.'
+                  : selected ? 'Indisponível para conexão individual.'
+                    : other ? 'Informe o nome de um provedor para consultar o suporte à conexão individual.' : '';
+    }
+    providerSelect.onchange = () => { key.value = ''; source.value = ''; otherName.value = ''; fields(); };
+    otherName.oninput = () => { key.value = ''; source.value = ''; fields(); };
+    fields();
   } catch (error) { status(error.message); }
 }
 
@@ -429,11 +451,13 @@ id('connectProviderForm').onsubmit = async event => {
   output.textContent = 'Conectando provedor…';
   try {
     const provider = id('connectProvider').value;
-    const apiKey = id('connectApiKey').value || undefined;
-    const result = await api('/api/account/connect-provider', { provider, apiKey }, 'POST');
-    output.textContent = result.test?.success
-      ? `✓ Conectado com sucesso! ${result.test.count} resultados em ${result.test.latencyMs} ms.`
-      : `✓ Provedor salvo. ${result.test?.reason ?? 'Teste não retornou resultados.'}`;
+    const apiKey = id('connectKeyField').hidden ? undefined : id('connectApiKey').value || undefined;
+    const sourceUrl = id('connectSourceField').hidden ? undefined : id('connectSourceUrl').value || undefined;
+    const providerName = provider === 'other' ? id('connectOtherName').value : undefined;
+    const result = await api('/api/account/connect-provider', { provider, providerName, apiKey, sourceUrl }, 'POST');
+    output.textContent = result.success
+      ? `Conectado e operacional. ${result.test.count} resultados em ${result.test.latencyMs} ms.`
+      : [apiKey ? 'Credencial salva' : 'Provedor salvo', providerStatus[result.status], result.test?.reason].filter(Boolean).join(' · ');
     id('connectApiKey').value = '';
     await loadProviders();
     await loadAccount();
@@ -441,26 +465,44 @@ id('connectProviderForm').onsubmit = async event => {
   finally { button.disabled = false; }
 };
 
+function renderIssuedKey(account) {
+  const key = issuedKey && issuedKey.account === account ? issuedKey.key : undefined;
+  const input = id('newAccountKey');
+  const reveal = id('revealAccountKey');
+  input.value = key ?? '';
+  input.hidden = reveal.hidden = !key;
+  id('copyAccountKey').disabled = !key;
+  id('onboardingKeyNotice').hidden = !key;
+}
+
+id('revealAccountKey').onclick = event => {
+  const input = id('newAccountKey');
+  const revealed = input.type === 'password';
+  input.type = revealed ? 'text' : 'password';
+  event.target.textContent = revealed ? 'Ocultar chave' : 'Mostrar chave';
+  event.target.setAttribute('aria-pressed', String(revealed));
+};
+
 id('copyAccountKey').onclick = async () => {
-  try { await navigator.clipboard.writeText(id('accountApiKey').textContent); status('Chave copiada.'); }
-  catch { status('Selecione a chave para copiar.'); }
+  try { await navigator.clipboard.writeText(id('newAccountKey').value); status('Chave copiada.'); }
+  catch { status('Use Mostrar chave para copiar manualmente.'); }
+};
+
+id('copyAccountUrl').onclick = async () => {
+  try { await navigator.clipboard.writeText(id('accountApiUrl').textContent); status('URL copiada.'); }
+  catch { status('Selecione a URL para copiar.'); }
 };
 
 id('rotateAccountKey').onclick = async event => {
+  if (!window.confirm('Emitir uma nova chave e invalidar a chave anterior?')) return;
   const button = event.target;
   button.disabled = true;
   try {
     const data = await api('/api/account/key', { replace: true }, 'POST');
-    id('newAccountKey').value = data.apiKey;
-    id('newAccountKey').hidden = id('copyNewAccountKey').hidden = id('newAccountKeyMessage').hidden = false;
+    issuedKey = { account: id('accountId').textContent, key: data.apiKey };
     await loadAccount();
   } catch (error) { status(error.message); }
   finally { button.disabled = false; }
-};
-
-id('copyNewAccountKey').onclick = async () => {
-  try { await navigator.clipboard.writeText(id('newAccountKey').value); status('Nova chave copiada.'); }
-  catch { status('Selecione a chave para copiar.'); id('newAccountKey').select(); }
 };
 
 id('copyIntegration').onclick = async () => {
@@ -480,17 +522,23 @@ id('dashboardSearch').onsubmit = async event => {
   list.replaceChildren();
   details.hidden = true;
   try {
-    const response = await api('/api/search', { query: id('dashboardQuery').value, options: { maxResults: 5, bypassCache: true } }, 'POST');
+    const response = await api('/api/search', { query: id('dashboardQuery').value, options: { maxResults: 5 } }, 'POST');
     const account = await api('/api/account');
     const execution = response.execution;
     const usage = Object.entries(response.usage ?? {}).filter(([, value]) => typeof value === 'number')
       .map(([key, value]) => key + ' ' + value);
     resultStatus.textContent = [providerLabel(response.provider), response.tookMs + ' ms',
       response.results.length + ' resultados', (execution?.fallbacks ?? 0) + ' fallbacks', '1 pesquisa consumida',
-      account.quota.remaining + ' pesquisas restantes', ...usage].join(' · ');
+      account.quota.remaining + ' pesquisas restantes', response.fromCache ? 'Resultado do cache' : null, ...usage].filter(Boolean).join(' · ');
     for (const row of response.results) {
       const item = document.createElement('li');
       item.append(sourceLink(row));
+      if (row.snippet) {
+        const description = document.createElement('p');
+        description.className = 'help-text';
+        description.textContent = row.snippet;
+        item.append(description);
+      }
       list.append(item);
     }
     json.textContent = JSON.stringify(response, null, 2);
@@ -552,13 +600,14 @@ async function loadAccount() {
   }
   if (account.hasKey) {
     id('accountApiKey').textContent = account.keyHint ?? 'fsh_••••••••';
-    id('accountKeyCreated').textContent = account.createdAt ? localDate(account.createdAt) : '—';
-    id('accountKeyLastUsed').textContent = account.lastDashboardSearch ? localDate(account.lastDashboardSearch) : 'Nunca';
+    id('accountKeyCreated').textContent = dateOrEmpty(account.keyCreatedAt);
+    id('accountKeyLastUsed').textContent = dateOrEmpty(account.external?.at);
   } else {
     id('accountApiKey').textContent = 'Chave não gerada';
     id('accountKeyCreated').textContent = '—';
     id('accountKeyLastUsed').textContent = '—';
   }
+  renderIssuedKey(account.id);
   id('accountInfoStatus').textContent = !project ? 'Sem projeto de descoberta' : project.paused ? 'Descoberta pausada' : 'Descoberta ativa';
   id('accountRun').disabled = !project || project.paused;
   loadDashboardChart(metrics);
@@ -644,6 +693,8 @@ id('accountSourcesMore').addEventListener('click', () => { void loadSources(sour
 id('accountLogout').onclick = async () => {
   try {
     await api('/api/admin/logout', undefined, 'POST');
+    issuedKey = undefined;
+    renderIssuedKey();
     location.assign('/login');
   } catch (error) { status(error.message); }
 };

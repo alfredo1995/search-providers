@@ -6,7 +6,7 @@
   <title>Painel do projeto · SEARCH PROVIDERS</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/styles.css?v=11">
-  <script src="/account.js?v=3" defer></script>
+  <script src="/account.js?v=4" defer></script>
   <script src="/theme.js"></script>
 </head>
 <body>
@@ -70,6 +70,7 @@
     <p id="accountStatus" role="status"></p>
 
     <section class="view active" id="view-dashboard">
+      <p id="onboardingKeyNotice" class="help-text" hidden>Chave da API criada. <a href="#minha-conta">Ver e copiar a chave em Minha conta</a>.</p>
       <div class="metrics-grid">
         <div class="metric-card"><div><span id="accountSearches" class="metric-value">—</span><span class="metric-label">Pesquisas registradas</span></div></div>
         <div class="metric-card"><div><span id="accountProducts" class="metric-value">—</span><span class="metric-label">Pesquisas com resultados</span></div></div>
@@ -87,6 +88,17 @@
           <ul id="dashboardSearchResults"></ul>
           <details id="dashboardSearchDetails" hidden><summary>Detalhes técnicos</summary><pre class="integration-code" id="dashboardSearchJson"></pre></details>
         </form>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>Atividade e capacidade</h2></div>
+        <div class="card-body account-section"><dl class="account-info" id="accountActivity"></dl></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>Pesquisas por dia</h2></div>
+        <div class="card-body account-section">
+          <p class="help-text" id="accountDailyEmpty" hidden>Sem pesquisas registradas ainda.</p>
+          <div class="account-chart" id="accountDailyChart" aria-label="Pesquisas nos últimos dias"></div>
+        </div>
       </div>
       <div class="card">
         <div class="card-header"><h2>Últimas pesquisas</h2></div>
@@ -194,7 +206,7 @@
         <div class="card-header"><h2>Provedores compartilhados</h2></div>
         <div class="card-body account-section">
           <p id="accountProvidersSummary">Carregando os provedores disponíveis para sua conta…</p>
-          <ul class="account-providers" id="accountProviders"></ul>
+          <ul class="account-providers" id="accountSharedProviders"></ul>
         </div>
       </div>
     </section>
@@ -207,7 +219,9 @@
           <form id="connectProviderForm" class="account-section">
             <div class="form-group"><label for="connectProject">Projeto</label><select id="connectProject" required disabled></select></div>
             <div class="form-group"><label for="connectProvider">Provedor</label><select id="connectProvider" required></select></div>
+            <div class="form-group" id="connectOtherField" hidden><label for="connectOtherName">Nome do provedor</label><input id="connectOtherName" maxlength="80"></div>
             <div class="form-group" id="connectKeyField"><label for="connectApiKey">API Key</label><input id="connectApiKey" type="password" autocomplete="new-password" maxlength="2048"></div>
+            <div class="form-group" id="connectSourceField" hidden><label for="connectSourceUrl">URL pública da fonte</label><input id="connectSourceUrl" type="url" maxlength="2000"></div>
             <p class="help-text" id="connectProviderHelp"></p>
             <div class="hub-actions">
               <button class="btn btn-primary" type="submit" id="connectProviderBtn">Conectar</button>
@@ -233,17 +247,17 @@
             <div class="card-header"><h3>Chave da aplicação</h3></div>
             <div class="card-body account-section">
               <dl class="account-info">
-                <div><dt>URL da API</dt><dd><code id="accountApiUrl">https://search-providers.ag7.workers.dev/api/search</code></dd></div>
-                <div><dt>Chave</dt><dd><span class="api-key-display"><code class="key-value" id="accountApiKey">Carregando…</code><button class="btn btn-secondary btn-sm" type="button" id="copyAccountKey" aria-label="Copiar chave">Copiar</button></span></dd></div>
+                <div><dt>URL da API</dt><dd><code id="accountApiUrl"></code><button class="btn btn-secondary btn-sm" type="button" id="copyAccountUrl">Copiar URL</button></dd></div>
+                <div><dt>Chave</dt><dd><span class="api-key-display"><code class="key-value" id="accountApiKey">Carregando…</code><button class="btn btn-secondary btn-sm" type="button" id="copyAccountKey" aria-label="Copiar chave" disabled>Copiar</button></span></dd></div>
                 <div><dt>Criada em</dt><dd id="accountKeyCreated">—</dd></div>
                 <div><dt>Última utilização</dt><dd id="accountKeyLastUsed">—</dd></div>
               </dl>
               <div class="hub-actions">
                 <button class="btn btn-secondary" id="rotateAccountKey" type="button">Rotacionar chave</button>
               </div>
-              <p id="newAccountKeyMessage" class="help-text" hidden>A nova chave está visível só agora. Copie e guarde-a antes de sair.</p>
-              <input id="newAccountKey" type="password" readonly aria-label="Nova chave da aplicação" hidden>
-              <button class="btn btn-secondary" id="copyNewAccountKey" type="button" hidden>Copiar nova chave</button>
+              <p id="newAccountKeyMessage" class="help-text">A chave completa fica disponível após a emissão. Guarde-a em local seguro.</p>
+              <input id="newAccountKey" type="password" readonly aria-label="Chave da aplicação recém-emitida" hidden>
+              <button class="btn btn-secondary" id="revealAccountKey" type="button" aria-pressed="false" hidden>Mostrar chave</button>
             </div>
           </div>
           <details class="card" style="margin-top: 16px;">

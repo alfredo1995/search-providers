@@ -27,6 +27,9 @@ async function submitCredentials(form, error, endpoint, payload) {
     const session = await submit(endpoint, {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
     });
+    if (endpoint === '/api/register' && session.apiKey) {
+      sessionStorage.setItem('fsh-onboarding-key', JSON.stringify({ account: session.projectId, key: session.apiKey }));
+    }
     window.location.assign(session.role === 'account' ? '/account' : adminLanding());
   } catch (failure) {
     displayError(error, failure.message);
