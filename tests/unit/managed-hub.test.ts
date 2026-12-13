@@ -191,6 +191,62 @@ describe('HTTP e operação persistente do Hub', () => {
     expect((await server.inject({ url: '/api/account', headers: { cookie } })).json().quota.used).toBe(3);
   });
 
+  it('preserva o histórico e a preferência do consumidor após desativar e remover seu provedor', async () => {
+    config.server = { ...config.server!, zeroCostOnly: true };
+    delete config.providers;
+    const original = ProviderFactory.createProvider.bind(ProviderFactory);
+    vi.spyOn(ProviderFactory, 'createProvider').mockImplementation((name, adapterConfig) => {
+      const adapter = original(name, adapterConfig);
+      if (name === 'hackernews') vi.spyOn(adapter, 'search').mockResolvedValue({
+        results: [{ id: 'hn-result', title: 'TypeScript', url: 'https://news.ycombinator.com/item?id=1', provider: name, source: 'web' }],
+        provider: name, query: 'TypeScript', tookMs: 1, totalResults: 1, page: 1, perPage: 1, fromCache: false,
+      });
+      return adapter;
+    });
+    server = await createServer(config);
+    const { cookie } = await registerAccount('provedor-proprio');
+    const headers = { cookie };
+    const providerRoute = '/api/account/providers/hackernews';
+    const connected = await server.inject({ method: 'POST', url: '/api/account/connect-provider', headers,
+      payload: { provider: 'hackernews' } });
+    expect(connected.json()).toMatchObject({ status: 'available' });
+    expect((await server.inject({ method: 'PUT', url: '/api/account/provider-preference', headers,
+      payload: { preference: 'personal_only' } })).statusCode).toBe(200);
+    const query = await server.inject({ method: 'POST', url: '/api/search', headers,
+      payload: { query: 'TypeScript', options: { provider: 'hackernews' } } });
+    expect(query.json()).toMatchObject({ execution: { credentialScope: 'personal', channel: 'dashboard' } });
+    const change = (payload: object) => server.inject({ method: 'PUT', url: providerRoute, headers, payload });
+    expect((await change({ enabled: false })).json().providers[0]).toMatchObject({ enabled: false, status: 'disabled' });
+    expect((await change({ enabled: true })).json().providers[0]).toMatchObject({ enabled: true, status: 'available' });
+    expect((await change({ remove: true })).json().providers).toEqual([]);
+    await server.close();
+    server = await createServer(config);
+    expect((await server.inject({ url: '/api/account/providers', headers })).json()).toMatchObject({
+      preference: 'personal_only', providers: [],
+    });
+    const account = await server.inject({ url: '/api/account', headers });
+    expect(account.json()).toMatchObject({ quota: { used: 2 }, metrics: { totalSearches: 1 },
+      history: [expect.objectContaining({ id: query.json().execution.id, provider: 'hackernews' })] });
+  });
+
+  it('isola projeto, fontes, histórico e cota do Discovery entre contas do onboarding', async () => {
+    server = await createServer(config);
+    const owner = { cookie: (await registerAccount('descoberta-propria')).cookie };
+    const guest = { cookie: (await registerAccount('descoberta-isolada')).cookie };
+    const id = 'descoberta-propria';
+    const status = (headers: typeof owner) => server.inject({ url: '/api/discovery/status?project=' + id, headers });
+    const run = (headers: typeof owner) => server.inject({ method: 'POST', url: '/api/discovery/run', headers,
+      payload: { project: id } });
+    expect((await status(owner)).json().projects).toMatchObject([{ id, consumerId: id }]);
+    expect((await status(guest)).json()).toMatchObject({ projects: [], runs: { items: [] } });
+    expect((await run(guest)).statusCode).toBe(404);
+    expect((await server.inject({ url: '/api/sources?project=' + id, headers: guest })).json()).toMatchObject({ items: [], total: 0 });
+    expect((await server.inject({ url: '/api/account', headers: guest })).json()).toMatchObject({
+      project: { id: 'descoberta-isolada' }, quota: { used: 0 }, metrics: { totalSearches: 0 }, history: [],
+    });
+    expect((await server.inject({ url: '/api/account', headers: owner })).json().quota.used).toBe(0);
+  });
+
   it('isola chaves próprias, reutiliza o motor no fallback e registra a pesquisa por chave externa', async () => {
     vi.stubEnv('BYOK_ENCRYPTION_KEY', 'test-only-cryptographic-secret-0123456789');
     config.providers = { ...providers, langsearch: provider('langsearch', 3) };

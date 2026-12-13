@@ -1,5 +1,15 @@
 # Estado operacional do FREE SEARCH HUB
 
+## Aceitação final da Etapa 02 · 13 de dezembro de 2026
+
+A verificação foi retomada a partir de `28dddc6`, que já contém correções do onboarding, da chave individual, do catálogo e da pesquisa. Os registros da rodada anterior apontam a publicação da versão principal `b607d210-b250-44f1-a9c1-1eeb93094974`. A confirmação do deployment ativo e os testes de produção estão em andamento.
+
+As evidências ficam em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/`. A janela anterior registrou dois ciclos agendados parciais e HTTP 429 no consumidor Senha Freeroll. A liberação da manutenção depende da conclusão da aceitação.
+
+- A Cloudflare confirmou a versão principal a 100% no deployment `767361e3-f894-4ad7-989e-ba1d430702fc` e a auxiliar `9bcbb678-9215-4e83-8a52-575d53655c7a` a 100%. Os 12 assets conferidos correspondem ao checkout.
+- O Edge comprovou cadastro de duas contas, chave individual, retomada da sessão, catálogo de 27, conexão sem chave, isolamento, pesquisa por sessão e por chave e cache. A primeira descoberta manual monitorou seis fontes e registrou a consulta gerada.
+- Os dois testes de regressão adicionais cobrem histórico e preferências após desconectar um provedor e isolamento do Discovery entre contas. A suíte passou com 277 unitários e oito de integração.
+
 ## ETAPA 02 — Plug & Play · 13 de dezembro de 2026
 
 O SEARCH PROVIDERS agora é uma plataforma **Plug & Play** completa: onboarding automático, API Key individual, BYOK, dashboard com testador, descoberta e telemetria integradas.

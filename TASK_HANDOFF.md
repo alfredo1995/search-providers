@@ -1,5 +1,12 @@
 # Continuidade do FREE SEARCH HUB · 12 de dezembro de 2026
 
+## Retomada da aceitação Plug & Play · 13 de dezembro de 2026
+
+- Revisão de partida `28dddc6` em `main`. Evidências prévias e novos resultados em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/`.
+- Suítes unitária e de integração, checagens estáticas e dry-runs reiniciados. Próximas verificações incluem Edge após o deploy, três execuções consecutivas do Discovery e correlação de atividade e persistência dos consumidores.
+- Os novos resultados estão em `retomada/`. `BYOK_CONTROLS.json` registra ações do Edge e o isolamento. `cron.json` é atualizado pelo observador do projeto descartável `aceite02-mxlimkql-2`. O último passo do observador pausa o agendamento de teste.
+- Auto Job gravou vagas via fallback de feeds. A etapa de correlação do Hub permanece em verificação. Senha Freeroll atingiu 20 de 20 reservas, com renovação informada às 21h de 13 de dezembro, horário de Brasília.
+
 O painel de produção usa a revisão [`606a583`](https://github.com/alfredo1995/search-providers/commit/606a583), versão Cloudflare `2e161f25-c55f-4514-9ec0-30b41b6f4866`. O Worker privado de telemetria usa a mesma revisão, versão `6505ceca-8d47-4eb1-a857-4faed39a0f33`. Cada versão recebe 100% do tráfego de seu Worker. O trabalho partiu de `0d21e01180ecf91b217cd6b4caca3b4a136b578e`. [Painel](https://search-providers.ag7.workers.dev/admin) · [Estado operacional](./PROJECT_STATUS.md)
 
 ## Acesso pelo painel
