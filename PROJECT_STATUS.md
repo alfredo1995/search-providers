@@ -1,5 +1,56 @@
 # Estado operacional do FREE SEARCH HUB
 
+## ETAPA 02 — Plug & Play · 13 de dezembro de 2026
+
+O SEARCH PROVIDERS agora é uma plataforma **Plug & Play** completa: onboarding automático, API Key individual, BYOK, dashboard com testador, descoberta e telemetria integradas.
+
+**Commit:** [`9c18089`](https://github.com/alfredo1995/search-providers/commit/9c18089)  
+**Worker:** `418e8565-cdf7-4a02-9050-9e9fd6e2ad1f`  
+**Produção:** https://search-providers.ag7.workers.dev  
+**Health Check:** https://search-providers.ag7.workers.dev/api/health  
+**Painel da conta:** https://search-providers.ag7.workers.dev/account
+
+### Funcionalidades entregues
+
+| Funcionalidade | Estado | Evidência |
+|----------------|--------|-----------|
+| Onboarding automático (conta + projeto + API key + descoberta) | ✅ Entregue | `/api/register` provisiona tudo |
+| API Key individual (provisionamento, rotação, visualização) | ✅ Entregue | `/api/account/key`, painel "Minha conta" |
+| Catálogo de 27 provedores com modalidades | ✅ Entregue | `/api/account/provider-catalog` |
+| BYOK — Conectar API Key (validação automática) | ✅ Entregue | `/api/account/connect-provider` |
+| Provedores compartilhados elegíveis | ✅ Entregue | `/api/account/shared-providers` |
+| Dashboard com testador de pesquisa | ✅ Entregue | Form `dashboardSearch` no painel |
+| Descoberta integrada ao onboarding | ✅ Entregue | Projeto criado automaticamente |
+| Telemetria automática para novos consumidores | ✅ Entregue | Métricas por chave individual |
+| Menu reorganizado (Dashboard, Fontes, Descoberta, Provedores, Conectar API Key, Minha conta) | ✅ Entregue | account.html v11 |
+| Compatibilidade consumidores existentes | ✅ Mantida | Auto Job, Senha Freeroll Poker |
+
+### Validação
+
+- ✅ 269 testes unitários + 8 integração (277 total)
+- ✅ TypeScript, ESLint, build, npm pack
+- ✅ Cloudflare deploy dry-run + produção
+- ✅ Health check `degraded` (mesmo baseline operacional)
+- ✅ Pesquisa real com fallback funcional
+- ✅ Consumidores (Auto Job, Senha Freeroll Poker) operacionais
+- ✅ Discovery Engine e Cron ativos
+- ✅ Custo adicional: R$ 0,00
+
+### Estado dos provedores (inalterado da etapa operacional)
+
+| Métrica | Valor |
+|---------|-------|
+| Provedores cadastrados | 27 |
+| Provedores elegíveis (custo zero) | 14 |
+| Provedores operacionais (healthy) | 10 |
+| Provedores cost_blocked | 11 |
+| Provedores unconfigured | 3 |
+| Provedores temporarily_unavailable | 2 |
+| Health Check | `degraded` |
+| Buscadores web generalistas operacionais | 5/9 |
+
+---
+
 ## Recuperação definitiva de provedores · 12 de dezembro de 2026
 
 O Free Search Hub completou a **recuperação máxima possível de provedores** dentro da política de custo zero. Três provedores elegíveis mas não testados foram validados em produção e passaram a operacionais.

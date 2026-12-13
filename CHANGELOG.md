@@ -7,6 +7,37 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.1.0] — 2026-12-13 — ETAPA 02 Plug & Play
+
+### Added
+
+- **Onboarding automático Plug & Play**: `POST /api/register` cria conta, projeto, provisiona API Key individual (`fsh_...`), configura descoberta com consultas padrão e cota diária de 20 pesquisas — tudo em uma requisição idempotente.
+- **API Key individual no painel**: Visualização mascarada, data de criação, último uso, botão copiar, rotação via `POST /api/account/key` (com `replace: true`).
+- **Catálogo completo de 27 provedores**: `GET /api/account/provider-catalog` expõe nome, label, categoria, autenticação, documentação, modalidade (`required`/`optional`/`none`), disponibilidade de adaptador e limite diário padrão.
+- **BYOK — Conectar API Key**: `POST /api/account/connect-provider` com formulário simplificado (projeto, provedor, API Key). Validação automática: identifica provedor, resolve endpoint, configura auth, valida credencial, executa pesquisa de teste, registra resultado, vincula ao projeto, ativa no orquestrador, integra ao Discovery e telemetria.
+- **Provedores compartilhados**: `GET /api/account/shared-providers` lista apenas elegíveis com cota, status, última validação e modo de acesso.
+- **Dashboard com testador integrado**: Formulário `dashboardSearch` executa pesquisa autenticada, mostra resultados, provedor usado, latência, fallbacks, cota consumida e JSON expansível.
+- **Menu da conta reorganizado**: Dashboard, Fontes, Descoberta, Provedores, Conectar API Key, Minha conta. Substitui "Como conectar" por "Conectar API Key" como experiência principal.
+- **Preferência de pesquisa**: Seleção entre Automático, Priorizar meus provedores, Priorizar compartilhados, Somente meus provedores.
+- **Endpoints administrativos preservados**: Compatibilidade total com consumidores existentes (Auto Job, Senha Freeroll Poker).
+
+### Changed
+
+- `POST /api/register` agora retorna `{ apiKey, projectId }` além da sessão.
+- `POST /api/account/key` exige `replace: true` para rotacionar chave existente.
+- Projeto de descoberta criado automaticamente no onboarding com `autoQueries: true`, intervalo 30 min, fontes web/rss/atom/sitemap/html.
+
+### Validation
+
+- ✅ 269 testes unitários + 8 integração (277 total)
+- ✅ TypeScript, ESLint, build, npm pack
+- ✅ Cloudflare deploy dry-run + produção (Worker `418e8565-cdf7-4a02-9050-9e9fd6e2ad1f`)
+- ✅ Health check `degraded` (baseline operacional mantido: 10/14 elegíveis saudáveis)
+- ✅ Consumidores existentes sem regressão (Auto Job 70 pesquisas, Senha Freeroll Poker 59 pesquisas atribuídas)
+- ✅ Custo adicional: R$ 0,00
+
+---
+
 ## [Unreleased]
 
 ### Added
