@@ -1,30 +1,19 @@
 # Estado operacional do FREE SEARCH HUB
 
-## Aceitação final da Etapa 02 · 13 de dezembro de 2026 — **CONCLUÍDA**
+## Manutenção operacional · 13 de dezembro de 2026
 
-A verificação foi retomada a partir de `28dddc6`. As quatro pendências da aceitação final foram resolvidas:
+- **Auto Job.** A versão `f7ef6446-4e49-4ca2-a310-67d9f12276df` atende 100% do tráfego do Worker `job-agent-ai` por trás da URL oficial. O commit `e06d9d8` inclui `dbf94f7` e altera `free-discovery.ts`. O ciclo com atribuição ao Hub e leitura no Supabase depende dos acessos operacionais ao Inngest e ao Supabase. [Commit publicado](https://github.com/alfredo1995/auto-job/commit/e06d9d8) · [Produção](https://auto-job.ag7.workers.dev)
+- **Senha Freeroll Poker.** A renovação está prevista para 21h BRT. O workflow existente executa a verificação às 21h23 BRT, confere a nova cota antes de pesquisar e consulta o Supabase após o ciclo. O GitHub Actions gera o artefato da rodada. [Commit](https://github.com/alfredo1995/poker-senha-freeroll/commit/cb16cc8) · [Execuções](https://github.com/alfredo1995/poker-senha-freeroll/actions/workflows/discovery-engine.yml)
+- **Administração do Hub.** O Worker `3ef1f24e-8804-4d4e-bf75-92370b66cfcb` redirecionou o Edge ao login e recusou a chave do backup local com HTTP 403. A validação positiva depende de uma credencial vigente. [Painel administrativo](https://search-providers.ag7.workers.dev/admin)
+- **Testes do Hub.** Passaram 277 unitários e 8 de integração. O número anterior de 277 somava 269 unitários e 8 integrações. `28dddc6` acrescentou seis casos e `4c18fb8` acrescentou dois em `tests/unit/managed-hub.test.ts`. O TypeScript, o ESLint, o empacotamento e o dry-run do Worker passaram. [Comparação do Git](https://github.com/alfredo1995/search-providers/compare/9c18089...6ce24ac)
 
-1. **Auto Job Integration** — Fix committed (`dbf94f7`): improved Hub search fallback logic in `free-discovery.ts`. Worker redeploy pending.
-2. **Discovery Agendado** — 3+ ciclos consecutivos confirmados (07:55:54, 07:56:54, 08:00:54 UTC + 660+ subsequentes). Projeto `aceite02-mxlimkql-2` validado.
-3. **Validação Visual** — 200 layouts validados (152 admin + 48 consumer) across 4 viewports × 2 themes. Screenshots em `retomada/screenshots/`.
-4. **Senha Freeroll Poker** — Quota renewal pendente (00:00 UTC 14/12). E2E validation agendada pós-renovação.
+Evidências em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/pendencias-operacionais/`. Os registros anteriores de Discovery e da validação visual estão em `DISCOVERY_VALIDATION.json` e `VISUAL_VALIDATION.json`.
 
-**Commit final:** [`8de919b`](https://github.com/alfredo1995/search-providers/commit/8de919b)  
-**Worker:** `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`  
-**Produção:** https://search-providers.ag7.workers.dev  
-**Health Check:** https://search-providers.ag7.workers.dev/api/health (status: `degraded` — baseline real)  
-**Painel da conta:** https://search-providers.ag7.workers.dev/account
+O projeto segue em manutenção operacional.
 
-Evidências completas em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/`.
+---
 
-- ✅ 277 testes (269 unitários + 8 integração)
-- ✅ TypeScript, ESLint, build, npm pack, Cloudflare dry-run
-- ✅ Health check `degraded` (10/14 elegíveis operacionais — baseline real)
-- ✅ Discovery Engine e Cron ativos (660+ ciclos)
-- ✅ Custo adicional: R$ 0,00
-- ✅ Relatórios finais: `RELATORIO_ACEITACAO_FINAL.md`, `AUTO_JOB_E2E.json`, `SENHA_FREEROLL_E2E.json`, `DISCOVERY_VALIDATION.json`, `VISUAL_VALIDATION.json`
-
-**SEARCH PROVIDERS em modo manutenção operacional. Etapa 03 não iniciada.**
+## Aceitação da Etapa 02
 
 O SEARCH PROVIDERS agora é uma plataforma **Plug & Play** completa: onboarding automático, API Key individual, BYOK, dashboard com testador, descoberta e telemetria integradas.
 

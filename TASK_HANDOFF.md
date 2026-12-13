@@ -1,20 +1,10 @@
 # Continuidade do FREE SEARCH HUB · 13 de dezembro de 2026
 
-## Aceitação final da Etapa 02 — CONCLUÍDA ✅
+## Manutenção operacional
 
-- Revisão de partida `28dddc6` em `main`. Commit final `8de919b`. Worker `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`.
-- **Quatro pendências resolvidas:**
-  1. **Auto Job Integration** — Fix committed auto-job `dbf94f7`: improved Hub search fallback logic. Worker redeploy pendente.
-  2. **Discovery Agendado** — 3+ ciclos consecutivos confirmados (projeto `aceite02-mxlimkql-2`).
-  3. **Validação Visual** — 200 layouts (152 admin + 48 consumer) validados 4 viewports × 2 temas.
-  4. **Senha Freeroll Poker** — Quota renewal 00:00 UTC 14/12. E2E agendado pós-renovação.
-- **Validação completa:** 277 testes, TypeScript, ESLint, build, npm pack, dry-run ✅
-- **Health Check:** `degraded` (baseline real — 10/14 elegíveis operacionais)
-- **Custo:** R$ 0,00
-- **Evidências:** `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/`
-- **Relatório final:** `RELATORIO_ACEITACAO_FINAL.md`
+O estado das pendências e as versões publicadas estão em [PROJECT_STATUS.md](./PROJECT_STATUS.md). As evidências desta rodada estão em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/pendencias-operacionais/`.
 
-**SEARCH PROVIDERS em modo manutenção operacional. Etapa 03 não iniciada.**
+O Hub passou com 285 testes, sendo 277 unitários e 8 de integração. A revisão de referência com 269 unitários produziu o total anterior de 277.
 
 ---
 
@@ -33,9 +23,8 @@ O teste `tests/e2e/continuity-browser.mjs` usa Edge, abre links profundos a part
 
 ---
 
-## Próximos passos pós-aceitação
+## Verificações em aberto
 
-1. **Redeploy auto-job worker** com fix `dbf94f7` → validar Hub attribution (`withHubId > 0`)
-2. **Aguardar quota renewal** Senha Freeroll (00:00 UTC 14/12) → validar E2E
-3. **Investigar admin auth** no Worker deployed (DO settings vs secrets)
-4. **Manutenção operacional** — não iniciar Etapa 03
+1. Execute um ciclo controlado do Auto Job com o Inngest autenticado. Correlacione os IDs retornados pelo Hub com histórico, telemetria e as vagas relidas do Supabase.
+2. Confira o artefato `poker-hub-renewal` do workflow de 21h23 BRT. A coleta local de evidências está agendada para 21h25 BRT.
+3. Verifique login, sessão após recarga, acesso a configurações e logout no Hub com a credencial administrativa vigente.
