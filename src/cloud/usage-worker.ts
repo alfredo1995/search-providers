@@ -13,13 +13,21 @@ const input = z.object({ service: serviceSchema, projects: z.array(projectSchema
 const notification = z.object({ alert: alertNotification, channels: notificationChannels });
 const allowed = new Set<string>(privateUsageAdapters);
 
+interface Env {
+  FSH_USAGE_CREDENTIALS?: string;
+  FSH_USAGE_OVERRIDES?: string;
+  LEGACY_USAGE?: { fetch(request: Request): Promise<Response> };
+}
+
 export default {
-  async fetch(request: Request, env: { FSH_USAGE_CREDENTIALS?: string; LEGACY_USAGE?: { fetch(request: Request): Promise<Response> } }) {
+  async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
     if (url.hostname !== 'usage.internal') return new Response(null, { status: 404 });
-    if (!env.FSH_USAGE_CREDENTIALS && env.LEGACY_USAGE) return env.LEGACY_USAGE.fetch(request);
     const [, path, id] = url.pathname.split('/');
-    const credentials = parseUsageCredentials(env.FSH_USAGE_CREDENTIALS);
+    const overrides = parseUsageCredentials(env.FSH_USAGE_OVERRIDES);
+    const configuredHere = path === 'collect' && id && allowed.has(id) && Boolean(overrides[id]);
+    if (!env.FSH_USAGE_CREDENTIALS && env.LEGACY_USAGE && !configuredHere) return env.LEGACY_USAGE.fetch(request);
+    const credentials = { ...parseUsageCredentials(env.FSH_USAGE_CREDENTIALS), ...overrides };
     try {
       if (url.pathname === '/notifications') {
         const notifier = createUsageNotifier(credentials);

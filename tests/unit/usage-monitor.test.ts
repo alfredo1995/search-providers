@@ -208,4 +208,20 @@ describe('Usage Monitor', () => {
       expect(authorization('/api/usage/overview', snapshot?.adminApiKey).error).toBeUndefined();
     } finally { await service.close(); }
   });
+
+  it('reconcilia os vínculos de telemetria do Auto Job com os identificadores de produção', async () => {
+    const storage = new JsonStorageManager({ path: await path() });
+    await storage.initialize();
+    const jobProject = projectSchema.parse({ id: 'auto-job', name: 'Projeto existente', consumer: 'auto-job' });
+    const legacyInngest = serviceSchema.parse({ id: 'inngest', name: 'Fluxos existentes', category: 'Automação',
+      url: 'https://app.inngest.com/', adapter: 'inngest', target: 'auto-job', projects: [jobProject.id] });
+    await storage.set('hub:usage:v1:config', { projects: [jobProject], services: [legacyInngest] }, 3600);
+    const service = await createHubService(undefined, { storage, scheduleDiscovery: false });
+    try {
+      expect(service.usage.listProjects('job-agent-ai')).toEqual([{ ...jobProject, consumer: 'job-agent-ai' }]);
+      expect((await service.usage.views({ service: 'inngest' }))[0]).toMatchObject({
+        ...legacyInngest, target: 'job-agent-ai',
+      });
+    } finally { await service.close(); }
+  });
 });

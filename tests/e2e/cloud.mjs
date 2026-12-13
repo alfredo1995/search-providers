@@ -7,7 +7,9 @@ assert.ok(secret, 'Defina FSH_IMPORT_KEY para a base isolada do Wrangler');
 assert.ok(['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'Use o emulador local do Wrangler');
 const snapshot = JSON.parse(await readFile(process.env.FSH_SNAPSHOT ?? 'data/free-search-hub.json', 'utf8'));
 const admin = JSON.parse(snapshot.quota_usage['hub:settings'].value).adminApiKey;
-const state = JSON.parse(snapshot.quota_usage['hub:discovery:v1'].value);
+const discoveryKey = 'hub:discovery:v1';
+const priorDiscovery = snapshot.quota_usage[discoveryKey];
+const state = priorDiscovery ? JSON.parse(priorDiscovery.value) : { projects: [], runs: [], sources: [] };
 const id = 'validacao-cron-worker';
 state.projects = state.projects.map(project => ({ ...project, nextRun: undefined }));
 state.projects.push({
@@ -15,7 +17,13 @@ state.projects.push({
   seeds: [{ type: 'rss', url: 'https://nodejs.org/en/feed/blog.xml' }], intervalMinutes: 5,
   minRelevance: 0, nextRun: new Date(Date.now() - 60000).toISOString(),
 });
-snapshot.quota_usage['hub:discovery:v1'].value = JSON.stringify(state);
+snapshot.quota_usage[discoveryKey] = {
+  expires_at: Date.now() + 365 * 86400000,
+  created_at: Date.now(),
+  updated_at: Date.now(),
+  ...priorDiscovery,
+  value: JSON.stringify(state),
+};
 const importPath = '/api/admin/import-local-state';
 const request = async (path, { method = 'GET', key, body } = {}) => fetch(base + path, {
   method,
@@ -43,7 +51,7 @@ if (process.env.FSH_CHECK_RESTART !== '1') {
 assert.equal((await request('/')).status, 200);
 assert.equal((await request('/api/admin/dashboard')).status, 401);
 const dashboard = await get('/api/admin/dashboard');
-assert.equal(dashboard.providers.filter(provider => provider.integrated).length, 26);
+assert.equal(dashboard.providers.filter(provider => provider.integrated).length, 27);
 assert.ok(dashboard.metrics.aggregates.daily.some(row => row.searches > 0));
 const runs = await get('/api/discovery/runs?project=' + id);
 const run = runs.items[0];

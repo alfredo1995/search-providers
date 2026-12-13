@@ -20,6 +20,12 @@ interface Series {
 interface PendingAlert { alert: AlertNotification; channels: NotificationChannel[]; attempts: number; nextAt: number }
 interface Cycle { at: string; trigger: 'cron' | 'local' | 'manual'; collected: string[]; failed: string[]; unavailable?: string[] }
 interface Configuration { services: UsageService[]; projects: UsageProject[]; settings: UsageSettings }
+interface UsageDefaults {
+  services: UsageService[];
+  projects: UsageProject[];
+  migrateService?: (service: UsageService) => UsageService;
+  migrateProject?: (project: UsageProject) => UsageProject;
+}
 interface Runtime {
   sync?: { at: string; state: SyncState; detail?: string; lastSuccess?: string; nextAt: number; revision?: number; failures?: number };
   plan?: string;
@@ -47,7 +53,7 @@ export class UsageMonitor {
   private notificationCheckAt = 0;
 
   constructor(private readonly store: UsageStore, private readonly adapters: Readonly<Record<string, UsageAdapter>>,
-    private readonly seed: { services: UsageService[]; projects: UsageProject[] },
+    private readonly seed: UsageDefaults,
     private readonly clock = Date.now, private readonly notifier?: UsageNotifier) {}
 
   async initialize() {
@@ -55,8 +61,8 @@ export class UsageMonitor {
     const merge = <T extends { id: string }>(defaults: T[], custom: T[] = []) =>
       [...new Map([...defaults, ...custom].map(row => [row.id, row])).values()];
     this.config = {
-      services: merge(this.seed.services, saved?.services),
-      projects: merge(this.seed.projects, saved?.projects),
+      services: merge(this.seed.services, saved?.services?.map(service => this.seed.migrateService?.(service) ?? service)),
+      projects: merge(this.seed.projects, saved?.projects?.map(project => this.seed.migrateProject?.(project) ?? project)),
       settings: settingsSchema.parse(saved?.settings ?? {}),
     };
     this.cycles = await this.store.get<Cycle[]>(key + 'cycles') ?? [];

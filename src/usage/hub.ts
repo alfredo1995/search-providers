@@ -9,7 +9,7 @@ import { projectSchema, serviceSchema, type UsageProject, type UsageReading, typ
 const owner = 'https://github.com/alfredo1995/';
 export const initialUsageProjects = [
   { id: 'search-providers', name: 'SEARCH PROVIDERS', repository: owner + 'search-providers', production: 'https://search-providers.ag7.workers.dev' },
-  { id: 'auto-job', name: 'AUTO JOB', repository: owner + 'auto-job', production: 'https://auto-job.ag7.workers.dev', consumer: 'auto-job' },
+  { id: 'auto-job', name: 'AUTO JOB', repository: owner + 'auto-job', production: 'https://auto-job.ag7.workers.dev', consumer: 'job-agent-ai' },
   { id: 'senha-freeroll-poker', name: 'SENHA FREEROLL POKER', repository: owner + 'poker-senha-freeroll', production: 'https://www.senhafreeroll.com', consumer: 'senha-freeroll-poker' },
 ].map(row => projectSchema.parse(row));
 
@@ -77,7 +77,7 @@ const providerNames: Record<string, string> = {
 };
 const plans = new Set(['cloudflare', 'cloudflare-durable-objects', 'cloudflare-kv', 'cloudflare-cron']);
 const serviceTargets: Partial<Record<string, string>> = {
-  'job-production': jobs, 'poker-production': poker, inngest: jobs, copilot: 'alfredo1995',
+  'job-production': jobs, 'poker-production': poker, inngest: 'job-agent-ai', copilot: 'alfredo1995',
 };
 
 const services: UsageService[] = [
@@ -217,7 +217,17 @@ export async function createHubUsage(hub: SearchEngine, projectQuota: ProjectQuo
       detail: 'Batimento do coletor. A contagem total de execuções da conta depende de Analytics.' };
     },
   };
-  const monitor = new UsageMonitor(hub.storageBackend(), adapters, { projects: initialUsageProjects, services }, Date.now, notifier);
+  const consumers = hub.managedSettings().consumers ?? [];
+  const jobConsumer = consumers.some(row => row.id === jobs) && !consumers.some(row => row.id === 'job-agent-ai')
+    ? jobs : 'job-agent-ai';
+  const monitor = new UsageMonitor(hub.storageBackend(), adapters, {
+    projects: initialUsageProjects.map(project => project.id === jobs ? { ...project, consumer: jobConsumer } : project),
+    services,
+    migrateProject: project => project.id === jobs && project.consumer === jobs && jobConsumer !== jobs
+      ? { ...project, consumer: jobConsumer } : project,
+    migrateService: service => service.id === 'inngest' && service.adapter === 'inngest' && service.target === jobs
+      ? { ...service, target: 'job-agent-ai' } : service,
+  }, Date.now, notifier);
   await monitor.initialize();
   return monitor;
 }
