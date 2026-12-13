@@ -39,7 +39,8 @@ interface Scope { consumer?: string; project?: string; service?: string }
 const blank = (): Runtime => ({ series: [], alerts: [], receipts: {} });
 const stamp = (now: number) => new Date(now).toISOString();
 const freshness = (service: UsageService) => Math.max(hour, service.intervalMinutes * minute * 3);
-const collectorRevision = 2;
+const collectorRevision = 3;
+const restoredCollectors = new Set(['groq', 'inngest', 'job-production', 'search-providers', 'scrapingbee', 'searchapi']);
 
 export class UsageMonitor {
   private config!: Configuration;
@@ -69,7 +70,7 @@ export class UsageMonitor {
     await Promise.all(this.config.services.map(async service => {
       const record = await this.read(service.id);
       const retry = record.sync?.revision !== collectorRevision && (record.sync?.state === 'error' ||
-        ['scrapingbee', 'searchapi'].includes(service.id));
+        restoredCollectors.has(service.id));
       this.due.set(service.id, retry ? 0 : record.sync?.nextAt ?? 0);
       this.updateBalance(service, record);
       this.trackNotifications(service.id, record);
