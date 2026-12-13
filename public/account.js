@@ -23,6 +23,9 @@ const providerLabels = {
   duckduckgo: 'DuckDuckGo', firecrawl: 'Firecrawl', contextdev: 'Context.dev', exa: 'Exa', parallel: 'Parallel',
   youcom: 'You.com', hackernews: 'Hacker News', langsearch: 'LangSearch', socialcrawl: 'SocialCrawl',
   tavily: 'Tavily', apish: 'API.SH', rss: 'RSS', atom: 'Atom', sitemap: 'Sitemap',
+  brave: 'Brave', jina: 'Jina', scraperapi: 'ScraperAPI', scrapingbee: 'ScrapingBee',
+  zenrows: 'ZenRows', apify: 'Apify', zyte: 'Zyte', linkup: 'Linkup', searchapi: 'SearchAPI',
+  serper: 'Serper', crawl4ai: 'Crawl4AI', hasdata: 'HasData', browserbase: 'Browserbase',
 };
 const providerLabel = name => providerLabels[name] ?? name;
 const providerStatus = { available: 'Operacional', untested: 'A validar', stale: 'Validação antiga', disabled: 'Desativado',
@@ -161,12 +164,11 @@ async function loadProviders() {
   const list = id('accountProviders');
   list.replaceChildren();
   try {
-    const [data, own] = await Promise.all([api('/api/providers'), api('/api/account/providers')]);
+    const [data, own] = await Promise.all([api('/api/account/shared-providers'), api('/api/account/providers')]);
     const providers = data.providers ?? [];
-    const available = providers.filter(provider => provider.healthy);
     summary.textContent = providers.length
-      ? `${available.length} de ${providers.length} provedores disponíveis para sua conta`
-      : 'Nenhum provedor disponível para sua conta no momento.';
+      ? `${providers.length} provedores compartilhados disponíveis`
+      : 'Nenhum provedor compartilhado disponível no momento.';
     for (const provider of providers) {
       const item = document.createElement('li');
       const label = document.createElement('span');
@@ -174,7 +176,14 @@ async function loadProviders() {
       const badge = document.createElement('span');
       badge.className = 'badge ' + (provider.healthy ? 'success' : 'warning');
       badge.textContent = providerStatus[provider.status] ?? provider.status;
-      item.append(label, badge);
+      if (provider.quota?.limit !== undefined) {
+        const quotaInfo = document.createElement('small');
+        quotaInfo.className = 'help-text';
+        quotaInfo.textContent = `Cota: ${provider.quota.remaining}/${provider.quota.limit} hoje`;
+        item.append(label, badge, quotaInfo);
+      } else {
+        item.append(label, badge);
+      }
       list.append(item);
     }
     renderPersonalProviders(own);
@@ -183,10 +192,11 @@ async function loadProviders() {
   }
 }
 
-let personalState = { providers: [], modes: {} };
+let personalState = { providers: [], modes: {}, preference: 'automatic', canStoreKeys: false };
 const editor = id('personalProviderForm');
 const selection = id('personalProvider');
 const personalInput = id('personalApiKey');
+
 function configureProviderEditor() {
   const name = selection.value;
   const mode = personalState.modes[name];
@@ -199,6 +209,7 @@ function configureProviderEditor() {
   id('testPersonalProvider').disabled = !name;
   id('savePersonalProvider').disabled = !name;
 }
+
 function renderPersonalProviders(own) {
   personalState = own;
   id('providerPreference').value = own.preference;
@@ -260,6 +271,7 @@ function renderPersonalProviders(own) {
     list.append(item);
   }
 }
+
 selection.onchange = () => { personalInput.value = ''; configureProviderEditor(); };
 id('providerPreference').onchange = async event => {
   try {
@@ -268,6 +280,7 @@ id('providerPreference').onchange = async event => {
     status('Preferência de pesquisa salva.');
   } catch (error) { status(error.message); event.target.value = personalState.preference; }
 };
+
 editor.onsubmit = async event => {
   event.preventDefault();
   const output = id('personalProviderResult');
@@ -281,6 +294,7 @@ editor.onsubmit = async event => {
   } catch (error) { output.textContent = error.message; }
   finally { button.disabled = false; }
 };
+
 id('testPersonalProvider').onclick = async event => {
   const button = event.target;
   const output = id('personalProviderResult');
@@ -377,48 +391,96 @@ id('copyIntegration').onclick = async () => {
   try { await navigator.clipboard.writeText(id('integrationCode').textContent); status('Exemplo copiado.'); }
   catch { status('Selecione o exemplo para copiar.'); }
 };
-id('generateAccountKey').onclick = async event => {
+
+async function loadConnectProviders() {
+  const projectSelect = id('connectProject');
+  const providerSelect = id('connectProvider');
+  try {
+    const account = await api('/api/account');
+    projectSelect.replaceChildren(new Option(account.label, account.id));
+    projectSelect.value = account.id;
+    const catalog = await api('/api/account/provider-catalog');
+    const connectable = catalog.providers.filter(p => p.mode === 'required' || p.mode === 'optional');
+    providerSelect.replaceChildren(...connectable.map(p => new Option(providerLabel(p.name), p.name)));
+    providerSelect.onchange = () => {
+      const selected = connectable.find(p => p.name === providerSelect.value);
+      const keyField = id('connectKeyField');
+      const help = id('connectProviderHelp');
+      if (selected?.mode === 'none') {
+        keyField.hidden = true;
+        help.textContent = 'Este provedor não requer API Key na modalidade gratuita.';
+      } else if (selected?.mode === 'required') {
+        keyField.hidden = false;
+        help.textContent = 'Informe sua API Key. A conexão será testada automaticamente.';
+      } else {
+        keyField.hidden = false;
+        help.textContent = 'API Key opcional. Se não informada, será usado o acesso compartilhado.';
+      }
+    };
+    providerSelect.dispatchEvent(new Event('change'));
+  } catch (error) { status(error.message); }
+}
+
+id('connectProviderForm').onsubmit = async event => {
+  event.preventDefault();
+  const button = id('connectProviderBtn');
+  const output = id('connectProviderResult');
+  button.disabled = true;
+  output.textContent = 'Conectando provedor…';
+  try {
+    const provider = id('connectProvider').value;
+    const apiKey = id('connectApiKey').value || undefined;
+    const result = await api('/api/account/connect-provider', { provider, apiKey }, 'POST');
+    output.textContent = result.test?.success
+      ? `✓ Conectado com sucesso! ${result.test.count} resultados em ${result.test.latencyMs} ms.`
+      : `✓ Provedor salvo. ${result.test?.reason ?? 'Teste não retornou resultados.'}`;
+    id('connectApiKey').value = '';
+    await loadProviders();
+    await loadAccount();
+  } catch (error) { output.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+
+id('copyAccountKey').onclick = async () => {
+  try { await navigator.clipboard.writeText(id('accountApiKey').textContent); status('Chave copiada.'); }
+  catch { status('Selecione a chave para copiar.'); }
+};
+
+id('rotateAccountKey').onclick = async event => {
   const button = event.target;
   button.disabled = true;
   try {
-    const data = await api('/api/account/key', {}, 'POST');
+    const data = await api('/api/account/key', { replace: true }, 'POST');
     id('newAccountKey').value = data.apiKey;
-    id('newAccountKey').hidden = id('copyAccountKey').hidden = id('newAccountKeyMessage').hidden = false;
+    id('newAccountKey').hidden = id('copyNewAccountKey').hidden = id('newAccountKeyMessage').hidden = false;
     await loadAccount();
   } catch (error) { status(error.message); }
   finally { button.disabled = false; }
 };
-id('copyAccountKey').onclick = async () => {
-  try { await navigator.clipboard.writeText(id('newAccountKey').value); status('Chave copiada.'); }
+
+id('copyNewAccountKey').onclick = async () => {
+  try { await navigator.clipboard.writeText(id('newAccountKey').value); status('Nova chave copiada.'); }
   catch { status('Selecione a chave para copiar.'); id('newAccountKey').select(); }
 };
-id('connectionCheck').onsubmit = async event => {
-  event.preventDefault();
-  const input = id('connectionKey');
-  const button = event.target.querySelector('button');
-  const output = id('connectionResult');
-  button.disabled = true;
-  output.textContent = 'Verificando conexão…';
-  try {
-    const result = await api('/api/account/connection', { apiKey: input.value || undefined }, 'POST');
-    connectionChecked = result.authentication === 'api_key' ? 'Chave autenticada neste painel' : 'Sessão autenticada neste painel';
-    output.textContent = [connectionChecked, result.consumer, result.quota.remaining + ' pesquisas restantes',
-      (result.searchReady ? 'Motor com provedores elegíveis' : 'Sem provedores elegíveis para pesquisa web'),
-      'Permissões: pesquisa, métricas, fontes e descoberta'].join(' · ');
-  } catch (error) { output.textContent = error.message; }
-  finally { input.value = ''; button.disabled = false; }
+
+id('copyIntegration').onclick = async () => {
+  try { await navigator.clipboard.writeText(id('integrationCode').textContent); status('Exemplo copiado.'); }
+  catch { status('Selecione o exemplo para copiar.'); }
 };
-id('integrationSearch').onsubmit = async event => {
+
+id('dashboardSearch').onsubmit = async event => {
   event.preventDefault();
   const button = event.target.querySelector('button');
-  const resultStatus = id('integrationSearchStatus');
-  const list = id('integrationSearchResults');
+  const resultStatus = id('dashboardSearchStatus');
+  const list = id('dashboardSearchResults');
+  const details = id('dashboardSearchDetails');
+  const json = id('dashboardSearchJson');
   button.disabled = true;
   resultStatus.textContent = 'Pesquisando…';
   list.replaceChildren();
-  id('integrationResponse').hidden = true;
+  details.hidden = true;
   try {
-    const response = await api('/api/search', { query: id('integrationQuery').value, options: { maxResults: 5, bypassCache: true } }, 'POST');
+    const response = await api('/api/search', { query: id('dashboardQuery').value, options: { maxResults: 5, bypassCache: true } }, 'POST');
     const account = await api('/api/account');
     const execution = response.execution;
     const usage = Object.entries(response.usage ?? {}).filter(([, value]) => typeof value === 'number')
@@ -431,8 +493,8 @@ id('integrationSearch').onsubmit = async event => {
       item.append(sourceLink(row));
       list.append(item);
     }
-    id('integrationJson').textContent = JSON.stringify(response, null, 2);
-    id('integrationResponse').hidden = false;
+    json.textContent = JSON.stringify(response, null, 2);
+    details.hidden = false;
     await loadAccount();
   } catch (error) { resultStatus.textContent = error.message; }
   finally { button.disabled = false; }
@@ -457,6 +519,7 @@ async function loadAccount() {
   id('accountSearches').textContent = account.metrics.totalSearches;
   id('accountProducts').textContent = account.metrics.successfulSearches;
   id('accountQuota').textContent = account.quota.remaining;
+  id('accountProviders').textContent = account.sharedAvailable;
   const quotaReset = account.quota.resetAt ? new Date(account.quota.resetAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
   id('accountQuotaReset').textContent = account.quota.remaining > 0 ? `Renova em ${quotaReset}` : `Cota esgotada · Renova em ${quotaReset}`;
   id('accountInfoName').textContent = account.label;
@@ -487,19 +550,19 @@ async function loadAccount() {
       typeof row.results === 'number' && row.results + ' resultados'].filter(Boolean).join(' · ');
     historyList.append(item);
   }
-  renderDefinitions(id('connectionDetails'), [
-    ['Projeto', account.label], ['ID do consumidor', account.id], ['URL da API', apiBase],
-    ['Credencial', account.hasKey ? account.keyHint : 'Chave ainda não gerada'],
-    ['Conexão autenticada', connectionChecked || 'Use o teste de conexão'],
-    ['Pesquisa de teste no painel', dateOrEmpty(account.lastDashboardSearch)],
-    ['Aplicação externa', account.external ? account.external.active ? 'Ativa nos últimos 7 dias' : 'Integração registrada' : 'Aguardando chamada com chave da aplicação'],
-    ['Última chamada externa', dateOrEmpty(account.external?.at)], ['Última pesquisa', dateOrEmpty(searches[0]?.timestamp)],
-  ]);
-  id('generateAccountKey').hidden = account.hasKey;
+  if (account.hasKey) {
+    id('accountApiKey').textContent = account.keyHint ?? 'fsh_••••••••';
+    id('accountKeyCreated').textContent = account.createdAt ? localDate(account.createdAt) : '—';
+    id('accountKeyLastUsed').textContent = account.lastDashboardSearch ? localDate(account.lastDashboardSearch) : 'Nunca';
+  } else {
+    id('accountApiKey').textContent = 'Chave não gerada';
+    id('accountKeyCreated').textContent = '—';
+    id('accountKeyLastUsed').textContent = '—';
+  }
   id('accountInfoStatus').textContent = !project ? 'Sem projeto de descoberta' : project.paused ? 'Descoberta pausada' : 'Descoberta ativa';
   id('accountRun').disabled = !project || project.paused;
   loadDashboardChart(metrics);
-  await Promise.all([loadSources(project?.id), loadProviders()]);
+  await Promise.all([loadSources(project?.id), loadProviders(), loadConnectProviders()]);
   if (!project) return;
   for (const field of lists) projectForm.elements[field].value = project[field]?.join(', ') ?? '';
   for (const dimension of Object.keys(dimensions)) {
@@ -515,7 +578,7 @@ async function loadAccount() {
   id('projectSchedule').textContent = project.nextRun ? 'Próxima execução ' + localDate(project.nextRun) : 'Execução manual ou pausada';
 }
 
-const viewTitles = { dashboard: 'Dashboard', sources: 'Fontes', discovery: 'Descoberta', providers: 'Provedores', connect: 'Como conectar', account: 'Minha conta' };
+const viewTitles = { dashboard: 'Dashboard', sources: 'Fontes', discovery: 'Descoberta', providers: 'Provedores', connect: 'Conectar API Key', account: 'Minha conta' };
 const accountNavigation = [...document.querySelectorAll('.account-nav .nav-item')];
 const smallScreen = matchMedia('(max-width: 1024px)');
 function toggleAccountNavigation(open, restoreFocus = false) {
@@ -539,15 +602,18 @@ function showView(name) {
   toggleAccountNavigation(false);
   window.scrollTo(0, 0);
 }
+
 function openAccountView(name) {
   const link = accountNavigation.find(item => item.dataset.nav === name);
   if (location.hash !== link.hash) history.pushState(null, '', link.hash);
   showView(name);
   id('accountPageTitle').focus({ preventScroll: true });
 }
+
 function showLinkedAccountView() {
   showView(accountNavigation.find(link => link.hash === location.hash)?.dataset.nav ?? 'dashboard');
 }
+
 for (const link of accountNavigation) {
   link.addEventListener('click', event => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -555,13 +621,16 @@ for (const link of accountNavigation) {
     openAccountView(link.dataset.nav);
   });
 }
+
 for (const button of document.querySelectorAll('[data-goto]')) {
   button.addEventListener('click', () => openAccountView(button.dataset.goto));
 }
+
 document.querySelector('.skip-link').onclick = event => {
   event.preventDefault();
   id('accountPageTitle').focus();
 };
+
 id('accountMenuToggle').onclick = () => toggleAccountNavigation(true);
 id('accountMenuClose').onclick = id('accountBackdrop').onclick = () => toggleAccountNavigation(false, true);
 smallScreen.addEventListener('change', () => toggleAccountNavigation(false));
@@ -578,6 +647,7 @@ id('accountLogout').onclick = async () => {
     location.assign('/login');
   } catch (error) { status(error.message); }
 };
+
 projectForm.onsubmit = async event => {
   event.preventDefault();
   const button = projectForm.querySelector('[type=submit]');
@@ -605,6 +675,7 @@ projectForm.onsubmit = async event => {
   } catch (error) { status(error.message); }
   finally { button.disabled = false; }
 };
+
 id('accountRun').onclick = async () => {
   id('accountRun').disabled = true;
   status('Descoberta em execução…');

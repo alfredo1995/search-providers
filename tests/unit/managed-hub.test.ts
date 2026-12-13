@@ -97,7 +97,7 @@ describe('HTTP e operação persistente do Hub', () => {
     expect((await put('/api/account/providers/brave', { apiKey: credential })).statusCode).toBe(422);
     expect((await server.inject({ url: '/api/account/providers', headers: bob })).json().providers).toEqual([]);
     expect((await put('/api/account/provider-preference', { preference: 'prefer_personal' })).statusCode).toBe(200);
-    const key = await server.inject({ method: 'POST', url: '/api/account/key', headers: alice, payload: {} });
+    const key = await server.inject({ method: 'POST', url: '/api/account/key', headers: alice, payload: { replace: true } });
     const token = key.json().apiKey;
     const check = await server.inject({ method: 'POST', url: '/api/account/connection', headers: alice, payload: { apiKey: token } });
     expect(check.json()).toMatchObject({ consumer: 'auditoria-a', authentication: 'api_key' });
@@ -203,7 +203,7 @@ describe('HTTP e operação persistente do Hub', () => {
     expect((await server.inject({ url: '/api/admin/dashboard', headers: { cookie } })).statusCode).toBe(401);
     const login = await server.inject({ method: 'POST', url: '/api/login', payload: { username: payload.username, password: payload.password } });
     expect(login.json()).toMatchObject({ role: 'account', authenticated: true });
-    const issue = await server.inject({ method: 'POST', url: '/api/account/key', headers: { cookie } });
+    const issue = await server.inject({ method: 'POST', url: '/api/account/key', headers: { cookie }, payload: { replace: true } });
     const headers = { authorization: 'Bearer ' + issue.json().apiKey };
     const response = await server.inject({ method: 'POST', url: '/api/search', headers,
       payload: { query: 'TypeScript docs', options: { provider: 'duckduckgo' } } });

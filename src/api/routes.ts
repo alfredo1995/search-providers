@@ -11,6 +11,8 @@ import { resolveAppConfig } from '@/config';
 import { getLogger } from '@/utils/logger';
 import type { AppConfig } from '@/types';
 import { supportedAccountUsage } from '@/providers/account-usage';
+import { providerDefinition } from '@/providers/catalog';
+import { ProviderFactory } from '@/providers/factory';
 import type { StorageBackend } from '@/storage';
 import { createHubUsage, type UsageTelemetryBinding } from '@/usage/hub';
 import { consumerUsageRoute, usageRoutes } from '@/usage/routes';
@@ -383,15 +385,64 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       throw httpError('Esse nome de usuário já está em uso', 409);
     }
     const credentials = await accounts.hashPassword(password);
+    const apiKey = `fsh_${randomBytes(32).toString('base64url')}`;
+    const tokenHashValue = tokenHash(apiKey);
+    const keyHint = 'fsh_••••' + apiKey.slice(-4);
+    const projectId = username;
+    const now = new Date().toISOString();
+    const consumerEntry = {
+      id: username,
+      label: project,
+      createdAt: now,
+      password: credentials,
+      tokenHash: tokenHashValue,
+      keyHint,
+      dailySearchLimit: 20,
+      providerPreference: 'automatic' as const,
+      personalProviders: {} as Record<string, { encryptedKey?: string; enabled: boolean }>,
+    };
+    const discoveryProject = {
+      id: projectId,
+      topic: project,
+      queries: ['documentação oficial', 'tutorial', 'guia', 'exemplos', 'boas práticas'],
+      autoQueries: true,
+      keywords: [],
+      domains: [],
+      preferredDomains: undefined,
+      excludedDomains: undefined,
+      negativeKeywords: undefined,
+      categories: undefined,
+      relatedTerms: undefined,
+      languages: ['pt-BR', 'en'],
+      regions: ['BR', 'US'],
+      sourceTypes: ['web', 'rss', 'atom', 'sitemap', 'html'] as ('rss' | 'atom' | 'sitemap' | 'web' | 'html' | 'api')[],
+      monitorMinutes: 60,
+      maxQueries: 3,
+      minQuality: 50,
+      qualityWeights: undefined,
+      adaptiveSchedule: true,
+      paused: false,
+      webhookUrl: undefined,
+      seeds: [],
+      intervalMinutes: 30,
+      maxResults: 10,
+      minRelevance: 0,
+      language: 'pt-BR',
+      searchProvider: undefined,
+      consumerId: username,
+    };
     await hub.updateSettings(saved => {
       const consumers = saved.consumers ?? [];
       if (consumers.some(row => row.id === username)) throw httpError('Esse nome de usuário já está em uso', 409);
       return {
-        ...saved, consumers: [...consumers, { id: username, label: project, createdAt: new Date().toISOString(), password: credentials }],
+        ...saved,
+        consumers: [...consumers, consumerEntry],
       };
     });
+    await discovery.saveProject(discoveryProject);
     reply.code(201);
-    return startAccountSession(username, reply, request);
+    const sessionResult = startAccountSession(username, reply, request);
+    return { ...sessionResult, apiKey, projectId };
   });
 
   server.post('/api/admin/logout', async (request, reply) => {
@@ -552,6 +603,52 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     });
     return { apiKey };
   });
+
+  const providerCatalog = Object.entries(hub.getConfig().providers).map(([name, _config]) => {
+    const [category, authentication, documentation] = providerDefinition(name);
+    const mode = personalProviderMode(name);
+    return {
+      name,
+      label: name.charAt(0).toUpperCase() + name.slice(1).replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()),
+      category,
+      authentication,
+      documentation,
+      mode: mode ?? 'unsupported',
+      hasAdapter: ProviderFactory.getAvailableProviders().includes(name),
+      defaultDailyLimit: mode === 'required' || mode === 'optional' ? 20 : 0,
+    };
+  });
+  server.get('/api/account/provider-catalog', () => ({ providers: providerCatalog }));
+
+  server.post('/api/account/connect-provider', async request => {
+    const consumer = request.account!;
+    const { provider, apiKey } = z.object({
+      provider: slug,
+      apiKey: z.string().trim().min(8).max(2048).regex(/^\S+$/).optional(),
+    }).strict().parse(request.body);
+    const mode = personalProviderMode(provider);
+    if (!mode) throw httpError('Provedor não suportado para conexão individual', 422);
+    if (mode === 'required' && !apiKey) throw httpError('Este provedor requer uma API Key', 422);
+    if (mode === 'none' && apiKey) throw httpError('Este provedor não aceita API Key na modalidade gratuita', 422);
+    const encrypted = apiKey && hub.savePersonalCredential(consumer, provider, apiKey);
+    await hub.updateSettings(saved => ({ ...saved, consumers: saved.consumers?.map(row => {
+      if (row.id !== consumer) return row;
+      const providers = { ...row.personalProviders };
+      const existing = providers[provider];
+      providers[provider] = { enabled: true, encryptedKey: encrypted || existing?.encryptedKey };
+      return { ...row, personalProviders: providers };
+    }) }));
+    const testResult = await hub.testPersonalProvider(consumer, provider, apiKey);
+    return { success: true, provider, test: testResult };
+  });
+
+  server.get('/api/account/shared-providers', async () => {
+    const providers = await hub.getProvidersStatus();
+    return { providers: providers.filter(row => row.eligible && !row.status.startsWith('cost_blocked'))
+      .map(({ name, category, capability, status, eligible, healthy, quota, observation, accessMode }) =>
+        ({ name, category, capability, status, eligible, healthy, quota: quota?.daily?.limit ? { limit: quota.daily.limit, remaining: quota.daily.remaining } : undefined, observation: observation ? { timestamp: observation.timestamp, success: observation.success, results: observation.results } : undefined, accessMode })) };
+  });
+
   const inventory = async (request: HubRequest) => {
     const providers = await hub.getProvidersStatus();
     return { providers: request.consumer ? providers.map(({ name, category, capability, status, eligible, healthy }) =>

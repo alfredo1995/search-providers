@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Painel do projeto · SEARCH PROVIDERS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css?v=10">
-  <script src="/account.js?v=2" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=11">
+  <script src="/account.js?v=3" defer></script>
   <script src="/theme.js"></script>
 </head>
 <body>
@@ -36,9 +36,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
         Provedores
       </a>
-      <a href="#como-conectar" class="nav-item" data-nav="connect">
+      <a href="#conectar-api-key" class="nav-item" data-nav="connect">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-        Como conectar
+        Conectar API Key
       </a>
       <a href="#minha-conta" class="nav-item" data-nav="account">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
@@ -74,28 +74,26 @@
         <div class="metric-card"><div><span id="accountSearches" class="metric-value">—</span><span class="metric-label">Pesquisas registradas</span></div></div>
         <div class="metric-card"><div><span id="accountProducts" class="metric-value">—</span><span class="metric-label">Pesquisas com resultados</span></div></div>
         <div class="metric-card"><div><span id="accountQuota" class="metric-value">—</span><span class="metric-label">Pesquisas grátis restantes hoje</span></div></div>
+        <div class="metric-card"><div><span id="accountProviders" class="metric-value">—</span><span class="metric-label">Provedores operacionais</span></div></div>
       </div>
       <p id="accountQuotaReset" class="help-text dashboard-history"></p>
       <div class="card">
-        <div class="card-header"><h2>Atividade e capacidade</h2></div>
-        <div class="card-body account-section"><dl class="account-info" id="accountActivity"></dl></div>
-      </div>
-      <div class="card">
-        <div class="card-header"><h2>Pesquisas por dia</h2></div>
-        <div class="card-body account-section">
-          <p class="help-text" id="accountDailyEmpty" hidden>Sem pesquisas registradas ainda.</p>
-          <div class="account-chart" id="accountDailyChart" aria-label="Pesquisas nos últimos dias"></div>
-        </div>
+        <div class="card-header"><h2>Testador de pesquisa</h2></div>
+        <form id="dashboardSearch" class="card-body account-section" autocomplete="off">
+          <div class="form-group"><label for="dashboardQuery">Consulta</label><input id="dashboardQuery" required maxlength="500" placeholder="Ex: documentação TypeScript"></div>
+          <p class="help-text">Cada execução consome uma pesquisa da cota diária.</p>
+          <button class="btn btn-primary" type="submit">Pesquisar</button>
+          <p id="dashboardSearchStatus" role="status"></p>
+          <ul id="dashboardSearchResults"></ul>
+          <details id="dashboardSearchDetails" hidden><summary>Detalhes técnicos</summary><pre class="integration-code" id="dashboardSearchJson"></pre></details>
+        </form>
       </div>
       <div class="card">
         <div class="card-header"><h2>Últimas pesquisas</h2></div>
         <div class="card-body account-section"><ul class="account-providers" id="accountHistory"></ul></div>
       </div>
       <div class="card">
-        <div class="card-header">
-          <h2>Fontes recentes</h2>
-          <button class="btn btn-secondary" type="button" data-goto="sources">Ver todas</button>
-        </div>
+        <div class="card-header"><h2>Fontes recentes</h2></div>
         <div class="card-body account-section">
           <p id="accountRecentSummary" class="help-text">Carregando as fontes do projeto…</p>
           <ul id="accountRecentSources"></ul>
@@ -203,38 +201,18 @@
 
     <section class="view" id="view-connect">
       <div class="card">
-        <div class="card-header"><h2>Como conectar sua aplicação</h2></div>
+        <div class="card-header"><h2>Conectar API Key</h2></div>
         <div class="card-body account-section">
-          <dl class="account-info" id="connectionDetails"></dl>
-          <h3>Chave da aplicação</h3>
-          <p class="help-text">Guarde a chave nas variáveis de ambiente do servidor da aplicação.</p>
-          <button class="btn btn-secondary" id="generateAccountKey" type="button" hidden>Gerar chave</button>
-          <p id="newAccountKeyMessage" hidden>A chave está visível só agora. Copie e guarde-a antes de sair.</p>
-          <input id="newAccountKey" type="password" readonly aria-label="Nova chave da aplicação" hidden>
-          <button class="btn btn-secondary" id="copyAccountKey" type="button" hidden>Copiar chave</button>
-          <h3>Configuração</h3>
-          <label for="integrationLanguage">Exemplo para copiar</label>
-          <select id="integrationLanguage">
-            <option value="env">Variáveis de ambiente</option><option value="curl">cURL</option>
-            <option value="js">JavaScript</option><option value="ts">TypeScript</option><option value="node">Node.js</option>
-            <option value="python">Python</option><option value="csharp">C#</option>
-          </select>
-          <pre class="integration-code" id="integrationCode"></pre>
-          <button class="btn btn-secondary" id="copyIntegration" type="button">Copiar exemplo</button>
-          <h3>Testar conexão</h3>
-          <form id="connectionCheck" class="account-section">
-            <div class="form-group"><label for="connectionKey">Chave da aplicação (opcional)</label><input id="connectionKey" type="password" autocomplete="new-password" maxlength="180"></div>
-            <button class="btn btn-secondary" type="submit">Testar minha conexão</button>
-            <p id="connectionResult" role="status"></p>
-          </form>
-          <h3>Primeira pesquisa</h3>
-          <form id="integrationSearch" class="account-section">
-            <div class="form-group"><label for="integrationQuery">Consulta</label><input id="integrationQuery" required maxlength="500"></div>
-            <p class="help-text">Cada execução consome uma pesquisa da cota diária.</p>
-            <button class="btn btn-primary" type="submit">Executar teste</button>
-            <p id="integrationSearchStatus" role="status"></p>
-            <ul id="integrationSearchResults"></ul>
-            <details id="integrationResponse" hidden><summary>Resposta JSON</summary><pre class="integration-code" id="integrationJson"></pre></details>
+          <p class="help-text">Adicione sua própria chave de provedor para expandir as capacidades de pesquisa do seu projeto.</p>
+          <form id="connectProviderForm" class="account-section">
+            <div class="form-group"><label for="connectProject">Projeto</label><select id="connectProject" required disabled></select></div>
+            <div class="form-group"><label for="connectProvider">Provedor</label><select id="connectProvider" required></select></div>
+            <div class="form-group" id="connectKeyField"><label for="connectApiKey">API Key</label><input id="connectApiKey" type="password" autocomplete="new-password" maxlength="2048"></div>
+            <p class="help-text" id="connectProviderHelp"></p>
+            <div class="hub-actions">
+              <button class="btn btn-primary" type="submit" id="connectProviderBtn">Conectar</button>
+            </div>
+            <p id="connectProviderResult" role="status"></p>
           </form>
         </div>
       </div>
@@ -251,7 +229,36 @@
             <div><dt>Cota diária</dt><dd id="accountInfoQuota">—</dd></div>
             <div><dt>Renovação da cota</dt><dd id="accountInfoReset">—</dd></div>
           </dl>
-          <button class="btn btn-secondary" data-goto="connect" type="button">Ver chave e integração</button>
+          <div class="card" style="margin-top: 16px;">
+            <div class="card-header"><h3>Chave da aplicação</h3></div>
+            <div class="card-body account-section">
+              <dl class="account-info">
+                <div><dt>URL da API</dt><dd><code id="accountApiUrl">https://search-providers.ag7.workers.dev/api/search</code></dd></div>
+                <div><dt>Chave</dt><dd><span class="api-key-display"><code class="key-value" id="accountApiKey">Carregando…</code><button class="btn btn-secondary btn-sm" type="button" id="copyAccountKey" aria-label="Copiar chave">Copiar</button></span></dd></div>
+                <div><dt>Criada em</dt><dd id="accountKeyCreated">—</dd></div>
+                <div><dt>Última utilização</dt><dd id="accountKeyLastUsed">—</dd></div>
+              </dl>
+              <div class="hub-actions">
+                <button class="btn btn-secondary" id="rotateAccountKey" type="button">Rotacionar chave</button>
+              </div>
+              <p id="newAccountKeyMessage" class="help-text" hidden>A nova chave está visível só agora. Copie e guarde-a antes de sair.</p>
+              <input id="newAccountKey" type="password" readonly aria-label="Nova chave da aplicação" hidden>
+              <button class="btn btn-secondary" id="copyNewAccountKey" type="button" hidden>Copiar nova chave</button>
+            </div>
+          </div>
+          <details class="card" style="margin-top: 16px;">
+            <summary>Integração avançada</summary>
+            <div class="card-body account-section">
+              <label for="integrationLanguage">Exemplo para copiar</label>
+              <select id="integrationLanguage">
+                <option value="env">Variáveis de ambiente</option><option value="curl">cURL</option>
+                <option value="js">JavaScript</option><option value="ts">TypeScript</option><option value="node">Node.js</option>
+                <option value="python">Python</option><option value="csharp">C#</option>
+              </select>
+              <pre class="integration-code" id="integrationCode"></pre>
+              <button class="btn btn-secondary" id="copyIntegration" type="button">Copiar exemplo</button>
+            </div>
+          </details>
         </div>
       </div>
     </section>
