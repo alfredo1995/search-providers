@@ -22,8 +22,8 @@ const observationKey = (name: string) => `hub:observation:${name}`;
 const searchJournalKey = 'hub:search-journal:v2';
 const integratedProviders = new Set(ProviderFactory.getAvailableProviders());
 const keylessProviders = new Set(['contextdev', 'exa', 'parallel', 'youcom']);
-const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish'];
-const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10 };
+const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish', 'browserbase', 'hasdata', 'crawl4ai'];
+const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10, browserbase: 20, hasdata: 20, crawl4ai: 20 };
 const validationAgeMs = 48 * 3600000;
 const probeState = 'hub:provider-probe';
 const probeSources: Record<string, string> = {
@@ -365,7 +365,7 @@ export class SearchEngine {
       const failures = (attempts - successes) / (attempts + 3);
       const empty = (successes - (observation?.usefulSearches ?? successes)) / (attempts + 3);
       const latency = Math.min((observation?.averageLatencyMs ?? 0) / 1000, 5) * attempts / (attempts + 3);
-      const metered = ['firecrawl', 'tavily', 'socialcrawl', 'apish'].includes(name);
+      const metered = ['firecrawl', 'tavily', 'socialcrawl', 'apish', 'browserbase', 'hasdata', 'crawl4ai'].includes(name);
       const useful = Math.min((observation?.usefulResults ?? 0) / (attempts + 3), 8);
       const novelty = Math.min(discoveryYield?.[name] ?? 0, 2);
       const streak = Math.min(observation?.consecutiveFailures ?? 0, 5);
