@@ -1,5 +1,13 @@
 # SEARCH PROVIDERS
 
+
+
+https://github.com/user-attachments/assets/f4e3ee0a-3da4-4dff-bf5d-d317964ea806
+
+
+
+
+
 O SEARCH PROVIDERS é uma plataforma de pesquisa e descoberta da web **Plug & Play** para aplicações. O usuário cria uma conta, recebe automaticamente seu projeto, uma API Key individual e acesso aos provedores compartilhados elegíveis. Pode conectar suas próprias chaves (BYOK) e pesquisar usando uma única chave do SEARCH PROVIDERS — o orquestrador gerencia provedores, cotas, fallback, descoberta, telemetria e recuperação operacional.
 
 [Painel em produção](https://search-providers.ag7.workers.dev) · [Guia de operação](./OPERACAO.md) · [Estado operacional](./PROJECT_STATUS.md)
