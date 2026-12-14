@@ -13,7 +13,12 @@ Complete redesign of SEARCH PROVIDERS admin panel to a professional, modern, min
 
 ---
 
-## Status: IMPLEMENTATION COMPLETE — DEPLOY IN PROGRESS
+## Status: COMPLETE — DEPLOYED AND VALIDATED IN PRODUCTION
+
+**Production:** https://search-providers.ag7.workers.dev/admin
+**Commits:** `59d8a4e` (redesign), `80f35ea` (fix ordem de carga da view Fontes)
+**Deployments:** version `af412702-3701-4760-937c-4fb2af89da97` (latest), previous `806dc8d2`
+**Evidence:** `C:\Users\7\Downloads\Evidencias\SEARCH-PROVIDERS\REDESIGN-UI-UX\DEPOIS\` — 45+ screenshots (19 views light + 19 dark + 7 mobile + login temas + sidebar recolhida + tooltip + modal remoção cliente + account consumer), zero JS errors.
 
 ## Completed
 
@@ -42,10 +47,11 @@ Complete redesign of SEARCH PROVIDERS admin panel to a professional, modern, min
 - ✅ Local server smoke: `/admin`, `/app.js`, `/styles.css`, `/vendor/chart.umd.min.js`, `/usage.js` all HTTP 200
 - ✅ `node --check` on all public JS files
 
+## Post-deploy fixes
+- ✅ Bug: view `sources` era interceptada pelo branch genérico de filtros antes do branch dedicado → KPIs de Fontes nunca carregavam. Corrigido em `80f35ea`, redeploy `af412702`, verificado em produção (6 KPIs + 20 linhas).
+
 ## Pending
-- [ ] Commit + push
-- [ ] `npm run cloud -- deploy` (real)
-- [ ] Production validation + evidence screenshots (needs admin credentials — FSH_ADMIN_KEY or admin password not stored locally; ANTES screenshots exist under Downloads/Evidencias/SEARCH-PROVIDERS/REDESIGN-UI-UX/ANTES)
+- Nenhuma. Missão concluída.
 
 ## Key Decisions
 - Chart.js vendored locally (UMD) instead of CDN/npm bundle — Workers assets serve it directly, zero extra requests, CSP-compatible.
