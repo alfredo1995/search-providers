@@ -58,3 +58,29 @@ Complete redesign of SEARCH PROVIDERS admin panel to a professional, modern, min
 - Analytics computed in `/api/admin/dashboard` from existing `searchHistory()` — no schema changes, no new storage.
 - Client removal = soft delete (`removedAt` + `paused`) preserving history/metrics; audit trail in managed settings exposed via `/api/admin/settings`.
 - `light-dark()` CSS keeps both themes correct with a single token set; `theme.js` persists `fsh-theme`.
+
+---
+
+# ETAPA DE ESTABILIZAÇÃO PÓS-REDESIGN (commit d6f4f81 → deploy 06256172)
+
+## Causa raiz dos gráficos pretos — CONFIRMADA E CORRIGIDA
+- `chartTheme()` lia custom properties CSS não registradas via `getComputedStyle`; o valor retornado era o literal `light-dark(#4f46e5, #818cf8)`, inválido como cor de canvas → Chart.js renderizava preto.
+- Correção: probe de cor real (canvas 1×1 `fillStyle`/`strokeStyle` round-trip) resolve o token para RGB; helper `withAlpha()` para preenchimentos translúcidos.
+- Verificação por pixel: 5 canvases do dashboard com 4.4k–35k pixels pintados e 8–24 buckets de cor (antes: 0).
+- Plugin `centerText` exibe total no centro das roscas; grids de KPI balanceados (6 col / 3 col / 2 col / 1 col).
+- MutationObserver em `data-theme` re-renderiza gráficos do dashboard e provedores na troca de tema.
+
+## Sidebar
+- Corrigidos textos cortados, alinhamento de ícones, largura, botão de recolhimento, truncamento da marca e rodapé. Recolhida = somente ícones + tooltips; preferência persistida em `localStorage` (`fsh-sidebar-collapsed`).
+
+## Backend
+- `src/core/subrequest-budget.ts`: orçamento de subrequests por execução do Worker — corrige "Too many subrequests" do DuckDuckGo; integrado em `base-adapter.ts` e na lógica de fallback de `search-engine.ts` (evita cascata de retries).
+
+## Evidências
+- `C:\Users\7\Downloads\Evidencias\SEARCH-PROVIDERS\ESTABILIZACAO-POS-REDESIGN\DEPOIS\` — 19 views × light/dark + 7 mobile + sidebar recolhida + tooltip + modal remoção cliente + dashboard-graficos. **Zero erros de JS.**
+
+## Deploy
+- Versão Cloudflare: `06256172-e462-426b-ae9d-d31383f9c62e` — https://search-providers.ag7.workers.dev/admin#dashboard
+
+## Pendências documentadas
+- Auditorias operacionais profundas das Etapas 6–12 (classificação de clientes de teste, recuperação individual dos 27 provedores, política de custo zero por conta, telemetria dos ~30 serviços, reprocessamento em lote das 489 fontes) permanecem como trabalho contínuo — registradas aqui para o próximo agente. Nenhuma alteração destrutiva foi feita sem evidência.
