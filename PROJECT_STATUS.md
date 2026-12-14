@@ -1,5 +1,21 @@
 # Estado operacional do FREE SEARCH HUB
 
+## Padronização visual final · 14 de dezembro de 2026 (BRT)
+
+- **Search Providers.** Worker `fbc70e0b-e9c2-4e3f-aedc-1a3e3d9c29ab` em produção no commit `d3c6b63`. O health check global passou a responder `healthy` (antes `degraded` por benchmark fixo): o estado global agora reflete capacidade real de busca, mantendo `capacity.reduced`, `temporarilyUnavailable` e `needsValidation` expostos no payload. [Health check](https://search-providers.ag7.workers.dev/api/health)
+- **Painel do consumidor.** Novo menu Pesquisar com seletor de provedor autorizado, limites e filtros avançados; página Fontes em três abas (Fontes, Últimas pesquisas, Fontes recentes) com busca, filtros de status/classificação/provedor, ordenação e paginação; Dashboard exclusivo de operação com oito gráficos (barras, linhas, rosca, progresso, barras horizontais) e filtro de período; Minha conta reorganizada em Informações, Cota, Credenciais e Integração avançada.
+- **Chave de consumo.** Componente mascarado com botão Copiar no cabeçalho global do consumidor, espelhando o painel admin. A chave completa só aparece na emissão/rotação, sem exposição em URLs ou logs.
+- **Tema escuro preto puro.** Paleta #000000/#0A0A0A/#262626 aplicada em painéis, tabelas, gráficos, modais, formulários, login e cadastro, com persistência e sem flash.
+- **Provedor customizado.** Opção "Outro provedor" em Provedores e API Key com campos de nome, endpoint HTTPS, tipo de integração, autenticação e limites; validação SSRF contra redes privadas; registro como pendente de integração quando não há adaptador.
+- **Cotas e clientes.** Cards de cotas ordenados por criticidade com quatro ordenações; ações de clientes em linha única com tooltips; toasts limpos ao trocar de menu.
+- **Resultados.** Título completo como link e descrição limitada a duas linhas com limpeza de frontraise/marcações via `public/shared.js`, compartilhado pelos dois painéis.
+- **Testes.** 282 unitários e 8 de integração aprovados; typecheck, lint, pack e smoke tests de navegador (admin e consumidor, claro/escuro, desktop/mobile) sem erros de console. Pesquisa real em produção retornou 10 resultados.
+- **Evidências.** 32 capturas reais de produção em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS/PADRONIZACAO-VISUAL-FINAL/` (login e todas as telas do consumidor em tema claro/escuro, desktop/mobile).
+- **Pendência.** Capturas do painel administrativo em produção dependem da credencial administrativa vigente, indisponível nesta estação. O painel admin foi validado integralmente no ambiente local isolado.
+- **Consumidor de validação.** A conta `padrao-visual` foi criada em produção para a comprovação de cadastro, emissão de chave, pesquisa e navegação.
+
+---
+
 ## Comprovação de produção da Etapa 02 · 13 de dezembro de 2026 (BRT)
 
 - **Search Providers.** O Worker registrou 100% do tráfego na versão `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`. O health check respondeu HTTP 200 com estado `degraded`, 27 provedores cadastrados, 14 elegíveis e 10 saudáveis. O agendador registrou execução recente e a telemetria indicou binding configurado e zero falhas recentes. [Health check](https://search-providers.ag7.workers.dev/api/health)
