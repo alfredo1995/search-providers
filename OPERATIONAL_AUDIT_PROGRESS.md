@@ -94,3 +94,13 @@ Inventário de 27 confirmado via /api/admin/dashboard. Status atuais: ver PROVID
 - Exa: requer credencial válida (não rotacionada)
 - You.com: rate limit de plano — cooldown automático
 - DDG: limitação anti-bot externa
+
+## AUDITORIA OPERACIONAL FINAL — CONCLUÍDA (14/12/2026)
+- Deploy 8fb8773e-480f-45ee-84b6-a90e2a60e517 (commit 37ecb6d). Health: healthy, 11 saudáveis, 14 elegíveis, web_search 6/9.
+- DDG recuperado (available). Exa: bloqueio externo do MCP a IPs Cloudflare (funciona local). You.com: 429 de plano, cooldown ativo.
+- Serper saldo legível (2.499 créditos) via /account + X-API-KEY; Apify plano Free confirmado ($5/mês, restam 5) — segue cost_blocked por Actor não configurado.
+- refino-visual removida; padrao-visual já removida; create pausada; 7 projetos órfãos/teste pausados.
+- Usage Monitor: mode automatic + prioritizeProviders + reservePercent 20 ativado em produção.
+- Fallback validado em produção (parallel off → firecrawl assumiu). 286 unit + 8 integration, typecheck/lint/build/pack/dry-run limpos.
+- Evidências: Downloads/Evidencias/SEARCH-PROVIDERS/AUDITORIA-OPERACIONAL-FINAL/
+- Pendente usuário: confirmar se conta "create" pode ser removida; custo zero dos 11 provedores bloqueados exige confirmação nos dashboards de cada provedor.
