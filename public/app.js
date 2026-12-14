@@ -452,6 +452,11 @@ class AdminPanel {
     }
     if (view === 'dashboard') return this.dashboard();
     if (view === 'discovery') return this.loadProjects();
+    if (view === 'sources') {
+      this.sourceSummary ??= await this.api('/admin/sources/summary').catch(() => null);
+      this.renderSourceKpis();
+      return this.loadPage('sources');
+    }
     if (this.filters[view]) return this.loadPage(view);
     if (view === 'fallback') return this.loadFallback();
     if (view === 'providers') {
@@ -484,11 +489,6 @@ class AdminPanel {
       this.providers = (await this.api('/providers')).providers;
       this.renderSearchProviders();
       return;
-    }
-    if (view === 'sources') {
-      this.sourceSummary ??= await this.api('/admin/sources/summary').catch(() => null);
-      this.renderSourceKpis();
-      return this.loadPage('sources');
     }
     if (view === 'clientes') return this.loadClients();
   }
