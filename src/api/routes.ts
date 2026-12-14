@@ -783,7 +783,8 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     catch (error) { throw httpError(errorMessage(error), 502); }
   });
 
-  server.get('/api/admin/settings', async () => ({ apiKey: key(), adminApiKey: admin(), allowedOrigins: origins() }));
+  server.get('/api/admin/settings', async () => ({ apiKey: key(), adminApiKey: admin(), allowedOrigins: origins(),
+    audit: (hub.managedSettings().audit ?? []).slice(-50) }));
   server.put('/api/admin/owner-login', async request => {
     const auth = request.headers.authorization;
     if (typeof auth !== 'string' || !equal(auth, `Bearer ${admin()}`)) throw httpError('Informe a chave administrativa', 403);
@@ -821,7 +822,10 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
         ...row, label: patch.label ?? row.label, paused: patch.remove ? true : patch.paused ?? row.paused,
         removedAt: patch.remove ? new Date().toISOString() : undefined,
         dailySearchLimit: patch.dailySearchLimit === undefined ? row.dailySearchLimit : patch.dailySearchLimit ?? undefined,
-      }) };
+      }), audit: patch.remove
+        ? [...(saved.audit ?? []), { at: new Date().toISOString(), actor: 'admin', action: 'consumer.remove',
+          target: id, detail: patch.label ?? consumers.find(row => row.id === id)?.label }].slice(-200)
+        : saved.audit };
     });
     return { success: true };
   });
@@ -871,12 +875,96 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     const providers = await hub.getProvidersStatus();
     const metrics = await hub.getMetrics();
     const fallback = await hub.fallbackPlan({ query: '', options: { category: 'search' } });
+    const history = hub.searchHistory();
+    const zone = 'America/Sao_Paulo';
+    const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    const dayKey = (timestamp: string) => dayFormat.format(new Date(timestamp));
+    const days = new Map<string, { date: string; searches: number; success: number; empty: number; error: number;
+      cached: number; fallbacks: number; latencySum: number; latencyCount: number }>();
+    const dayList: string[] = [];
+    const now = Date.now();
+    for (let index = 29; index >= 0; index--) {
+      const key = dayFormat.format(new Date(now - index * 86400000));
+      dayList.push(key);
+      days.set(key, { date: key, searches: 0, success: 0, empty: 0, error: 0, cached: 0, fallbacks: 0, latencySum: 0, latencyCount: 0 });
+    }
+    const providerStats = new Map<string, { name: string; searches: number; successes: number; cached: number;
+      fallbacks: number; latencySum: number; latencyCount: number }>();
+    const availability = new Map<string, number>();
+    const hourFormat = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' });
+    const hours = new Map<string, { hour: string; searches: number; success: number; empty: number; error: number;
+      cached: number; fallbacks: number; latencySum: number; latencyCount: number }>();
+    for (let index = 23; index >= 0; index--) {
+      const at = new Date(now - index * 3600000);
+      const key = dayFormat.format(at) + ' ' + hourFormat.format(at);
+      hours.set(key, { hour: key, searches: 0, success: 0, empty: 0, error: 0, cached: 0, fallbacks: 0, latencySum: 0, latencyCount: 0 });
+    }
+    for (const row of history) {
+      const stamp = Date.parse(row.timestamp);
+      if (Number.isFinite(stamp) && now - stamp <= 24 * 3600000) {
+        const at = new Date(stamp);
+        const bucket = hours.get(dayFormat.format(at) + ' ' + hourFormat.format(at));
+        if (bucket) {
+          bucket.searches++;
+          if (row.status === 'success') bucket.success++;
+          else if (row.status === 'empty') bucket.empty++;
+          else bucket.error++;
+          if (row.fromCache) bucket.cached++;
+          bucket.fallbacks += row.fallbacks ?? 0;
+          if (typeof row.latencyMs === 'number') { bucket.latencySum += row.latencyMs; bucket.latencyCount++; }
+        }
+      }
+      const day = days.get(dayKey(row.timestamp));
+      if (day) {
+        day.searches++;
+        if (row.status === 'success') day.success++;
+        else if (row.status === 'empty') day.empty++;
+        else day.error++;
+        if (row.fromCache) day.cached++;
+        day.fallbacks += row.fallbacks ?? 0;
+        if (typeof row.latencyMs === 'number') { day.latencySum += row.latencyMs; day.latencyCount++; }
+      }
+      const name = row.provider ?? row.requestedProvider;
+      if (name && name !== 'auto') {
+        const stat = providerStats.get(name) ?? { name, searches: 0, successes: 0, cached: 0, fallbacks: 0, latencySum: 0, latencyCount: 0 };
+        stat.searches++;
+        if (row.status === 'success') stat.successes++;
+        if (row.fromCache) stat.cached++;
+        stat.fallbacks += row.fallbacks ?? 0;
+        if (typeof row.latencyMs === 'number') { stat.latencySum += row.latencyMs; stat.latencyCount++; }
+        providerStats.set(name, stat);
+      }
+    }
+    for (const row of providers) {
+      const group = ['available', 'disabled', 'unconfigured', 'untested', 'unchecked'].includes(row.status) ? row.status
+        : ['quota_exhausted', 'circuit_open', 'cost_blocked'].includes(row.status) ? 'restricted'
+        : 'unavailable';
+      availability.set(group, (availability.get(group) ?? 0) + 1);
+    }
     return {
       providers, metrics, health: await hub.healthCheck(providers), fallback,
+      analytics: {
+        hours: [...hours.values()].map(row => ({ ...row,
+          latencyMs: row.latencyCount ? Math.round(row.latencySum / row.latencyCount) : null })),
+        days: dayList.map(key => {
+          const row = days.get(key)!;
+          return { ...row, latencyMs: row.latencyCount ? Math.round(row.latencySum / row.latencyCount) : null };
+        }),
+        providers: [...providerStats.values()].map(row => ({
+          ...row, successRate: row.searches ? row.successes / row.searches : null,
+          avgLatencyMs: row.latencyCount ? Math.round(row.latencySum / row.latencyCount) : null,
+        })).sort((a, b) => b.searches - a.searches),
+        availability: Object.fromEntries(availability),
+        quotas: providers.filter(row => row.integrated).map(row => ({
+          name: row.name, status: row.status,
+          daily: row.quota?.daily?.limit != null ? { used: row.quota.daily.used, limit: row.quota.daily.limit } : null,
+          monthly: row.quota?.monthly?.limit != null ? { used: row.quota.monthly.used, limit: row.quota.monthly.limit } : null,
+        })),
+      },
       lastScheduledRun: discovery.runs().filter(run => run.trigger === 'scheduled')
         .reduce<{ started: string; status: string } | undefined>((latest, run) =>
           !latest || latest.started < run.started ? { started: run.started, status: run.status } : latest, undefined),
-      productivity: discoveryProductivity(discovery, hub.searchHistory(), hub.managedSettings().consumers ?? [], metrics.aggregates.daily),
+      productivity: discoveryProductivity(discovery, history, hub.managedSettings().consumers ?? [], metrics.aggregates.daily),
     };
   });
   server.get('/api/admin/fallback', async request => {
@@ -911,6 +999,18 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       && (!query.status || query.status === row.status) && (!query.q || (row.reason ?? '').toLowerCase().includes(query.q.toLowerCase()))), query);
   });
 
+  server.get('/api/admin/sources/summary', async () => {
+    const sources = discovery.sources();
+    const weekAgo = Date.now() - 7 * 86400000;
+    return {
+      total: sources.length,
+      recent: sources.filter(row => Date.parse(row.firstSeen) >= weekAgo).length,
+      available: sources.filter(row => row.availability === 'available').length,
+      unavailable: sources.filter(row => row.availability && row.availability !== 'available').length,
+      permanent: sources.filter(row => row.kind === 'source').length,
+      items: sources.filter(row => row.kind !== 'source').length,
+    };
+  });
   server.get('/api/discovery/projects', async () => ({ projects: discovery.projects() }));
   server.put('/api/discovery/projects', async request => discovery.saveProject(discoveryProjectSchema.parse(request.body)));
   server.post('/api/discovery/projects/:id/run', async request => discovery.run(slug.parse(request.params.id)));

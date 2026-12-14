@@ -4,7 +4,12 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
 const date = value => value ? new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
+const shortDate = value => value ? new Date(value).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
 const list = (value, separator = ',') => value.split(separator).map(item => item.trim()).filter(Boolean);
+const num = new Intl.NumberFormat('pt-BR');
+const fmt = value => value == null ? '—' : num.format(value);
+const pct = value => value == null ? '—' : (value <= 1 ? value * 100 : value).toFixed(1) + '%';
+
 const label = {
   available: 'Disponível', disabled: 'Desabilitado', unconfigured: 'Não configurado', untested: 'Não testado',
   temporary_error: 'Temporariamente indisponível', quota_exhausted: 'Cota esgotada', circuit_open: 'Circuit breaker aberto',
@@ -21,9 +26,9 @@ const label = {
 const text = (element, content) => { id(element).textContent = content; };
 const html = (element, content) => { id(element).innerHTML = content; };
 const show = (element, visible) => { id(element).style.display = visible ? '' : 'none'; };
-const tag = state => '<span class="badge ' + (['available', 'success'].includes(state) ? 'success' :
-  ['error', 'auth_error', 'operational_error', 'unavailable'].includes(state) ? 'danger' :
-  ['disabled', 'unconfigured', 'untested', 'unchecked', 'skipped', 'unimplemented'].includes(state) ? 'neutral' : 'warning') + '">' + esc(label[state] ?? state) + '</span>';
+const tag = state => '<span class="badge ' + (['available', 'success', 'operational', 'monitored'].includes(state) ? 'success' :
+  ['error', 'auth_error', 'operational_error', 'unavailable', 'exhausted', 'open'].includes(state) ? 'danger' :
+  ['disabled', 'unconfigured', 'untested', 'unchecked', 'skipped', 'unimplemented', 'partial'].includes(state) ? 'neutral' : 'warning') + '">' + esc(label[state] ?? state) + '</span>';
 const action = (title, attrs = '') => '<button type="button" class="btn btn-secondary btn-sm" ' + attrs + '>' + esc(title) + '</button>';
 const providerIcons = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
@@ -33,6 +38,7 @@ const providerIcons = {
   edit: '<path d="M12 20h9M15 5l4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/>',
   test: '<path d="M2 12h5l3-7 4 14 3-7h5"/>',
   toggle: '<path d="M12 3v8m5-5a8 8 0 1 1-10 0"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/>',
 };
 const providerIcon = name => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
   'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + providerIcons[name] + '</svg>';
@@ -41,11 +47,30 @@ const providerButton = (row, route, icon, title, disabled = false) => '<button t
   '" title="' + esc(title) + '"' + (disabled ? ' disabled' : '') + '>' + providerIcon(icon) +
   '<span class="provider-action-label">' + esc(title) + '</span></button>';
 
-const sectionFor = {
-  runs: 'discovery',
-  'usage-history': 'usage-services', 'usage-alerts': 'usage-services',
-  'usage-billing': 'usage-services', 'usage-optimizer': 'usage-services', 'usage-renewals': 'quotas',
+const aliases = { 'search-tester': 'search', consumo: 'usage-overview', 'fontes-descobertas': 'sources' };
+const navKeyFor = {
+  'usage-overview': 'consumo', 'usage-services': 'consumo', 'usage-history': 'consumo',
+  'usage-alerts': 'consumo', 'usage-billing': 'consumo', 'usage-optimizer': 'consumo',
+  'usage-projects': 'clientes', 'usage-renewals': 'quotas',
+  discovery: 'fontes', sources: 'fontes', runs: 'historico', logs: 'historico', history: 'historico',
 };
+const titles = {
+  dashboard: 'Dashboard', search: 'Pesquisar', providers: 'Provedores', quotas: 'Cotas',
+  'usage-renewals': 'Renovação de cotas', fallback: 'Fallback', sources: 'Fontes',
+  discovery: 'Projetos de descoberta', runs: 'Execuções', clientes: 'Clientes',
+  'usage-overview': 'Consumo', 'usage-services': 'Serviços', 'usage-history': 'Histórico de consumo',
+  'usage-alerts': 'Alertas', 'usage-billing': 'Custos e planos', 'usage-optimizer': 'Otimização',
+  'usage-projects': 'Projetos de consumo', history: 'Histórico', logs: 'Logs', settings: 'Configurações',
+};
+const tabsFor = {
+  fontes: [['#sources', 'Fontes'], ['#discovery', 'Projetos'], ['#runs', 'Execuções']],
+  consumo: [['#usage-overview', 'Visão geral'], ['#usage-services', 'Serviços'], ['#usage-history', 'Histórico'],
+    ['#usage-alerts', 'Alertas'], ['#usage-billing', 'Custos e planos'], ['#usage-optimizer', 'Otimização']],
+  clientes: [['#clientes', 'Clientes'], ['#usage-projects', 'Projetos']],
+  historico: [['#history', 'Pesquisas'], ['#runs', 'Execuções'], ['#logs', 'Logs']],
+  quotas: [['#quotas', 'Cotas'], ['#usage-renewals', 'Renovações']],
+};
+
 const external = (url, title) => {
   try {
     if (['https:', 'http:'].includes(new URL(url).protocol)) {
@@ -54,16 +79,37 @@ const external = (url, title) => {
   } catch { /* Display unlinked text. */ }
   return esc(title);
 };
+const domainOf = url => {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+};
+
+function chartTheme() {
+  const css = getComputedStyle(document.documentElement);
+  const read = name => css.getPropertyValue(name).trim();
+  return {
+    primary: read('--primary'), primaryHover: read('--primary-hover'),
+    success: read('--success'), warning: read('--warning'), danger: read('--danger'), info: read('--info'),
+    grid: read('--border-color'), text: read('--text-secondary'), muted: read('--text-muted'),
+    surface: read('--bg-secondary'),
+  };
+}
+const CHART_COLORS = ['#4F46E5', '#818CF8', '#0D9488', '#D97706', '#DC2626', '#64748B', '#A855F7', '#0891B2', '#65A30D', '#BE123C'];
 
 class AdminPanel {
   consumerKey = '';
   view = '';
   providers = [];
   projects = [];
+  clients = [];
+  clientProjects = [];
   fallbackOrder = [];
   fallbackChanged = false;
   filters = { history: { page: 1 }, logs: { page: 1 }, sources: { page: 1 }, runs: { page: 1 } };
   adminUser = '';
+  charts = {};
+  dash = null;
+  dashPeriod = 'today';
+  reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   async init() {
     this.bind();
@@ -86,9 +132,9 @@ class AdminPanel {
       }
       if (session.authenticated) {
         this.adminUser = session.username;
-        this.updateUserInfo();
+        text('userName', session.username === 'Administrador' ? 'Administrador' : session.username);
         const tasks = [this.navigate(this.requestedView)];
-        if (this.requestedView !== 'settings') tasks.push(this.loadSettings());
+        if (!['settings', 'dashboard'].includes(aliases[this.requestedView] ?? this.requestedView)) tasks.push(this.loadSettings());
         await Promise.allSettled(tasks);
       } else {
         this.redirectToLogin();
@@ -101,17 +147,6 @@ class AdminPanel {
   redirectToLogin() {
     if (location.pathname !== '/login') {
       location.replace('/login' + location.hash);
-    }
-  }
-
-  updateUserInfo() {
-    const userInfo = id('userInfo');
-    if (userInfo) {
-      userInfo.innerHTML = `
-        <span class="user-name">${esc(this.adminUser)}</span>
-        <button type="button" class="btn btn-secondary btn-sm" id="logoutBtn" title="Sair">Sair</button>
-      `;
-      id('logoutBtn').onclick = () => this.handle(() => this.logout());
     }
   }
 
@@ -158,22 +193,32 @@ class AdminPanel {
       event.preventDefault();
       id('pageTitle').focus();
     };
-    document.querySelectorAll('#sidebar .nav-item, #sectionLinks a, .dashboard-intro a').forEach(link => link.addEventListener('click', event => {
+    id('sectionLinks').addEventListener('click', event => {
+      const link = event.target.closest('a[href^="#"]');
+      if (!link || !this.adminUser || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      void this.navigate(link.hash.slice(1), true);
+    });
+    document.querySelectorAll('[data-nav-link], .nav-item').forEach(link => link.addEventListener('click', event => {
       if (!this.adminUser || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       void this.navigate(link.hash.slice(1), true);
     }));
     window.addEventListener('hashchange', () => {
       const view = location.hash.slice(1);
-      if (this.adminUser && view !== this.view) void this.navigate(view);
+      const resolved = aliases[view] ?? view;
+      if (this.adminUser && resolved !== this.view) void this.navigate(view);
     });
     const mobile = matchMedia('(max-width: 1024px)');
     const sidebar = id('sidebar');
+    const collapsedKey = 'fsh-sidebar-collapsed';
+    if (!mobile.matches && localStorage.getItem(collapsedKey) === '1') sidebar.classList.add('collapsed');
     const updateNavigation = () => {
       this.toggleNavigation(false);
-      id('openNavigation').setAttribute('aria-expanded', String(!mobile.matches && !sidebar.classList.contains('collapsed')));
+      const collapsed = sidebar.classList.contains('collapsed');
+      id('openNavigation').setAttribute('aria-expanded', String(!mobile.matches && !collapsed));
       id('openNavigation').setAttribute('aria-label', mobile.matches ? 'Abrir navegação' :
-        sidebar.classList.contains('collapsed') ? 'Expandir navegação' : 'Recolher navegação');
+        collapsed ? 'Expandir navegação' : 'Recolher navegação');
     };
     for (const link of sidebar.querySelectorAll('.nav-item')) {
       link.title = link.textContent.trim();
@@ -185,26 +230,38 @@ class AdminPanel {
       if (mobile.matches) this.toggleNavigation(true);
       else {
         sidebar.classList.toggle('collapsed');
+        localStorage.setItem(collapsedKey, sidebar.classList.contains('collapsed') ? '1' : '0');
         updateNavigation();
       }
     };
+    id('sidebarToggle').onclick = () => {
+      sidebar.classList.add('collapsed');
+      localStorage.setItem(collapsedKey, '1');
+      updateNavigation();
+    };
     id('navigationBackdrop').onclick = () => this.toggleNavigation(false, true);
-    id('sidebarToggle').onclick = () => this.toggleNavigation(false, true);
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && id('sidebar').classList.contains('open')) this.toggleNavigation(false, true);
     });
+    new MutationObserver(() => {
+      if (this.view === 'dashboard' && this.dash) this.renderDashboardCharts();
+      if (this.view === 'providers' && this.providers.length) this.renderProviderCharts();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
     id('copyKeyBtn').onclick = () => this.handle(async () => {
       if (!this.consumerKey) await this.loadSettings();
       if (!this.consumerKey) throw new Error('Entre com a chave administrativa');
       await navigator.clipboard.writeText(this.consumerKey);
       this.toast('Chave de consumo copiada');
     });
+    id('logoutBtn').onclick = () => this.handle(() => this.logout());
     for (const [button, field] of [['toggleAdminKey', 'adminApiKey'], ['toggleApiKey', 'apiKey']]) {
       id(button).onclick = () => {
         id(field).type = id(field).type === 'password' ? 'text' : 'password';
         text(button, id(field).type === 'password' ? 'Mostrar' : 'Ocultar');
       };
     }
+    id('saveApiKeysBtn').onclick = () => this.handle(() => this.saveKeys());
     id('createConsumerForm').onsubmit = event => {
       event.preventDefault();
       void this.handle(async () => {
@@ -214,14 +271,14 @@ class AdminPanel {
         id('consumerNewKey').value = created.apiKey;
         id('consumerNewKeyLabel').hidden = false;
         event.target.reset();
-        await this.loadConsumers();
+        await this.loadClients();
       });
     };
     id('copyConsumerNewKey').onclick = () => this.handle(async () => {
       await navigator.clipboard.writeText(id('consumerNewKey').value);
       this.toast('Chave copiada');
     });
-    id('consumerList').onclick = event => {
+    id('clientList').onclick = event => {
       const button = event.target.closest('button[data-consumer]');
       if (!button) return;
       const name = button.dataset.consumer;
@@ -232,11 +289,11 @@ class AdminPanel {
         if (input === null) return;
         body = { dailySearchLimit: input.trim() ? Number(input) : null };
       } else if (task === 'rename') {
-        const nextLabel = window.prompt('Novo nome do consumidor', button.dataset.label);
+        const nextLabel = window.prompt('Novo nome do cliente', button.dataset.label);
         if (!nextLabel?.trim()) return;
         body = { label: nextLabel.trim() };
       } else if (task === 'password') {
-        const password = window.prompt('Nova senha de acesso do consumidor (mínimo 15 caracteres)');
+        const password = window.prompt('Nova senha de acesso do cliente (mínimo 15 caracteres)');
         if (!password) return;
         void this.handle(async () => {
           await this.api('/admin/consumers/' + encodeURIComponent(name) + '/password', { method: 'PUT', body: { password } });
@@ -244,20 +301,15 @@ class AdminPanel {
         });
         return;
       } else if (task === 'remove') {
-        if (!window.confirm('Excluir o consumidor? A chave e o agendamento serão desativados.')) return;
-        body = { remove: true };
+        this.confirmRemoveClient(name, button.dataset.label);
+        return;
       } else body = { paused: task === 'pause' };
       void this.handle(async () => {
         await this.api('/admin/consumers/' + encodeURIComponent(name), { method: 'PATCH', body });
-        await this.loadConsumers();
+        await this.loadClients();
       });
     };
-    id('saveApiKeysBtn').onclick = () => this.handle(() => this.saveKeys());
-    id('logoutBtnSettings').onclick = () => this.handle(() => this.logout());
-    id('saveOriginsBtn').onclick = () => this.handle(async () => {
-      await this.api('/admin/origins', { method: 'PUT', body: { origins: list(value('allowedOrigins')) } });
-      this.toast('Origens salvas');
-    });
+    id('clientSearch').oninput = () => this.renderClients();
     id('providerSearch').oninput = id('providerStatus').onchange = () => this.renderProviders();
     id('providersTableBody').onclick = event => {
       const button = event.target.closest('button[data-provider]');
@@ -280,10 +332,11 @@ class AdminPanel {
     dialog.addEventListener('close', () => {
       this.dialogAction = undefined;
       html('modalBody', '');
+      id('modalConfirm').classList.remove('btn-danger');
     });
     id('modalClose').onclick = id('modalCancel').onclick = () => dialog.close();
     id('modalConfirm').onclick = () => this.handle(async () => {
-      if (!this.dialogAction || !id('modalBody').querySelector('form').reportValidity()) return;
+      if (!this.dialogAction || !id('modalBody').querySelector('form')?.reportValidity() && id('modalBody').querySelector('form')) return;
       const button = id('modalConfirm');
       button.disabled = true;
       try {
@@ -316,28 +369,32 @@ class AdminPanel {
       } finally { button.disabled = false; }
     });
     for (const route of Object.keys(this.filters)) this.bindFilters(route);
-    id('productivityPeriod').onchange = () => this.renderProductivity();
+    for (const button of id('dashPeriod').querySelectorAll('.period-btn')) {
+      button.onclick = () => {
+        this.dashPeriod = button.dataset.period;
+        id('dashPeriod').querySelectorAll('.period-btn').forEach(row => row.classList.toggle('active', row === button));
+        id('dashCustom').hidden = this.dashPeriod !== 'custom';
+        if (this.dash) this.renderDashboard();
+      };
+    }
+    id('dashFrom').onchange = id('dashTo').onchange = () => { if (this.dashPeriod === 'custom') this.renderDashboard(); };
   }
 
   async navigate(view, userAction = false) {
+    view = aliases[view] ?? view;
     if (!id('view-' + view)?.classList.contains('view')) view = 'dashboard';
-    const section = Object.hasOwn(sectionFor, view) ? sectionFor[view] : view;
-    const active = document.querySelector('.nav-item[data-view="' + section + '"]');
-    const groupSection = view === 'usage-overview' ? 'usage-services' : view === 'sources' ? 'discovery' : section;
-    const group = id('sectionLinks').querySelector('[data-section="' + groupSection + '"]');
-    const title = view === section ? active : group.querySelector('a[href="#' + view + '"]');
+    const nav = navKeyFor[view] ?? view;
+    const tabs = tabsFor[nav] ?? [];
     this.view = view;
     if (location.hash !== '#' + view) history[userAction ? 'pushState' : 'replaceState'](null, '', '#' + view);
     document.querySelectorAll('.view').forEach(element => element.classList.toggle('active', element.dataset.view === view));
-    document.querySelectorAll('.nav-item').forEach(element => element.classList.toggle('active', element === active));
-    for (const links of id('sectionLinks').children) links.hidden = links !== group;
-    id('sectionLinks').hidden = !group;
-    document.querySelectorAll('#sectionLinks a, .nav-item').forEach(link => {
-      if (link.hash === '#' + view) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
-    });
+    document.querySelectorAll('.nav-item').forEach(element => element.classList.toggle('active', element.dataset.nav === nav));
+    const links = id('sectionLinks');
+    links.innerHTML = tabs.map(([hash, caption]) =>
+      '<a href="' + hash + '"' + (hash === '#' + view ? ' aria-current="page"' : '') + '>' + esc(caption) + '</a>').join('');
+    links.hidden = tabs.length < 2;
     this.toggleNavigation(false);
-    text('pageTitle', title.textContent.trim());
+    text('pageTitle', titles[view] ?? view);
     window.scrollTo(0, 0);
     if (userAction) id('pageTitle').focus({ preventScroll: true });
     id('pageError').hidden = true;
@@ -386,9 +443,7 @@ class AdminPanel {
     if (view.startsWith('usage-')) {
       this.usagePanel ??= new UsagePanel(this);
       const loads = [this.usagePanel.load(view.slice('usage-'.length))];
-      if (view === 'usage-projects') loads.push(this.loadConsumers());
-      await Promise.all(loads);
-      return;
+      return Promise.all(loads);
     }
     if (view === 'settings') {
       await this.loadSettings();
@@ -408,6 +463,8 @@ class AdminPanel {
       const first = plan?.effectiveOrder?.[0];
       text('providerFirst', first ? 'Primeiro na pesquisa web · ' + first :
         plan ? 'Pesquisa web sem provedor elegível' : 'Ordem efetiva da pesquisa web');
+      this.renderProviderKpis();
+      this.renderProviderCharts();
       const selected = value('providerStatus');
       const states = [...new Set(providers.map(row => row.status).concat(selected).filter(Boolean))]
         .sort((a, b) => (label[a] ?? a).localeCompare(label[b] ?? b, 'pt-BR'));
@@ -417,84 +474,303 @@ class AdminPanel {
       this.renderProviders();
       return;
     }
-    this.providers = (await this.api('/providers')).providers;
-    if (view === 'quotas') this.renderQuotas('quotasGrid', this.providers);
-    if (view === 'search-tester') this.renderSearchProviders();
+    if (view === 'quotas') {
+      this.providers = (await this.api('/providers')).providers;
+      this.renderQuotaKpis();
+      this.renderQuotas('quotasGrid', this.providers);
+      return;
+    }
+    if (view === 'search') {
+      this.providers = (await this.api('/providers')).providers;
+      this.renderSearchProviders();
+      return;
+    }
+    if (view === 'sources') {
+      this.sourceSummary ??= await this.api('/admin/sources/summary').catch(() => null);
+      this.renderSourceKpis();
+      return this.loadPage('sources');
+    }
+    if (view === 'clientes') return this.loadClients();
   }
 
-  async loadHealth() {
-    try { this.systemHealth(await this.api('/health')); }
-    catch (error) { this.systemHealth(error.data?.status ? error.data : { status: 'unhealthy' }); }
+  /* ---------- Charts ---------- */
+
+  makeChart(name, config) {
+    const canvas = id(name);
+    if (!canvas || typeof Chart === 'undefined') return;
+    this.charts[name]?.destroy();
+    const theme = chartTheme();
+    const ctx = canvas.getContext('2d');
+    this.charts[name] = new Chart(ctx, {
+      animation: this.reducedMotion ? false : { duration: 250 },
+      ...config,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: theme.text, font: { family: 'Inter', size: 12 }, boxWidth: 10, boxHeight: 10, usePointStyle: true } },
+          tooltip: { backgroundColor: theme.surface, titleColor: theme.text, bodyColor: theme.text,
+            borderColor: theme.grid, borderWidth: 1, padding: 10, cornerRadius: 8 },
+          ...(config.options?.plugins ?? {}),
+        },
+        scales: config.options?.scales ? Object.fromEntries(Object.entries(config.options.scales).map(([key, scale]) => [key, {
+          ...scale,
+          ticks: { color: theme.muted, font: { family: 'Inter', size: 11 }, ...(scale.ticks ?? {}) },
+          grid: { color: theme.grid, ...(scale.grid ?? {}) },
+        }])) : undefined,
+        ...config.options,
+      },
+    });
   }
 
-  connection({ status }) {
-    id('statusIndicator').className = 'status-indicator ' + status;
-    text('statusText', { healthy: 'Operacional', degraded: 'Degradado', unhealthy: 'Indisponível' }[status] ?? 'Estado desconhecido');
-  }
-
-  systemHealth(health) {
-    this.connection(health);
-    if (Number.isInteger(health.providers)) {
-      text('systemInfo', health.providers + ' provedores cadastrados · ' + health.healthyProviders + ' disponíveis');
+  destroyCharts(prefix) {
+    for (const key of Object.keys(this.charts)) {
+      if (key.startsWith(prefix)) { this.charts[key].destroy(); delete this.charts[key]; }
     }
   }
 
+  /* ---------- Dashboard ---------- */
+
   async dashboard() {
-    const { providers, health, metrics, productivity, lastScheduledRun } = await this.api('/admin/dashboard');
-    this.systemHealth(health);
-    this.productivity = productivity;
-    this.renderProductivity();
-    text('metricTotalSearches', metrics.totalSearches);
-    text('metricSearchesToday', productivity.today.searches);
-    text('metricSourcesToday', productivity.today.newSources);
-    text('metricSourcesTotal', productivity.totalSources);
-    text('metricProviders', health.healthyProviders + ' / ' + providers.filter(row => row.integrated).length);
-    text('metricNextRun', date(productivity.nextRun));
-    text('metricSuccessRate', metrics.totalSearches ? (100 * metrics.successfulSearches / metrics.totalSearches).toFixed(1) + '%' : '—');
-    text('dashboardTotals', metrics.providerAttempts + ' tentativas · ' + metrics.cachedSearches + ' respostas em cache · ' +
-      metrics.fallbacks + ' fallbacks · horário de Brasília');
+    const data = await this.api('/admin/dashboard');
+    this.dash = data;
+    this.systemHealth(data.health);
+    this.renderDashboard();
+  }
+
+  dashRows() {
+    const { analytics, productivity } = this.dash;
+    const newSourcesByDate = new Map((productivity?.daily ?? []).map(row => [row.date, row.newSources]));
+    const period = this.dashPeriod;
+    const from = id('dashFrom').value;
+    const to = id('dashTo').value;
+    if (period === 'today' || period === '24h') {
+      const hourlySources = this.dash.productivity?.hourly ?? [];
+      const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      return analytics.hours
+        .filter(row => period === '24h' || row.hour.startsWith(todayKey))
+        .map(row => ({ ...row, newSources: hourlySources[Number(row.hour.slice(11, 13))]?.newSources ?? 0 }));
+    }
+    let rows = analytics.days;
+    if (period === 'custom' && from && to) rows = rows.filter(row => row.date >= from && row.date <= to);
+    else if (period === 'week') rows = rows.slice(-7);
+    return rows.map(row => ({ ...row, newSources: newSourcesByDate.get(row.date) ?? 0 }));
+  }
+
+  dashPreviousRows() {
+    const rows = this.dashRows();
+    const period = this.dashPeriod;
+    if (period === 'today' || period === '24h' || period === 'custom') return [];
+    const all = this.dash.analytics.days;
+    const span = period === 'week' ? 7 : 30;
+    const first = all.findIndex(row => row.date === rows[0]?.date);
+    if (first < 0) return [];
+    return all.slice(Math.max(0, first - span), first);
+  }
+
+  sum(rows, key) { return rows.reduce((total, row) => total + (row[key] ?? 0), 0); }
+
+  renderDashboard() {
+    if (!this.dash) return;
+    const { providers, metrics, productivity, lastScheduledRun, analytics } = this.dash;
+    const rows = this.dashRows();
+    const prev = this.dashPreviousRows();
+    const searches = this.sum(rows, 'searches');
+    const newSources = this.sum(rows, 'newSources');
+    const prevSearches = this.sum(prev, 'searches');
+    const prevSources = this.sum(prev, 'newSources');
+    const success = this.sum(rows, 'success');
+    const empty = this.sum(rows, 'empty');
+    const errors = this.sum(rows, 'error');
+    const cached = this.sum(rows, 'cached');
+    const fallbacks = this.sum(rows, 'fallbacks');
+    const latencySum = rows.reduce((t, r) => t + (r.latencyMs ?? 0) * (r.latencyCount ?? r.searches ?? 0), 0);
+    const latencyCount = rows.reduce((t, r) => t + (r.latencyCount ?? r.searches ?? 0), 0);
+    const avgLatency = latencyCount ? Math.round(latencySum / latencyCount) : null;
+    const integrated = providers.filter(row => row.integrated);
+    const operational = integrated.filter(row => row.status === 'available').length;
+    const delta = (current, previous) => previous > 0
+      ? '<small class="kpi-delta ' + (current >= previous ? 'up' : 'down') + '">' +
+        (current >= previous ? '▲' : '▼') + ' ' + Math.abs(Math.round(100 * (current - previous) / previous)) + '% vs período anterior</small>' : '';
+    const cards = [
+      ['Pesquisas realizadas', fmt(searches), delta(searches, prevSearches)],
+      ['Novas fontes', fmt(newSources), delta(newSources, prevSources)],
+      ['Total de fontes', fmt(productivity?.totalSources), 'acumulado'],
+      ['Taxa de sucesso', searches ? pct(success / searches) : '—',
+        searches ? empty + ' sem resultados · ' + errors + ' com erro' : ''],
+      ['Provedores operacionais', operational + ' / ' + integrated.length, 'integrados'],
+      ['Latência média', avgLatency == null ? '—' : fmt(avgLatency) + ' ms', cached + ' em cache · ' + fallbacks + ' fallbacks'],
+    ];
+    html('dashKpis', cards.map(([name, value, note]) =>
+      '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
+      '<span class="metric-label">' + esc(name) + '</span>' + (note ? '<span class="metric-note">' + esc(note) + '</span>' : '') +
+      '</div></div>').join(''));
+    text('dashNote', 'Período: ' + this.periodLabel() + ' · ' + metrics.totalSearches + ' pesquisas no histórico · ' +
+      metrics.providerAttempts + ' tentativas · ' + metrics.cachedSearches + ' respostas em cache · horário de Brasília');
+    this.renderDashboardCharts(rows);
     html('qualityMetrics', [
-      ['Provedores integrados indisponíveis', providers.filter(row => row.integrated && row.status !== 'available').length],
-      ['Latência média no histórico', metrics.totalSearches ? Math.round(metrics.averageLatencyMs) + ' ms' : '—'],
       ['Última execução automática', lastScheduledRun ? date(lastScheduledRun.started) + ' · ' + (label[lastScheduledRun.status] ?? lastScheduledRun.status) : 'Sem registro'],
+      ['Próxima execução automática', productivity?.nextRun ? date(productivity.nextRun) : '—'],
+      ['Consumidores ativos', productivity?.activeConsumers ?? '—'],
       ['Tentativas em cotas diárias locais', providers.some(row => row.quota.daily?.limit != null)
         ? providers.reduce((total, row) => total + (row.quota.daily?.limit == null ? 0 : row.quota.daily.used), 0) : 'Indisponível'],
-      ['Consumidores ativos', productivity.activeConsumers],
+      ['Provedores integrados indisponíveis', integrated.filter(row => row.status !== 'available').length],
     ].map(([name, count]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(count) + '</dd></div>').join(''));
     html('dashboardQuality', [
-      ['Resultados úteis confirmados', productivity.usefulResults],
-      ['Fontes relevantes verificadas', productivity.relevantSources],
-      ['Fontes improdutivas', productivity.unproductiveSources],
-      ['Aproveitamento dos resultados avaliados', productivity.evaluatedResults
-        ? (100 * productivity.usefulResults / productivity.evaluatedResults).toFixed(1) + '%' : '—'],
+      ['Resultados úteis confirmados', productivity?.usefulResults ?? '—'],
+      ['Fontes relevantes verificadas', productivity?.relevantSources ?? '—'],
+      ['Fontes improdutivas', productivity?.unproductiveSources ?? '—'],
+      ['Aproveitamento dos resultados avaliados', productivity?.evaluatedResults
+        ? pct(productivity.usefulResults / productivity.evaluatedResults) : '—'],
     ].map(([name, count]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(count) + '</dd></div>').join(''));
-    html('dashboardProjects', productivity.projects.map(project => '<li><strong>' + esc(project.label) +
-      '</strong><span>' + esc(project.searches) + ' pesquisas hoje · ' + esc(project.totalSources) +
-      ' fontes</span></li>').join('') || '<li>Nenhum projeto registrado.</li>');
   }
 
-  renderProductivity() {
-    if (!this.productivity) return;
-    const period = value('productivityPeriod');
-    const { hourly, daily } = this.productivity;
-    const rows = period === 'today' ? hourly : daily.slice(period === 'week' ? -7 : -30);
-    const peak = Math.max(1, ...rows.flatMap(row => [row.searches, row.newSources]));
-    const labelFor = row => period === 'today' ? row.date : row.date.slice(8) + '/' + row.date.slice(5, 7);
-    html('productivityChart', '<div class="productivity-bars" aria-hidden="true">' + rows.map(row => {
-      const title = labelFor(row) + ' · ' + row.searches + ' pesquisas · ' + row.newSources + ' fontes';
-      return '<div class="productivity-column" title="' + esc(title) + '"><div class="productivity-pair">' +
-        '<span style="height:' + (100 * row.searches / peak) + '%"></span>' +
-        '<span style="height:' + (100 * row.newSources / peak) + '%"></span></div><small>' + esc(labelFor(row)) + '</small></div>';
-    }).join('') + '</div>');
-    html('productivityValues', rows.map(row => '<tr><th scope="row">' + esc(labelFor(row)) + '</th><td>' +
-      row.searches + '</td><td>' + row.newSources + '</td></tr>').join(''));
+  periodLabel() {
+    return { today: 'hoje', '24h': 'últimas 24 horas', week: 'últimos 7 dias', month: 'últimos 30 dias', custom: 'período personalizado' }[this.dashPeriod] ?? '';
   }
 
-  quotaLine(quota) {
-    const remaining = [];
-    if (quota.daily?.limit != null) remaining.push(quota.daily.remaining + ' de ' + quota.daily.limit + ' hoje');
-    if (quota.monthly?.limit != null) remaining.push(quota.monthly.remaining + ' de ' + quota.monthly.limit + ' no mês');
-    return remaining.length ? remaining.join(' · ') + ' restantes' : label[quota.state];
+  renderDashboardCharts(rows) {
+    if (!this.dash || typeof Chart === 'undefined') return;
+    const theme = chartTheme();
+    const hourly = this.dashPeriod === 'today' || this.dashPeriod === '24h';
+    const labels = rows.map(row => hourly
+      ? String(row.hour).slice(11, 16)
+      : row.date.slice(8, 10) + '/' + row.date.slice(5, 7));
+    const searches = rows.map(row => row.searches);
+    const sources = rows.map(row => row.newSources ?? 0);
+    this.makeChart('chartProductivity', {
+      type: 'line',
+      data: { labels, datasets: [
+        { label: 'Pesquisas', data: searches, borderColor: theme.primary, backgroundColor: theme.primary + '22', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
+        { label: 'Fontes novas', data: sources, borderColor: theme.success, backgroundColor: theme.success + '22', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
+      ] },
+      options: { plugins: { legend: { display: true, position: 'bottom' } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+    });
+    text('chartProductivitySub', labels.length ? labels[0] + ' → ' + labels[labels.length - 1] : 'Sem dados no período');
+
+    const totals = { success: this.sum(rows, 'success'), empty: this.sum(rows, 'empty'), error: this.sum(rows, 'error') };
+    const totalResults = totals.success + totals.empty + totals.error;
+    this.makeChart('chartResults', {
+      type: 'doughnut',
+      data: { labels: ['Sucesso', 'Sem resultados', 'Erro'],
+        datasets: [{ data: [totals.success, totals.empty, totals.error],
+          backgroundColor: [theme.success, theme.warning, theme.danger], borderWidth: 0 }] },
+      options: { cutout: '62%', plugins: { legend: { position: 'bottom' } } },
+    });
+    text('chartResultsSub', totalResults + ' pesquisas · ' + this.sum(rows, 'cached') + ' em cache');
+
+    const availability = this.dash.analytics.availability;
+    const groups = [
+      ['available', 'Operacionais', theme.success],
+      ['disabled', 'Desativados', theme.muted],
+      ['unconfigured', 'Não configurados', theme.text],
+      ['untested', 'Não testados', theme.text],
+      ['unchecked', 'Aguardando verificação', theme.warning],
+      ['unavailable', 'Indisponíveis', theme.danger],
+      ['restricted', 'Restritos', theme.warning],
+    ].filter(([key]) => availability[key]);
+    this.makeChart('chartAvailability', {
+      type: 'doughnut',
+      data: { labels: groups.map(([, name]) => name),
+        datasets: [{ data: groups.map(([key]) => availability[key]), backgroundColor: groups.map(([, , color]) => color), borderWidth: 0 }] },
+      options: { cutout: '62%', plugins: { legend: { position: 'right' } } },
+    });
+    text('chartAvailabilitySub', Object.values(availability).reduce((a, b) => a + b, 0) + ' provedores');
+
+    const top = this.dash.analytics.providers.slice(0, 8);
+    this.makeChart('chartProviderUsage', {
+      type: 'bar',
+      data: { labels: top.map(row => row.name), datasets: [{ label: 'Pesquisas', data: top.map(row => row.searches),
+        backgroundColor: theme.primary, borderRadius: 4, maxBarThickness: 26 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
+    });
+    text('chartProviderSub', top.length ? 'Top ' + top.length + ' por volume' : 'Sem uso registrado');
+
+    const latency = rows.map(row => row.latencyMs);
+    const hasLatency = latency.some(value => value != null);
+    this.makeChart('chartPerformance', {
+      type: 'line',
+      data: { labels, datasets: [
+        { label: 'Latência média (ms)', data: latency, borderColor: theme.warning, backgroundColor: theme.warning + '22',
+          fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2, spanGaps: true },
+        { label: 'Fallbacks', data: rows.map(row => row.fallbacks ?? 0), borderColor: theme.danger,
+          borderDash: [5, 4], pointRadius: 0, borderWidth: 1.5, tension: 0.3 },
+      ] },
+      options: { plugins: { legend: { position: 'bottom' } },
+        scales: { y: { beginAtZero: true }, y1: { position: 'right', beginAtZero: true, grid: { display: false }, ticks: { precision: 0 } } } },
+    });
+    if (!hasLatency) {
+      const ctx = id('chartPerformance');
+      if (ctx) {
+        const empty = document.createElement('p');
+        empty.className = 'chart-empty';
+        empty.textContent = 'Sem dados de latência no período.';
+        ctx.parentElement.appendChild(empty);
+      }
+    }
+    text('chartPerformanceSub', 'ms por pesquisa · fallbacks por período');
+  }
+
+  /* ---------- Providers ---------- */
+
+  statusGroup(status) {
+    if (status === 'available') return 'Operacional';
+    if (status === 'disabled') return 'Desativado';
+    if (['quota_exhausted', 'circuit_open', 'cost_blocked'].includes(status)) return 'Restrito';
+    if (['unconfigured', 'untested', 'unchecked', 'unimplemented'].includes(status)) return 'Não configurado';
+    return 'Indisponível';
+  }
+
+  renderProviderKpis() {
+    const rows = this.providers;
+    const count = group => rows.filter(row => this.statusGroup(row.status) === group).length;
+    const withQuota = rows.filter(row => row.quota?.daily?.limit != null || row.quota?.monthly?.limit != null).length;
+    const cards = [
+      ['Integrados', rows.filter(row => row.integrated).length, rows.length + ' cadastrados'],
+      ['Operacionais', count('Operacional'), ''],
+      ['Indisponíveis', count('Indisponível'), ''],
+      ['Desativados', count('Desativado'), ''],
+      ['Restritos', count('Restrito'), 'cota, circuito ou custo'],
+      ['Com cotas', withQuota, 'limites configurados'],
+    ];
+    html('providerKpis', cards.map(([name, value, note]) =>
+      '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
+      '<span class="metric-label">' + esc(name) + '</span>' + (note ? '<span class="metric-note">' + esc(note) + '</span>' : '') +
+      '</div></div>').join(''));
+  }
+
+  renderProviderCharts() {
+    if (typeof Chart === 'undefined' || !this.providers.length) return;
+    const theme = chartTheme();
+    const groups = {};
+    for (const row of this.providers) {
+      const name = this.statusGroup(row.status);
+      groups[name] = (groups[name] ?? 0) + 1;
+    }
+    const order = ['Operacional', 'Indisponível', 'Desativado', 'Restrito', 'Não configurado'];
+    const keys = order.filter(key => groups[key]);
+    const colors = { Operacional: theme.success, Indisponível: theme.danger, Desativado: theme.muted,
+      Restrito: theme.warning, 'Não configurado': theme.text };
+    this.makeChart('chartProviderStatus', {
+      type: 'doughnut',
+      data: { labels: keys, datasets: [{ data: keys.map(key => groups[key]),
+        backgroundColor: keys.map(key => colors[key]), borderWidth: 0 }] },
+      options: { cutout: '62%', plugins: { legend: { position: 'bottom' } } },
+    });
+    const latency = this.providers
+      .map(row => ({ name: row.name, ms: row.observation?.averageLatencyMs ?? row.observation?.latencyMs }))
+      .filter(row => row.ms != null)
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 10);
+    this.makeChart('chartProviderLatency', {
+      type: 'bar',
+      data: { labels: latency.map(row => row.name), datasets: [{ label: 'Latência média (ms)', data: latency.map(row => row.ms),
+        backgroundColor: theme.info, borderRadius: 4, maxBarThickness: 22 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
+    });
   }
 
   renderProviders() {
@@ -509,10 +785,12 @@ class AdminPanel {
     const format = value => value == null ? '—' : number.format(value);
     const meter = (period, window) => {
       if (period?.limit == null) return '';
+      const percent = Math.min(100, Math.round(100 * period.used / period.limit));
+      const tone = percent >= 90 ? 'danger' : percent >= 70 ? 'warning' : 'normal';
       return '<div class="provider-meter"><span>' + window + '</span><span>' + format(period.used) + ' / ' +
-        format(period.limit) + '</span><progress max="' + esc(period.limit) + '" value="' + esc(period.used) +
+        format(period.limit) + '</span><progress class="' + tone + '" max="' + esc(period.limit) + '" value="' + esc(period.used) +
         '" aria-label="Consumo ' + window.toLowerCase() + '" title="' + esc(format(period.remaining) + ' restantes') +
-        '"></progress><small>' + format(period.remaining) + ' restantes</small></div>';
+        '"></progress><small>' + percent + '% · ' + format(period.remaining) + ' restantes</small></div>';
     };
     html('providersTableBody', rows.map(row => {
       const observation = row.observation;
@@ -529,11 +807,11 @@ class AdminPanel {
         providerIcon(Object.hasOwn(providerIcons, row.category) ? row.category : 'search') +
         '</span><div><strong>' + external(row.documentation, row.name) +
         '</strong><small>' + esc(label[row.category]) + '</small></div></div></td><td class="provider-status-cell">' +
-        tag(row.status) + details + '</td><td class="provider-priority" data-column="Prioridade">' + esc(row.priority) +
+        tag(row.status) + details + '</td><td class="provider-priority num" data-column="Prioridade">' + esc(row.priority) +
         '</td><td class="provider-access" data-column="Acesso e plano">' + esc(access) + '<small>' + esc(plan) +
-        '</small></td><td class="provider-usage" data-column="Consumo local">' +
+        '</small></td><td class="provider-usage" data-column="Consumo">' +
         (usage || '<span class="provider-muted">' + esc(label[row.quota.state] ?? 'Indisponível') + '</span>') +
-        '</td><td class="provider-latency" data-column="Latência">' +
+        '</td><td class="provider-latency num" data-column="Latência">' +
         (observation?.latencyMs == null ? '—' : format(observation.latencyMs) + ' ms') +
         (observation?.timestamp ? '<small title="Última verificação">' + esc(date(observation.timestamp)) + '</small>' : '') +
         '</td><td class="provider-management"><div class="provider-actions">' +
@@ -545,15 +823,44 @@ class AdminPanel {
     }).join('') || '<tr><td colspan="7" class="provider-empty">Nenhum provedor corresponde aos filtros.</td></tr>');
   }
 
+  /* ---------- Quotas ---------- */
+
+  quotaReadings() {
+    return this.providers.flatMap(row => [
+      row.quota.daily?.limit != null ? { provider: row.name, period: 'Diária', ...row.quota.daily } : null,
+      row.quota.monthly?.limit != null ? { provider: row.name, period: 'Mensal', ...row.quota.monthly } : null,
+    ].filter(Boolean));
+  }
+
+  renderQuotaKpis() {
+    const readings = this.quotaReadings();
+    const pctOf = row => row.limit > 0 ? 100 * row.used / row.limit : null;
+    const near = readings.filter(row => { const p = pctOf(row); return p != null && p >= 70 && p < 90; }).length;
+    const critical = readings.filter(row => { const p = pctOf(row); return p != null && p >= 90 && p < 100; }).length;
+    const exhausted = readings.filter(row => { const p = pctOf(row); return p != null && p >= 100; }).length
+      + this.providers.filter(row => row.status === 'quota_exhausted').length;
+    const cards = [
+      ['Cotas configuradas', readings.length, this.providers.length + ' provedores'],
+      ['Próximas do limite', near, '70–89% utilizado'],
+      ['Críticas', critical, '90–99% utilizado'],
+      ['Esgotadas', exhausted, 'limite atingido'],
+    ];
+    html('quotaKpis', cards.map(([name, value, note]) =>
+      '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
+      '<span class="metric-label">' + esc(name) + '</span>' + (note ? '<span class="metric-note">' + esc(note) + '</span>' : '') +
+      '</div></div>').join(''));
+  }
+
   renderQuotas(target, providers) {
     const reading = (title, period) => {
       if (!period) return '';
       const { used, limit, remaining, resetAt, checkedAt } = period;
       const percent = used != null && limit > 0 ? Math.round(100 * used / limit) : null;
+      const tone = percent == null ? '' : percent >= 100 ? 'danger' : percent >= 90 ? 'danger' : percent >= 70 ? 'warning' : 'normal';
       return '<div class="quota-reading"><h4>' + title + '</h4><p>' + esc(used ?? '—') + ' usados · ' +
         esc(limit ?? '—') + ' de limite · ' + esc(remaining ?? '—') + ' restantes</p>' +
-        (percent == null ? '' : '<progress max="100" value="' + Math.min(100, percent) + '" aria-label="' + title +
-          '"></progress><small>' + percent + '% utilizado</small>') +
+        (percent == null ? '' : '<div class="quota-bar"><div class="quota-fill ' + tone + '" style="width:' + Math.min(100, percent) + '%"></div></div>' +
+          '<small>' + percent + '% utilizado</small>') +
         '<small>Renovação ' + date(resetAt) + (checkedAt ? ' · consultada em ' + date(checkedAt) : '') + '</small></div>';
     };
     html(target, providers.map(row => '<article class="quota-card"><div class="quota-header"><h3>' + esc(row.name) + '</h3>' + tag(row.status) + '</div>' +
@@ -587,7 +894,7 @@ class AdminPanel {
       text('modalConfirm', 'Salvar');
       html('modalBody', '<form class="hub-form">' + (row.authentication !== 'none' ?
         '<div class="form-group"><label for="editCredential">Nova credencial</label><input id="editCredential" autocomplete="off" type="password" placeholder="' +
-        (row.hasCredential ? 'Credencial salva' : 'Sem credencial') + '"><label><input type="checkbox" id="clearCredential"> Remover credencial</label></div>' : '') +
+        (row.hasCredential ? 'Credencial salva' : 'Sem credencial') + '"><label class="form-check"><input type="checkbox" id="clearCredential"> Remover credencial</label></div>' : '') +
         (name === 'apify' ? '<div class="form-group"><label for="editActor">Actor ID</label><input id="editActor" value="' +
         esc(row.actorId) + '"></div>' : '') +
         '<div class="form-group"><label for="editPriority">Prioridade</label><input type="number" id="editPriority" min="0" max="10000" value="' +
@@ -595,7 +902,7 @@ class AdminPanel {
         ['daily', 'monthly'].map((period, index) => '<div class="form-group"><label for="' + period + '">' +
           (index ? 'Limite mensal' : 'Limite diário') + '</label><input id="' + period + '" type="number" min="1" max="1000000000" value="' +
           (row.quota[period]?.limit ?? '') + '"></div>').join('') + '</div>' +
-        (row.authentication === 'none' ? '' : '<label><input type="checkbox" id="confirmFree"' + (row.freeOnly ? ' checked' : '') +
+        (row.authentication === 'none' ? '' : '<label class="form-check"><input type="checkbox" id="confirmFree"' + (row.freeOnly ? ' checked' : '') +
           '> A conta bloqueia cobrança e recarga automática</label>') + '</form>');
       this.dialogAction = async () => {
         const key = id('editCredential');
@@ -609,7 +916,7 @@ class AdminPanel {
       id('modalOverlay').showModal();
       id('editCredential')?.focus();
     } else {
-      await this.navigate('search-tester');
+      await this.navigate('search');
       id('searchProvider').value = name;
       this.sourceField();
       if (route === 'test' && row.category !== 'discovery') {
@@ -620,6 +927,8 @@ class AdminPanel {
       } else id('searchQuery').focus();
     }
   }
+
+  /* ---------- Search ---------- */
 
   renderSearchProviders() {
     const current = id('searchProvider').value;
@@ -639,9 +948,12 @@ class AdminPanel {
 
   trace(run) {
     if (!run) return '';
-    if (run.fromCache) return '<p>Resposta do cache.</p>';
-    return '<ol class="hub-trace">' + run.attempts.map(attempt => '<li>' + esc(attempt.provider) + ' ' + tag(attempt.status) +
-      (attempt.latencyMs == null ? '' : ' ' + attempt.latencyMs + ' ms') + (attempt.reason ? ' · ' + esc(attempt.reason) : '') + '</li>').join('') + '</ol>';
+    if (run.fromCache) return '<li class="trace-item trace-cache"><span class="trace-dot"></span><span>Resposta servida do cache.</span></li>';
+    const tone = { success: 'ok', empty: 'warn', error: 'fail', skipped: 'skip' };
+    return run.attempts.map(attempt => '<li class="trace-item trace-' + (tone[attempt.status] ?? 'skip') + '">' +
+      '<span class="trace-dot"></span><span><strong>' + esc(attempt.provider) + '</strong> ' + tag(attempt.status) +
+      (attempt.latencyMs == null ? '' : ' <small>' + attempt.latencyMs + ' ms</small>') +
+      (attempt.reason ? ' <small>' + esc(attempt.reason) + '</small>' : '') + '</span></li>').join('');
   }
 
   async executeSearch(fallback = false, endpoint = '/search') {
@@ -650,7 +962,7 @@ class AdminPanel {
     button.disabled = true;
     const originalLabel = button.innerHTML;
     button.textContent = 'Pesquisando…';
-    if (!fallback) { show('searchError', false); show('searchResults', false); }
+    if (!fallback) { id('searchError').hidden = true; id('searchResultsCard').hidden = true; }
     const category = value('fallbackCategory');
     const input = value(fallback ? 'fallbackTestQuery' : 'searchQuery');
     const source = fallback && category === 'discovery';
@@ -664,31 +976,44 @@ class AdminPanel {
     try {
       const response = await this.api(endpoint, { method: 'POST', timeout: 120000, body: { query: source ? '' : input, options } });
       if (fallback) {
-        show('fallbackTestResults', true);
-        html('fallbackTestResults', '<p>' + esc(response.provider) + ' · ' + response.results.length + ' resultados</p>' + this.trace(response.execution));
+        id('fallbackTestResults').hidden = false;
+        html('fallbackTestResults', '<p>' + esc(response.provider) + ' · ' + response.results.length + ' resultados</p><ol class="trace-timeline">' + this.trace(response.execution) + '</ol>');
         await this.loadFallback();
         return;
       }
       text('searchJson', JSON.stringify(response, null, 2));
-      show('searchResults', true);
-      show('fallbackSequence', true);
+      id('searchResultsCard').hidden = false;
+      id('fallbackSequence').hidden = !(response.execution && !response.fromCache);
       text('resultProvider', response.provider + (response.fromCache ? ' · cache' : ''));
       text('resultTookMs', response.tookMs);
       text('resultTotal', (response.execution?.beforeDeduplication ?? response.results.length) + ' recebidos → ' + response.results.length + ' após deduplicação');
-      text('resultFallbacks', response.execution?.fallbacks ?? 0);
-      html('fallbackSteps', this.trace(response.execution));
-      html('resultsList', response.results.map(result => '<article class="result-item"><h4>' + external(result.url, result.title) +
-        '</h4><small>' + esc(result.url) + '</small><p>' + esc(result.snippet) + '</p><small>' +
-        esc(result.source + ' · ' + result.provider) + '</small></article>').join('') || '<p>Nenhum resultado para esta consulta.</p>');
+      text('resultFallbacks', (response.execution?.fallbacks ?? 0) + ' fallbacks');
+      html('fallbackSteps', '<ol class="trace-timeline">' + this.trace(response.execution) + '</ol>');
+      html('resultsList', response.results.map(result => {
+        const host = domainOf(result.url);
+        return '<article class="result-item"><div class="result-head"><h4>' + external(result.url, result.title) + '</h4>' +
+          (host ? '<span class="result-domain">' + esc(host) + '</span>' : '') + '</div>' +
+          '<p class="result-snippet">' + esc(result.snippet) + '</p>' +
+          '<div class="result-meta"><span>' + esc(result.provider) + '</span><span>' + esc(result.source) + '</span></div></article>';
+      }).join('') || '<p class="empty-state">Nenhum resultado para esta consulta.</p>');
     } catch (error) {
       const target = fallback ? 'fallbackTestResults' : 'searchError';
-      show(target, true);
-      html(target, '<p>' + esc(error.message) + '</p>' + this.trace(error.data?.execution));
+      id(target).hidden = false;
+      html(target, '<p>' + esc(error.message) + '</p>' + (error.data?.execution ? '<ol class="trace-timeline">' + this.trace(error.data.execution) + '</ol>' : ''));
     } finally {
       button.innerHTML = originalLabel;
       button.disabled = false;
     }
   }
+
+  quotaLine(quota) {
+    const remaining = [];
+    if (quota.daily?.limit != null) remaining.push(quota.daily.remaining + ' de ' + quota.daily.limit + ' hoje');
+    if (quota.monthly?.limit != null) remaining.push(quota.monthly.remaining + ' de ' + quota.monthly.limit + ' no mês');
+    return remaining.length ? remaining.join(' · ') + ' restantes' : label[quota.state];
+  }
+
+  /* ---------- Fallback ---------- */
 
   async loadFallback() {
     const [{ order, effectiveOrder, skipped, lastSuccess }, { providers }] = await Promise.all([
@@ -696,8 +1021,11 @@ class AdminPanel {
     ]);
     if (!this.fallbackChanged) this.fallbackOrder = order;
     this.providers = providers;
-    html('fallbackEffective', effectiveOrder?.map(name => '<li>' + esc(name) + '</li>').join('') ||
-      '<li>Nenhum provedor elegível</li>');
+    html('fallbackEffective', (effectiveOrder ?? []).map((name, index) => {
+      const row = providers.find(provider => provider.name === name);
+      return '<li class="fallback-step-item"><span class="fallback-rank">' + (index + 1) + '</span>' +
+        '<span class="fallback-step-name">' + esc(name) + '</span>' + tag(row?.status ?? 'unconfigured') + '</li>';
+    }).join('') || '<li class="fallback-step-item"><span>Nenhum provedor elegível</span></li>');
     text('fallbackLastSuccess', lastSuccess ? 'Último sucesso automático: ' + lastSuccess.provider + ' · ' +
       date(lastSuccess.timestamp) : 'Sem sucesso automático registrado no histórico.');
     this.fallbackSkipped = new Map((skipped ?? []).map(row => [row.name, row.reason]));
@@ -708,18 +1036,18 @@ class AdminPanel {
     const rows = this.fallbackOrder.map((name, index) => {
       const row = this.providers.find(provider => provider.name === name);
       const reason = this.fallbackSkipped?.get(name) || row?.reason;
-      return '<tr class="fallback-item"><td>' + (index + 1) + '</td><td><strong>' + esc(name) + '</strong></td><td>' +
-        esc(label[row?.category]) + '</td><td>' + tag(row?.status ?? 'unconfigured') +
-        (reason ? '<small class="provider-reason">' + esc(reason) + '</small>' : '') + '</td><td>' +
-        (row ? esc(this.quotaLine(row.quota)) : '—') + '</td><td><div class="hub-actions">' +
+      return '<li class="fallback-row"><span class="fallback-rank">' + (index + 1) + '</span>' +
+        '<div class="fallback-info"><strong>' + esc(name) + '</strong>' +
+        '<small>' + esc(label[row?.category]) + (reason ? ' · ' + esc(reason) : '') + '</small></div>' +
+        '<div class="fallback-side">' + tag(row?.status ?? 'unconfigured') +
+        '<small>' + esc(row ? this.quotaLine(row.quota) : '—') + '</small></div>' +
+        '<div class="hub-actions fallback-move">' +
         action('Subir', 'data-index="' + index + '" data-step="-1"' + (index ? '' : ' disabled')) +
         action('Descer', 'data-index="' + index + '" data-step="1"' + (index === this.fallbackOrder.length - 1 ? ' disabled' : '')) +
-        '</div></td></tr>';
+        '</div></li>';
     }).join('');
-    html('fallbackOrderList', '<div class="table-container"><table class="data-table"><thead><tr><th scope="col">Ordem</th>' +
-      '<th scope="col">Provedor</th><th scope="col">Categoria</th><th scope="col">Disponibilidade</th>' +
-      '<th scope="col">Cota local</th><th scope="col">Ações</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      action('Salvar ordem', 'id="saveFallbackOrder"' + (this.fallbackChanged ? '' : ' disabled')));
+    html('fallbackOrderList', '<ol class="fallback-steps-list">' + rows + '</ol>' +
+      '<div class="fallback-actions"><button class="btn btn-primary" id="saveFallbackOrder"' + (this.fallbackChanged ? '' : ' disabled') + '>Salvar ordem</button></div>');
     id('fallbackOrderList').onclick = event => {
       const button = event.target.closest('button');
       if (!button) return;
@@ -741,6 +1069,8 @@ class AdminPanel {
     };
   }
 
+  /* ---------- Tables / filters ---------- */
+
   bindFilters(route) {
     const statuses = { history: ['success', 'empty', 'error'], logs: ['success', 'empty', 'error', 'skipped'],
       runs: ['running', 'success', 'partial', 'error', 'interrupted'],
@@ -753,7 +1083,7 @@ class AdminPanel {
       (route === 'sources' ? '<label>Score mínimo<input name="minScore" type="number" min="0" max="100"></label>' +
         '<label>Ordenar<select name="sort"><option value="quality">Score</option><option value="recent">Mais recentes</option>' +
         '<option value="useful">Mais aproveitadas</option></select></label>' : '') +
-      '<button class="btn btn-secondary btn-sm">Filtrar</button>' + action('Atualizar', 'data-refresh') + '</form>');
+      '<button class="btn btn-secondary btn-sm" type="submit">Filtrar</button>' + action('Atualizar', 'data-refresh') + '</form>');
     const form = id(route + 'Filters').querySelector('form');
     form.onsubmit = event => {
       event.preventDefault();
@@ -773,8 +1103,9 @@ class AdminPanel {
       ? '<tr><td class="empty-state" colspan="' + (route === 'history' ? 8 : 6) + '">Nenhum registro.</td></tr>'
       : '<p class="empty-state">Nenhum registro.</p>';
     html(target, response.items.map(row => this.renderRow(route, row)).join('') || noRows);
-    html(route + 'Pages', '<div class="hub-filters">' + action('Anterior', 'data-page="-1"' + (response.page <= 1 ? ' disabled' : '')) +
-      '<span>Página ' + response.page + ' de ' + last + ' · ' + response.total + ' registros</span>' +
+    html(route + 'Pages', '<div class="hub-filters pagination"><span>Página ' + response.page + ' de ' + last +
+      ' · ' + response.total + ' registros</span>' +
+      action('Anterior', 'data-page="-1"' + (response.page <= 1 ? ' disabled' : '')) +
       action('Próxima', 'data-page="1"' + (response.page >= last ? ' disabled' : '')) + '</div>');
     id(route + 'Pages').onclick = event => {
       const button = event.target.closest('[data-page]');
@@ -786,26 +1117,30 @@ class AdminPanel {
 
   renderRow(route, row) {
     if (route === 'history') return '<tr><td>' + date(row.timestamp) + '</td><td>' + esc(row.query || 'Fonte direta') +
-      '</td><td>' + esc(row.requestedProvider + ' → ' + (row.provider ?? '—')) + '</td><td>' + row.results + '</td><td>' +
-      row.latencyMs + '</td><td>' + tag(row.status) + (row.error ? '<br><small>' + esc(row.error) + '</small>' : '') +
+      '</td><td>' + esc(row.requestedProvider + ' → ' + (row.provider ?? '—')) + '</td><td class="num">' + row.results + '</td><td class="num">' +
+      row.latencyMs + '</td><td>' + tag(row.status) + (row.error ? '<small class="row-error">' + esc(row.error) + '</small>' : '') +
       '</td><td>' + (row.fromCache ? 'Cache' : 'Rede') + ' · ' + row.fallbacks + '</td><td><details><summary>Detalhes</summary><code>' +
       esc(row.id) + '</code>' + (row.consumer || row.project ? '<p>' + esc(row.consumer ?? row.project) + '</p>' : '') +
-      this.trace(row) + '</details></td></tr>';
+      '<ol class="trace-timeline">' + this.trace(row) + '</ol></details></td></tr>';
     if (route === 'logs') return '<article class="hub-entry"><time>' + date(row.timestamp) + '</time> ' + tag(row.status) +
       ' <strong>' + esc(row.provider) + '</strong> ' + (row.latencyMs == null ? '' : row.latencyMs + ' ms') +
       '<p>' + esc(row.reason) + '</p><small>' + esc(row.id) + '</small></article>';
-    if (route === 'sources') return '<tr><td><strong>' + external(row.url, row.title || row.url) + '</strong><small class="source-url">' +
-      esc(row.url) + '</small>' + (row.quality ? '<details><summary>Evidências</summary><p>' +
-        esc(label[row.quality.classification]) + ' · ' + esc(row.quality.score) + '/100 · ' +
-        esc(row.usefulResults) + ' resultados úteis</p><p>Próxima verificação ' + date(row.nextCheck) +
-        ' · intervalo ' + esc(row.monitoringMinutes) + ' min</p><ul>' + row.quality.reasons.map(reason =>
-          '<li>' + esc(reason.detail) + ' · ' + esc(reason.value) + '/100</li>').join('') + '</ul></details>' : '') +
-      '</td><td>' + esc(row.project) + '</td><td>' + esc(row.type) +
-      '<small>' + (row.kind === 'source' ? 'Fonte permanente' : 'Conteúdo') + '</small></td><td>' +
-      (row.score == null ? '—' : Math.round(row.score * 100) + '%') + '</td><td>' +
-      tag(row.availability ?? 'unchecked') + (row.monitoringError ? '<small>' + esc(row.monitoringError) + '</small>' : '') +
-      '</td><td>' + date(row.lastChecked) + (row.lastChanged ? '<small>Atualizada ' + date(row.lastChanged) + '</small>' : '') +
-      '<small>Detectada ' + date(row.lastSeen) + '</small></td></tr>';
+    if (route === 'sources') {
+      const percent = row.score == null ? null : Math.round(row.score * 100);
+      return '<tr><td><strong>' + external(row.url, row.title || row.url) + '</strong><small class="source-url">' +
+        esc(row.url) + '</small>' + (row.quality ? '<details><summary>Evidências</summary><p>' +
+          esc(label[row.quality.classification]) + ' · ' + esc(row.quality.score) + '/100 · ' +
+          esc(row.usefulResults) + ' resultados úteis</p><p>Próxima verificação ' + date(row.nextCheck) +
+          ' · intervalo ' + esc(row.monitoringMinutes) + ' min</p><ul>' + row.quality.reasons.map(reason =>
+            '<li>' + esc(reason.detail) + ' · ' + esc(reason.value) + '/100</li>').join('') + '</ul></details>' : '') +
+        '</td><td>' + esc(row.project) + '</td><td>' + esc(row.type) +
+        '<small>' + (row.kind === 'source' ? 'Fonte permanente' : 'Conteúdo') + '</small></td><td class="relevance-cell">' +
+        (percent == null ? '—' : '<div class="relevance-bar"><progress max="100" value="' + percent +
+          '" aria-label="Relevância ' + percent + '%"></progress><span>' + percent + '%</span></div>') + '</td><td>' +
+        tag(row.availability ?? 'unchecked') + (row.monitoringError ? '<small>' + esc(row.monitoringError) + '</small>' : '') +
+        '</td><td>' + date(row.lastChecked) + (row.lastChanged ? '<small>Atualizada ' + date(row.lastChanged) + '</small>' : '') +
+        '<small>Detectada ' + date(row.lastSeen) + '</small></td></tr>';
+    }
     return '<article class="hub-entry"><strong>' + esc(row.project) + '</strong> ' + tag(row.status) + ' · ' + label[row.trigger] +
       '<p>' + date(row.started) + ' → ' + date(row.ended) + ' · ' + row.found + ' encontradas · ' + row.added +
       ' novas' + (row.domainsAdded == null ? '' : ' · ' + row.domainsAdded + ' domínios inéditos') + '</p>' +
@@ -814,16 +1149,37 @@ class AdminPanel {
       '<small>' + esc(row.id) + '</small>' + row.errors.map(error => '<p>' + esc(error) + '</p>').join('') + '</article>';
   }
 
+  renderSourceKpis() {
+    const s = this.sourceSummary;
+    if (!s) return;
+    const cards = [
+      ['Total de fontes', s.total, ''],
+      ['Novas (7 dias)', s.recent, ''],
+      ['Disponíveis', s.available, ''],
+      ['Indisponíveis', s.unavailable, ''],
+      ['Fontes permanentes', s.permanent, ''],
+      ['Conteúdos', s.items, ''],
+    ];
+    html('sourceKpis', cards.map(([name, value, note]) =>
+      '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
+      '<span class="metric-label">' + esc(name) + '</span>' + (note ? '<span class="metric-note">' + esc(note) + '</span>' : '') +
+      '</div></div>').join(''));
+  }
+
+  /* ---------- Discovery projects ---------- */
+
   async loadProjects() {
     this.projects = (await this.api('/discovery/projects')).projects;
     html('discoveryProjects', this.projects.map(row => {
       const attrs = ' data-project="' + esc(row.id) + '"';
-      return '<article class="hub-entry"><strong>' + esc(row.topic) + '</strong> <small>' + esc(row.id) + '</small><p>' +
+      return '<article class="hub-entry project-entry"><div class="project-head"><strong>' + esc(row.topic) + '</strong>' +
+        ' <small>' + esc(row.id) + '</small>' + tag(row.paused ? 'disabled' : 'available') + '</div><p>' +
         (row.nextRun ? 'Próxima execução ' + date(row.nextRun) : 'Execução manual') +
         (row.lastRun ? ' · Última execução ' + date(row.lastRun) : '') + '</p>' +
         (row.queries.length ? '<details><summary>Consultas configuradas</summary><ul>' +
           row.queries.map(query => '<li>' + esc(query) + '</li>').join('') + '</ul></details>' : '') +
-        action('Editar', attrs + ' data-action="edit"') + ' ' + action('Executar agora', attrs + ' data-action="run"') + '</article>';
+        '<div class="hub-actions">' + action('Editar', attrs + ' data-action="edit"') + ' ' +
+        action('Executar agora', attrs + ' data-action="run"') + '</div></article>';
     }).join('') || '<p class="help-text">Nenhum projeto cadastrado.</p>');
   }
 
@@ -867,9 +1223,112 @@ class AdminPanel {
     this.toast('Projeto salvo');
   }
 
+  /* ---------- Clients ---------- */
+
+  async loadClients() {
+    const [{ consumers }, dash] = await Promise.all([
+      this.api('/admin/consumers'),
+      this.api('/admin/dashboard').catch(() => null),
+    ]);
+    this.clients = consumers;
+    this.clientProjects = dash?.productivity?.projects ?? [];
+    this.renderClientKpis();
+    this.renderClientCharts();
+    this.renderClients();
+  }
+
+  clientStats(idValue) {
+    return this.clientProjects.find(row => row.id === idValue || row.label === idValue) ??
+      this.clientProjects.find(row => row.id === idValue || row.label === this.clients.find(c => c.id === idValue)?.label) ??
+      { searches: 0, newSources: 0, totalSources: 0, lastRun: undefined };
+  }
+
+  renderClientKpis() {
+    const active = this.clients.filter(row => !row.paused);
+    const stats = this.clients.map(row => this.clientStats(row.id));
+    const cards = [
+      ['Total de clientes', this.clients.length, ''],
+      ['Ativos', active.length, ''],
+      ['Inativos', this.clients.length - active.length, 'pausados ou removidos'],
+      ['Pesquisas hoje', fmt(stats.reduce((t, r) => t + (r.searches ?? 0), 0)), 'por todos os clientes'],
+      ['Fontes por clientes', fmt(stats.reduce((t, r) => t + (r.totalSources ?? 0), 0)), 'acumulado'],
+      ['Com cota definida', this.clients.filter(row => row.dailySearchLimit != null).length, 'limite diário'],
+    ];
+    html('clientKpis', cards.map(([name, value, note]) =>
+      '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
+      '<span class="metric-label">' + esc(name) + '</span>' + (note ? '<span class="metric-note">' + esc(note) + '</span>' : '') +
+      '</div></div>').join(''));
+  }
+
+  renderClientCharts() {
+    if (typeof Chart === 'undefined') return;
+    const theme = chartTheme();
+    const rows = this.clients.map(row => ({ ...row, stats: this.clientStats(row.id) }))
+      .sort((a, b) => (b.stats.searches ?? 0) - (a.stats.searches ?? 0)).slice(0, 8);
+    const bar = (name, caption, key) => {
+      this.makeChart(name, {
+        type: 'bar',
+        data: { labels: rows.map(row => row.label), datasets: [{ label: caption, data: rows.map(row => row.stats[key] ?? 0),
+          backgroundColor: theme.primary, borderRadius: 4, maxBarThickness: 26 }] },
+        options: { indexAxis: 'y', plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
+      });
+    };
+    bar('chartClients', 'Pesquisas hoje', 'searches');
+    bar('chartClientSources', 'Fontes', 'totalSources');
+  }
+
+  renderClients() {
+    const query = value('clientSearch').toLocaleLowerCase('pt-BR');
+    const rows = this.clients.filter(row => !query ||
+      [row.label, row.id].some(field => field?.toLocaleLowerCase('pt-BR').includes(query)));
+    text('clientCount', rows.length + ' de ' + this.clients.length + ' clientes');
+    html('clientList', rows.map(row => {
+      const stats = this.clientStats(row.id);
+      const attrs = ' data-consumer="' + esc(row.id) + '"';
+      return '<tr><td class="client-name-cell"><strong>' + esc(row.label) + '</strong>' +
+        '<small>' + esc(row.id) + (row.hasPassword ? ' · com senha' : '') + '</small></td>' +
+        '<td>' + tag(row.paused ? 'disabled' : 'available') + '</td>' +
+        '<td class="num">' + fmt(stats.searches ?? 0) + '</td>' +
+        '<td class="num">' + fmt(stats.totalSources ?? 0) + '</td>' +
+        '<td>' + (row.dailySearchLimit != null ? row.dailySearchLimit + '/dia' : 'Padrão') + '</td>' +
+        '<td>' + (stats.lastRun ? date(stats.lastRun) : 'Sem atividade') + '</td>' +
+        '<td><div class="client-actions">' +
+        action('Editar', attrs + ' data-action="rename" data-label="' + esc(row.label) + '"') +
+        action('Senha', attrs + ' data-action="password"') +
+        action(row.paused ? 'Reativar' : 'Pausar', attrs + ' data-action="' + (row.paused ? 'resume' : 'pause') + '"') +
+        action('Cota', attrs + ' data-action="quota" data-limit="' + esc(row.dailySearchLimit ?? '') + '"') +
+        '<button type="button" class="btn provider-action danger" ' + attrs + ' data-action="remove" title="Remover cliente">' +
+        providerIcon('trash') + '<span class="provider-action-label">Remover</span></button>' +
+        '</div></td></tr>';
+    }).join('') || '<tr><td colspan="7" class="empty-state">Nenhum cliente encontrado.</td></tr>');
+  }
+
+  confirmRemoveClient(name, labelText) {
+    text('modalTitle', 'Remover cliente');
+    text('modalConfirm', 'Remover');
+    id('modalConfirm').classList.add('btn-danger');
+    html('modalBody', '<div class="remove-client">' +
+      '<p>Remover o cliente <strong>' + esc(labelText ?? name) + '</strong> (' + esc(name) + ')?</p>' +
+      '<ul><li>A chave de acesso e a senha serão desativadas imediatamente.</li>' +
+      '<li>Agendamentos e projetos associados serão pausados.</li>' +
+      '<li>O histórico de pesquisas e métricas será preservado.</li>' +
+      '<li>Fontes compartilhadas e serviços globais não serão afetados.</li></ul>' +
+      '<p class="help-text">A remoção é lógica e pode ser revertida pela administração.</p></div>');
+    this.dialogAction = async () => {
+      await this.api('/admin/consumers/' + encodeURIComponent(name), { method: 'PATCH', body: { remove: true } });
+      this.toast('Cliente removido');
+      await this.loadClients();
+    };
+    id('modalOverlay').showModal();
+    id('modalClose').focus();
+  }
+
+  /* ---------- Settings ---------- */
+
   async loadSettings() {
     const settings = await this.api('/admin/settings');
-    if (typeof settings?.apiKey !== 'string' || typeof settings.adminApiKey !== 'string' || !Array.isArray(settings.allowedOrigins)) {
+    if (typeof settings?.apiKey !== 'string' || typeof settings.adminApiKey !== 'string') {
       throw new Error('Configurações incompletas na resposta do Hub (/api/admin/settings).');
     }
     this.consumerKey = settings.apiKey;
@@ -877,23 +1336,7 @@ class AdminPanel {
     adminApiKeyInput.value = settings.adminApiKey;
     adminApiKeyInput.defaultValue = settings.adminApiKey;
     id('apiKey').value = settings.apiKey;
-    id('allowedOrigins').value = settings.allowedOrigins.join(', ');
     text('keyValue', '••••••••' + settings.apiKey.slice(-4));
-  }
-
-  async loadConsumers() {
-    const { consumers } = await this.api('/admin/consumers');
-    html('consumerList', consumers.map(row => {
-      const attrs = ' data-consumer="' + esc(row.id) + '"';
-      return '<li><strong>' + esc(row.label) + '</strong> · ' + esc(row.id) + ' · ' + (row.paused ? 'Pausado' : 'Ativo') +
-        (row.hasPassword ? ' · com senha de acesso' : ' · sem senha de acesso') +
-        '<div class="hub-actions">' + action('Editar nome', attrs + ' data-action="rename" data-label="' + esc(row.label) + '"') +
-        action('Senha de acesso', attrs + ' data-action="password"') +
-        action(row.paused ? 'Reativar' : 'Pausar', attrs + ' data-action="' + (row.paused ? 'resume' : 'pause') + '"') +
-        action('Cota diária', attrs + ' data-action="quota" data-limit="' + esc(row.dailySearchLimit ?? '') + '"') +
-        action('Excluir', attrs + ' data-action="remove"') + '</div></li>';
-    }).join('') ||
-      '<li>Nenhum consumidor com chave individual.</li>');
   }
 
   async saveKeys() {
@@ -906,6 +1349,23 @@ class AdminPanel {
     await this.api('/admin/keys', { method: 'PUT', body });
     await this.loadSettings();
     this.toast('Chaves salvas');
+  }
+
+  async loadHealth() {
+    try { this.systemHealth(await this.api('/health')); }
+    catch (error) { this.systemHealth(error.data?.status ? error.data : { status: 'unhealthy' }); }
+  }
+
+  connection({ status }) {
+    id('statusIndicator').className = 'status-indicator ' + status;
+    text('statusText', { healthy: 'Operacional', degraded: 'Degradado', unhealthy: 'Indisponível' }[status] ?? 'Estado desconhecido');
+  }
+
+  systemHealth(health) {
+    this.connection(health);
+    if (Number.isInteger(health.providers)) {
+      text('systemInfo', health.providers + ' provedores cadastrados · ' + health.healthyProviders + ' disponíveis');
+    }
   }
 
   report(error) {

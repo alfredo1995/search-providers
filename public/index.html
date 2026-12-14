@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SEARCH PROVIDERS - Painel Administrativo</title>
+  <title>SEARCH PROVIDERS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css?v=10">
-  <link rel="stylesheet" href="/usage.css?v=3">
+  <link rel="stylesheet" href="/styles.css?v=21">
+  <link rel="stylesheet" href="/usage.css?v=4">
   <script src="/theme.js"></script>
+  <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#pageTitle">Ir para o conteúdo</a>
@@ -15,108 +16,66 @@
     <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <div class="logo">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        <a class="logo" href="#dashboard" data-nav-link>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
           </svg>
           <span>SEARCH PROVIDERS</span>
-        </div>
-        <button class="sidebar-toggle" id="sidebarToggle" aria-label="Fechar navegação">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+        </a>
+        <button class="sidebar-toggle" id="sidebarToggle" aria-label="Recolher navegação">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <path d="M9 4v16"></path>
           </svg>
         </button>
       </div>
       <nav class="sidebar-nav" aria-label="Navegação principal">
-        <div class="nav-group">
-        <a href="#dashboard" class="nav-item active" data-view="dashboard">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="7" height="7"></rect>
-            <rect x="14" y="3" width="7" height="7"></rect>
-            <rect x="3" y="14" width="7" height="7"></rect>
-            <rect x="14" y="14" width="7" height="7"></rect>
-          </svg>
+        <a href="#dashboard" class="nav-item" data-nav="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
           <span>Dashboard</span>
         </a>
-        </div>
-        <div class="nav-group"><p>Pesquisa</p>
-        <a href="#search-tester" class="nav-item" data-view="search-tester"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><span>Testador de pesquisa</span></a>
-        <a href="#providers" class="nav-item" data-view="providers">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="2" y="2" width="20" height="20" rx="2"></rect>
-            <path d="M7 12h10"></path>
-            <path d="M12 7v10"></path>
-          </svg>
+        <a href="#search" class="nav-item" data-nav="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Pesquisar</span>
+        </a>
+        <a href="#providers" class="nav-item" data-nav="providers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>
           <span>Provedores</span>
         </a>
-        <a href="#quotas" class="nav-item" data-view="quotas">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="20" x2="18" y2="10"></line>
-            <line x1="12" y1="20" x2="12" y2="4"></line>
-            <line x1="6" y1="20" x2="6" y2="14"></line>
-          </svg>
+        <a href="#quotas" class="nav-item" data-nav="quotas">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
           <span>Cotas</span>
         </a>
-        <a href="#fallback" class="nav-item" data-view="fallback">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="13 17 18 12 13 7"></polyline>
-            <polyline points="6 17 11 12 6 7"></polyline>
-          </svg>
+        <a href="#fallback" class="nav-item" data-nav="fallback">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>
           <span>Fallback</span>
         </a>
-        </div>
-        <div class="nav-group"><p>Descoberta</p>
-        <a href="#discovery" class="nav-item" data-view="discovery">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <span>Discovery Engine</span>
+        <a href="#sources" class="nav-item" data-nav="fontes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span>Fontes</span>
         </a>
-        <a href="#sources" class="nav-item" data-view="sources">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="17 8 12 3 7 8"></polyline>
-            <line x1="12" y1="3" x2="12" y2="15"></line>
-          </svg>
-          <span>Fontes descobertas</span>
+        <a href="#usage-overview" class="nav-item" data-nav="consumo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="m7 15 3-4 3 2 5-6"/></svg>
+          <span>Consumo</span>
         </a>
-        </div>
-        <div class="nav-group"><p>Monitoramento</p>
-        <a href="#usage-overview" class="nav-item" data-view="usage-overview"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18M7 15l4-5 4 2 5-6"/></svg><span>Consumo global</span></a>
-        <a href="#usage-services" class="nav-item" data-view="usage-services">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-          </svg>
-          <span>Serviços</span>
-        </a>
-        <a href="#usage-projects" class="nav-item" data-view="usage-projects">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-            <circle cx="9" cy="7" r="4"></circle>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-          </svg>
+        <a href="#clientes" class="nav-item" data-nav="clientes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c2.8.4 5 2.6 5 5.5"/></svg>
           <span>Clientes</span>
         </a>
-        <a href="#history" class="nav-item" data-view="history"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico</span></a>
-        <a href="#logs" class="nav-item" data-view="logs"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5h14v14H5zM8 9h8m-8 4h8"/></svg><span>Logs</span></a>
-        </div>
-        <div class="nav-group"><p>Administração</p>
-        <a href="#settings" class="nav-item" data-view="settings">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
+        <a href="#history" class="nav-item" data-nav="historico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>Histórico</span>
+        </a>
+        <a href="#settings" class="nav-item" data-nav="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1l2.1-2.1m10-10 2.1-2.1"/></svg>
           <span>Configurações</span>
         </a>
-        </div>
       </nav>
       <div class="sidebar-footer">
         <div class="user-info" id="userInfo">
-          <span class="user-role">Administrador</span>
+          <span class="user-name" id="userName">Administrador</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="logoutBtn" title="Sair">Sair</button>
         </div>
       </div>
     </aside>
@@ -132,37 +91,20 @@
           <h1 class="page-title" id="pageTitle" tabindex="-1">Dashboard</h1>
         </div>
         <div class="top-bar-right">
-          <button type="button" class="btn btn-secondary btn-sm theme-toggle" data-theme-toggle>Tema</button>
-          <div class="connection-status" id="connectionStatus" role="status" aria-label="Estado do Hub">
+          <div class="connection-status" id="connectionStatus" role="status" aria-label="Estado do Hub" title="Estado operacional do Hub">
             <span class="status-indicator" id="statusIndicator"></span>
             <span class="status-text" id="statusText">Consultando</span>
           </div>
+          <button type="button" class="btn btn-secondary btn-sm theme-toggle" data-theme-toggle aria-label="Alternar tema">Tema</button>
           <div class="api-key-display" id="apiKeyDisplay">
             <span class="key-label">Chave de consumo</span>
             <code class="key-value" id="keyValue">Não configurada</code>
-            <button type="button" class="btn btn-secondary btn-sm" id="copyKeyBtn" aria-label="Copiar chave de consumo">Copiar chave</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="copyKeyBtn" aria-label="Copiar chave de consumo">Copiar</button>
           </div>
         </div>
       </header>
-      <nav class="section-links" id="sectionLinks" aria-label="Páginas relacionadas" hidden>
-        <div class="hub-actions" data-section="quotas" hidden>
-          <a href="#quotas">Cotas</a>
-          <a href="#usage-renewals">Renovação de Cotas</a>
-        </div>
-        <div class="hub-actions" data-section="usage-services" hidden>
-          <a href="#usage-overview">Consumo global</a>
-          <a href="#usage-services">Serviços</a>
-          <a href="#usage-history">Histórico de Consumo</a>
-          <a href="#usage-alerts">Alertas</a>
-          <a href="#usage-billing">Custos e Planos</a>
-          <a href="#usage-optimizer">Otimização de Recursos</a>
-        </div>
-        <div class="hub-actions" data-section="discovery" hidden>
-          <a href="#discovery">Projetos</a>
-          <a href="#runs">Execuções</a>
-          <a href="#sources">Fontes</a>
-        </div>
-      </nav>
+
+      <nav class="tabs" id="sectionLinks" aria-label="Seções da página" hidden></nav>
       <p id="viewLoading" class="view-loading" role="status" hidden>Carregando dados…</p>
       <div id="pageError" class="search-error" role="alert" hidden>
         <span id="pageErrorMessage"></span>
@@ -171,77 +113,125 @@
 
       <!-- View: Dashboard -->
       <section class="view active" id="view-dashboard" data-view="dashboard">
-        <div class="dashboard-intro">
-          <div>
-            <h2>Atividade do Hub</h2>
-            <p>Acompanhe pesquisas, fontes e disponibilidade dos provedores.</p>
+        <div class="dash-toolbar">
+          <div class="period-filter" id="dashPeriod" role="group" aria-label="Período dos indicadores">
+            <button type="button" class="period-btn active" data-period="today">Hoje</button>
+            <button type="button" class="period-btn" data-period="24h">24 horas</button>
+            <button type="button" class="period-btn" data-period="week">7 dias</button>
+            <button type="button" class="period-btn" data-period="month">30 dias</button>
+            <button type="button" class="period-btn" data-period="custom">Personalizado</button>
           </div>
-          <div class="hub-actions">
-            <a class="btn btn-secondary" href="#sources">Ver fontes</a>
-            <a class="btn btn-primary" href="#search-tester">Testar pesquisa</a>
+          <div class="period-custom" id="dashCustom" hidden>
+            <label>De <input type="date" id="dashFrom"></label>
+            <label>Até <input type="date" id="dashTo"></label>
           </div>
         </div>
-        <div class="metrics-grid">
-          <div class="metric-card"><div class="metric-info">
-            <span class="metric-value" id="metricSearchesToday">—</span><span class="metric-label">Pesquisas hoje</span>
-          </div></div>
-          <div class="metric-card"><div class="metric-info">
-            <span class="metric-value" id="metricSourcesToday">—</span><span class="metric-label">Fontes novas hoje</span>
-          </div></div>
-          <div class="metric-card"><div class="metric-info">
-            <span class="metric-value" id="metricSourcesTotal">—</span><span class="metric-label">Total de fontes</span>
-          </div></div>
-          <div class="metric-card"><div class="metric-info">
-            <span class="metric-value" id="metricProviders">—</span><span class="metric-label">Provedores operacionais / integrados</span>
-          </div></div>
-          <div class="metric-card"><div class="metric-info">
-            <span class="metric-value" id="metricSuccessRate">—</span><span class="metric-label">Taxa de sucesso no histórico</span>
-          </div></div>
-          <div class="metric-card"><div class="metric-info">
-            <span class="metric-value metric-schedule" id="metricNextRun">—</span><span class="metric-label">Próxima execução automática</span>
-          </div></div>
-        </div>
-        <p class="help-text dashboard-history"><span id="metricTotalSearches">—</span> pesquisas no histórico · <span id="dashboardTotals"></span></p>
-        <div class="card dashboard-card">
-          <div class="card-header chart-header">
-            <h2>Produtividade</h2>
-            <label for="productivityPeriod">Período
-              <select id="productivityPeriod">
-                <option value="today">Hoje</option>
-                <option value="week">Últimos 7 dias</option>
-                <option value="month">Últimos 30 dias</option>
-              </select>
-            </label>
+        <div class="metrics-grid" id="dashKpis"></div>
+        <p class="help-text dash-note" id="dashNote"></p>
+        <div class="chart-grid">
+          <div class="card chart-card">
+            <div class="card-header"><h2>Produtividade</h2><span class="chart-sub" id="chartProductivitySub"></span></div>
+            <div class="chart-body"><canvas id="chartProductivity" role="img" aria-label="Evolução de pesquisas e fontes novas"></canvas></div>
           </div>
-          <div class="productivity-legend">
-            <span class="legend-searches">Pesquisas</span><span class="legend-sources">Fontes novas</span>
+          <div class="card chart-card">
+            <div class="card-header"><h2>Resultados</h2><span class="chart-sub" id="chartResultsSub"></span></div>
+            <div class="chart-body chart-body-center"><canvas id="chartResults" role="img" aria-label="Distribuição de resultados"></canvas></div>
           </div>
-          <div class="productivity-scroll" id="productivityChart"></div>
-          <details class="productivity-details">
-            <summary>Ver valores por período</summary>
-            <div class="table-container">
-              <table class="data-table"><thead><tr><th scope="col">Período</th><th scope="col">Pesquisas</th><th scope="col">Fontes novas</th></tr></thead>
-                <tbody id="productivityValues"></tbody>
-              </table>
-            </div>
-          </details>
+          <div class="card chart-card">
+            <div class="card-header"><h2>Disponibilidade</h2><span class="chart-sub" id="chartAvailabilitySub"></span></div>
+            <div class="chart-body chart-body-center"><canvas id="chartAvailability" role="img" aria-label="Estado dos provedores"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-header"><h2>Uso por provedor</h2><span class="chart-sub" id="chartProviderSub"></span></div>
+            <div class="chart-body"><canvas id="chartProviderUsage" role="img" aria-label="Pesquisas por provedor"></canvas></div>
+          </div>
+          <div class="card chart-card chart-wide">
+            <div class="card-header"><h2>Desempenho</h2><span class="chart-sub" id="chartPerformanceSub"></span></div>
+            <div class="chart-body"><canvas id="chartPerformance" role="img" aria-label="Latência média por dia"></canvas></div>
+          </div>
         </div>
-        <div class="dashboard-layout">
-          <section class="card dashboard-card">
-            <div class="card-header"><h2>Operação de pesquisa</h2><a href="#quotas">Ver cotas</a></div>
-            <dl id="qualityMetrics" class="dashboard-details"></dl>
-            <details class="dashboard-quality"><summary>Qualidade dos resultados</summary><dl id="dashboardQuality" class="dashboard-details"></dl></details>
-          </section>
-          <section class="card dashboard-card">
-            <div class="card-header"><h2>Projetos e consumidores</h2><a href="#usage-projects">Ver clientes</a></div>
-            <ul id="dashboardProjects" class="dashboard-projects"></ul>
-          </section>
+        <div class="card">
+          <div class="card-header"><h2>Automação e qualidade</h2></div>
+          <dl id="qualityMetrics" class="dashboard-details"></dl>
+          <details class="dashboard-quality"><summary>Qualidade dos resultados</summary><dl id="dashboardQuality" class="dashboard-details"></dl></details>
         </div>
-
       </section>
 
-      <!-- View: Providers -->
+      <!-- View: Pesquisar -->
+      <section class="view" id="view-search" data-view="search">
+        <div class="card search-hero">
+          <form class="search-form" id="searchForm">
+            <div class="search-bar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="text" id="searchQuery" placeholder="Pesquise na web…" aria-label="Consulta de pesquisa" autocomplete="off">
+              <button class="btn btn-primary" id="searchBtn" type="submit">Pesquisar</button>
+            </div>
+            <div class="search-options">
+              <div class="form-group">
+                <label for="searchProvider">Provedor</label>
+                <select id="searchProvider"><option value="auto">Automático (com fallback)</option></select>
+              </div>
+              <div class="form-group">
+                <label for="searchMaxResults">Limite</label>
+                <input type="number" id="searchMaxResults" value="10" min="1" max="50">
+              </div>
+              <details class="search-advanced">
+                <summary>Filtros avançados</summary>
+                <div class="form-row">
+                  <div class="form-group"><label for="searchLanguage">Idioma</label><input type="text" id="searchLanguage" placeholder="pt" value="pt"></div>
+                  <div class="form-group"><label for="searchRegion">Região</label><input type="text" id="searchRegion" placeholder="BR" value="BR"></div>
+                  <div class="form-group"><label for="searchSafeSearch">Conteúdo adulto</label>
+                    <select id="searchSafeSearch"><option value="true">Filtrado</option><option value="false">Permitido</option></select>
+                  </div>
+                  <div class="form-group"><label for="searchTimeRange">Período</label>
+                    <select id="searchTimeRange">
+                      <option value="all">Todos</option><option value="day">Último dia</option>
+                      <option value="week">Última semana</option><option value="month">Último mês</option>
+                      <option value="year">Último ano</option>
+                    </select>
+                  </div>
+                </div>
+              </details>
+            </div>
+            <div class="form-group" id="sourceField" hidden>
+              <label for="searchSource">URL do feed ou sitemap</label>
+              <input id="searchSource" type="url" placeholder="https://site.exemplo/feed.xml">
+            </div>
+          </form>
+        </div>
+        <div class="card" id="searchResultsCard" hidden>
+          <div class="card-header results-header">
+            <h2>Resultados</h2>
+            <div class="results-meta">
+              <span class="meta-chip" id="resultProvider">—</span>
+              <span class="meta-chip"><strong id="resultTookMs">—</strong> ms</span>
+              <span class="meta-chip" id="resultTotal">—</span>
+              <span class="meta-chip" id="resultFallbacks">0 fallbacks</span>
+            </div>
+          </div>
+          <details class="fallback-sequence" id="fallbackSequence" hidden>
+            <summary>Sequência de fallback</summary>
+            <div class="trace-timeline" id="fallbackSteps"></div>
+          </details>
+          <div class="results-list" id="resultsList"></div>
+          <details class="search-json"><summary>Resposta JSON</summary><pre id="searchJson" tabindex="0"></pre></details>
+        </div>
+        <div class="search-error" id="searchError" role="alert" hidden></div>
+      </section>
+
+      <!-- View: Provedores -->
       <section class="view" id="view-providers" data-view="providers">
+        <div class="metrics-grid provider-kpis" id="providerKpis"></div>
+        <div class="chart-grid chart-grid-2">
+          <div class="card chart-card">
+            <div class="card-header"><h2>Disponibilidade</h2></div>
+            <div class="chart-body chart-body-center"><canvas id="chartProviderStatus" role="img" aria-label="Distribuição de status dos provedores"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-header"><h2>Latência média</h2></div>
+            <div class="chart-body"><canvas id="chartProviderLatency" role="img" aria-label="Latência média por provedor"></canvas></div>
+          </div>
+        </div>
         <div class="card provider-card">
           <div class="provider-toolbar">
             <div class="provider-filters" role="search" aria-label="Filtrar provedores">
@@ -267,9 +257,9 @@
                 <tr>
                   <th scope="col">Provedor</th>
                   <th scope="col">Status</th>
-                  <th scope="col" aria-sort="ascending">Prioridade</th>
+                  <th scope="col" class="num">Prioridade</th>
                   <th scope="col">Acesso e plano</th>
-                  <th scope="col">Consumo local</th>
+                  <th scope="col">Consumo</th>
                   <th scope="col">Latência</th>
                   <th scope="col">Ações</th>
                 </tr>
@@ -282,12 +272,13 @@
         </div>
       </section>
 
-      <!-- View: Quotas -->
+      <!-- View: Cotas -->
       <section class="view" id="view-quotas" data-view="quotas">
+        <div class="metrics-grid quota-kpis" id="quotaKpis"></div>
         <div class="card">
           <div class="card-header">
-            <h2>Monitoramento de Cotas</h2>
-            <p class="card-subtitle">Acompanhe o consumo de cotas mensais e diárias por provedor</p>
+            <h2>Cotas por provedor</h2>
+            <span class="chart-sub">Cotas internas do Hub e saldos externos quando disponíveis</span>
           </div>
           <div class="quotas-grid" id="quotasGrid">
             <div class="loading">Carregando...</div>
@@ -295,229 +286,64 @@
         </div>
       </section>
 
-      <!-- View: Search Tester -->
-      <section class="view" id="view-search-tester" data-view="search-tester">
-        <div class="card">
-          <div class="card-header">
-            <h2>Testador de Pesquisa</h2>
-            <p class="card-subtitle">Execute pesquisas de teste e visualize resultados, fallback e performance</p>
-          </div>
-          <form class="search-form" id="searchForm">
-            <div class="form-group">
-              <label for="searchQuery">O que você quer pesquisar?</label>
-              <input type="text" id="searchQuery" placeholder="Ex. documentação do Node.js" required>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="searchProvider">Provedor</label>
-                <select id="searchProvider">
-                  <option value="auto">Automático (com fallback)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="searchMaxResults">Limite de resultados</label>
-                <input type="number" id="searchMaxResults" value="10" min="1" max="50">
-              </div>
-            </div>
-            <div class="form-group" id="sourceField" hidden>
-              <label for="searchSource">URL do feed ou sitemap</label>
-              <input id="searchSource" type="url" placeholder="https://site.exemplo/feed.xml">
-            </div>
-            <fieldset class="form-section">
-              <legend>Filtros da pesquisa</legend>
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="searchLanguage">Idioma</label>
-                  <input type="text" id="searchLanguage" placeholder="pt" value="pt">
-                </div>
-                <div class="form-group">
-                  <label for="searchRegion">Região</label>
-                  <input type="text" id="searchRegion" placeholder="BR" value="BR">
-                </div>
-                <div class="form-group">
-                  <label for="searchSafeSearch">Filtro de conteúdo adulto</label>
-                  <select id="searchSafeSearch">
-                    <option value="true">Ativado</option>
-                    <option value="false">Desativado</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="searchTimeRange">Período</label>
-                  <select id="searchTimeRange">
-                    <option value="all">Todos</option>
-                    <option value="day">Último dia</option>
-                    <option value="week">Última semana</option>
-                    <option value="month">Último mês</option>
-                    <option value="year">Último ano</option>
-                  </select>
-                </div>
-              </div>
-            </fieldset>
-            <button class="btn btn-primary" id="searchBtn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-              Executar pesquisa
-            </button>
-          </form>
-          <div class="search-results" id="searchResults" style="display: none;">
-            <div class="results-header">
-              <h3>Resultados da Pesquisa</h3>
-              <div class="results-meta">
-                <span class="meta-item"><strong>Provedor:</strong> <span id="resultProvider">-</span></span>
-                <span class="meta-item"><strong>Tempo:</strong> <span id="resultTookMs">-</span>ms</span>
-                <span class="meta-item"><strong>Total:</strong> <span id="resultTotal">-</span></span>
-                <span class="meta-item"><strong>Fallbacks:</strong> <span id="resultFallbacks">0</span></span>
-              </div>
-            </div>
-            <div class="fallback-sequence" id="fallbackSequence" style="display: none;">
-              <h4>Sequência de Fallback</h4>
-              <div class="fallback-steps" id="fallbackSteps"></div>
-            </div>
-            <div class="results-list" id="resultsList"></div>
-            <details class="search-json"><summary>Resposta JSON</summary><pre id="searchJson" tabindex="0"></pre></details>
-          </div>
-          <div class="search-error" id="searchError" role="alert" style="display: none;"></div>
-        </div>
-      </section>
-
       <!-- View: Fallback -->
       <section class="view" id="view-fallback" data-view="fallback">
         <div class="card">
           <div class="card-header">
-            <h2>Visualização do Fallback</h2>
-            <p class="card-subtitle">A ordem vale entre provedores da mesma categoria e disponibilidade.</p>
+            <h2>Ordem de fallback</h2>
+            <span class="chart-sub">A ordem vale entre provedores da mesma categoria e disponibilidade.</span>
           </div>
           <div class="fallback-config">
-            <h3>Ordem efetiva</h3>
-            <label for="fallbackCategory">Categoria</label>
-            <select id="fallbackCategory">
-              <option value="search">Pesquisa</option>
-              <option value="scraping">Scraping</option>
-              <option value="crawling">Crawling</option>
-              <option value="discovery">Descoberta</option>
-            </select>
-            <ol id="fallbackEffective" class="fallback-effective" aria-live="polite"></ol>
+            <div class="form-row fallback-controls">
+              <div class="form-group">
+                <label for="fallbackCategory">Categoria</label>
+                <select id="fallbackCategory">
+                  <option value="search">Pesquisa</option>
+                  <option value="scraping">Scraping</option>
+                  <option value="crawling">Crawling</option>
+                  <option value="discovery">Descoberta</option>
+                </select>
+              </div>
+              <div class="form-group fallback-effective-group">
+                <span class="form-label">Ordem efetiva</span>
+                <ol id="fallbackEffective" class="fallback-effective" aria-live="polite"></ol>
+              </div>
+            </div>
             <p id="fallbackLastSuccess" class="help-text"></p>
-            <h3>Prioridade configurada</h3>
+            <h3 class="fallback-subhead">Prioridade configurada</h3>
+            <p class="help-text">Use as setas para reordenar. A ordem salva vale para novas pesquisas.</p>
             <div class="fallback-order" id="fallbackOrderList">
               <div class="loading">Carregando...</div>
             </div>
             <div class="fallback-actions">
-              <button class="btn btn-secondary" id="resetFallbackBtn">Resetar para Padrão</button>
+              <button class="btn btn-secondary" id="resetFallbackBtn">Restaurar padrão</button>
             </div>
           </div>
           <div class="fallback-test">
-            <h3>Testar Fallback</h3>
+            <h3 class="fallback-subhead">Testar fallback</h3>
             <div class="form-group">
-              <input type="text" id="fallbackTestQuery" placeholder="Consulta para testar fallback..." value="teste fallback">
+              <input type="text" id="fallbackTestQuery" placeholder="Consulta para testar fallback…" value="documentação Node.js">
             </div>
-            <button class="btn btn-primary" id="testFallbackBtn">Executar Teste de Fallback</button>
-            <div class="fallback-test-results" id="fallbackTestResults" style="display: none;"></div>
+            <button class="btn btn-primary" id="testFallbackBtn">Executar teste</button>
+            <div class="fallback-test-results" id="fallbackTestResults" hidden></div>
           </div>
         </div>
       </section>
 
-      <!-- View: History -->
-      <section class="view" id="view-history" data-view="history">
-        <div class="card">
-          <div class="card-header">
-            <h2>Histórico de Pesquisas</h2>
-            <p class="card-subtitle">Visualize as pesquisas realizadas recentemente</p>
-          </div>
-          <div id="historyFilters"></div>
-          <div class="table-container">
-            <table class="data-table" id="historyTable">
-              <thead>
-                <tr>
-                  <th>Data/Hora</th>
-                  <th>Consulta</th>
-                  <th>Solicitado → utilizado</th>
-                  <th>Resultados</th>
-                  <th>Tempo (ms)</th>
-                  <th>Status</th>
-                  <th>Cache e fallback</th>
-                  <th>Execução</th>
-                </tr>
-              </thead>
-              <tbody id="historyTableBody">
-                <tr><td colspan="6" class="loading">Carregando...</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <div id="historyPages"></div>
+      <!-- View: Fontes -->
+      <section class="view" id="view-sources" data-view="sources">
+        <div class="metrics-grid source-kpis" id="sourceKpis"></div>
+        <div class="card"><div class="card-header"><h2>Fontes</h2><span class="chart-sub">Fontes permanentes e conteúdos descobertos</span></div>
+          <div id="sourcesFilters"></div><div class="table-container"><table class="data-table sources-table">
+            <thead><tr><th scope="col">Fonte</th><th scope="col">Projeto</th><th scope="col">Categoria</th><th scope="col">Relevância</th><th scope="col">Status</th><th scope="col">Última verificação</th></tr></thead>
+            <tbody id="sourcesList"></tbody></table></div><div id="sourcesPages"></div>
         </div>
       </section>
 
-      <!-- View: Logs -->
-      <section class="view" id="view-logs" data-view="logs">
-        <div class="card">
-          <div class="card-header">
-            <h2>Logs e Monitoramento</h2>
-            <p class="card-subtitle">Logs do sistema e métricas em tempo real</p>
-          </div>
-          <div id="logsFilters"></div>
-          <div class="logs-container" id="logsContainer">
-            <div class="loading">Carregando logs...</div>
-          </div>
-          <div id="logsPages"></div>
-        </div>
-      </section>
-
-      <!-- View: Settings -->
-      <section class="view" id="view-settings" data-view="settings">
-        <div class="card">
-          <div class="card-header">
-            <h2>Configurações Administrativas</h2>
-            <p class="card-subtitle">Gerencie configurações do servidor e chaves de API</p>
-          </div>
-          <div class="settings-sections">
-            <div class="settings-section">
-              <h3>Chaves de API</h3>
-              <div class="form-group">
-                  <label for="adminApiKey">Chave administrativa</label>
-                <div class="input-with-toggle">
-                  <input type="password" id="adminApiKey" placeholder="Não configurada">
-                  <button class="btn btn-secondary btn-sm" type="button" id="toggleAdminKey">Mostrar</button>
-                </div>
-                <p class="help-text">Usada para administrar provedores e configurações do Hub.</p>
-              </div>
-              <div class="form-group">
-                <label for="apiKey">Chave geral de consumo</label>
-                <div class="input-with-toggle">
-                  <input type="password" id="apiKey" placeholder="Não configurada">
-                  <button class="btn btn-secondary btn-sm" type="button" id="toggleApiKey">Mostrar</button>
-                </div>
-                <p class="help-text">Chave para consumidores da API de busca</p>
-              </div>
-              <button class="btn btn-primary" id="saveApiKeysBtn">Salvar Chaves</button>
-            </div>
-            <div class="settings-section">
-              <h3>Origens permitidas</h3>
-              <div class="form-group">
-                <label for="allowedOrigins">Origens CORS separadas por vírgulas</label>
-                <textarea id="allowedOrigins" placeholder="https://example.com, https://app.example.com" rows="3"></textarea>
-              </div>
-              <button class="btn btn-primary" id="saveOriginsBtn" type="button">Salvar origens</button>
-            </div>
-            <div class="settings-section">
-              <h3>Conta</h3>
-              <p class="help-text">Gerencie sua sessão administrativa</p>
-              <button class="btn btn-danger" id="logoutBtnSettings">Sair da conta</button>
-            </div>
-            <div class="settings-section">
-              <h3>Informações do Sistema</h3>
-              <div class="system-info" id="systemInfo">
-                <div class="loading">Carregando...</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <!-- View: Projetos de descoberta -->
       <section class="view" id="view-discovery" data-view="discovery">
         <div class="card">
-          <div class="card-header"><h2>Projetos de descoberta</h2></div>
+          <div class="card-header"><h2>Projetos de descoberta</h2><span class="chart-sub">Consultas e fontes monitoradas por projeto</span></div>
           <div class="hub-content" id="discoveryProjects"></div>
         </div>
         <div class="card">
@@ -558,71 +384,189 @@
               <label class="form-check"><input type="checkbox" id="projectPaused"> Projeto pausado</label>
             </fieldset>
             <div class="hub-actions">
-              <button class="btn btn-primary" id="saveProject">Salvar projeto</button>
+              <button class="btn btn-primary" type="submit">Salvar projeto</button>
               <button class="btn btn-secondary" type="reset">Novo</button>
             </div>
           </form>
         </div>
       </section>
-      <section class="view" id="view-sources" data-view="sources">
-        <div class="card"><div class="card-header"><h2>Fontes descobertas</h2></div>
-          <div id="sourcesFilters"></div><div class="table-container"><table class="data-table sources-table">
-            <thead><tr><th scope="col">Fonte</th><th scope="col">Projeto</th><th scope="col">Categoria</th><th scope="col">Relevância</th><th scope="col">Status</th><th scope="col">Última verificação</th></tr></thead>
-            <tbody id="sourcesList"></tbody></table></div><div id="sourcesPages"></div>
-        </div>
-      </section>
+
+      <!-- View: Execuções -->
       <section class="view" id="view-runs" data-view="runs">
-        <div class="card"><div class="card-header"><h2>Execuções de descoberta</h2></div>
+        <div class="card"><div class="card-header"><h2>Execuções de descoberta</h2><span class="chart-sub">Histórico de execuções dos projetos</span></div>
           <div id="runsFilters"></div><div id="runsList" class="hub-content"></div><div id="runsPages"></div>
         </div>
       </section>
-      <section class="view usage-view" id="view-usage-overview" data-view="usage-overview"></section>
-      <section class="view usage-view" id="view-usage-services" data-view="usage-services"></section>
-      <section class="view usage-view" id="view-usage-projects" data-view="usage-projects">
-        <details class="card usage-card">
-          <summary class="card-header">Consumidores registrados</summary>
+
+      <!-- View: Clientes -->
+      <section class="view" id="view-clientes" data-view="clientes">
+        <div class="metrics-grid client-kpis" id="clientKpis"></div>
+        <div class="chart-grid chart-grid-2">
+          <div class="card chart-card">
+            <div class="card-header"><h2>Pesquisas por cliente</h2></div>
+            <div class="chart-body"><canvas id="chartClients" role="img" aria-label="Ranking de pesquisas por cliente"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-header"><h2>Fontes por cliente</h2></div>
+            <div class="chart-body"><canvas id="chartClientSources" role="img" aria-label="Fontes descobertas por cliente"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2>Clientes</h2>
+            <span class="chart-sub">Consumidores com chave individual de acesso à API</span>
+          </div>
           <div class="usage-body">
-            <ul id="consumerList"></ul>
-            <form id="createConsumerForm" class="hub-form">
-              <div class="form-group"><label for="consumerName">Nome do consumidor</label><input id="consumerName" maxlength="100" required></div>
-              <div class="form-group"><label for="consumerIdInput">Identificador do consumidor</label><input id="consumerIdInput" pattern="[a-z0-9][a-z0-9\-]{0,63}" required></div>
-              <button class="btn btn-primary" type="submit">Cadastrar consumidor</button>
+            <div class="client-toolbar">
+              <label class="provider-search">
+                <span class="visually-hidden">Buscar cliente</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+                <input id="clientSearch" type="search" placeholder="Buscar cliente">
+              </label>
+              <span id="clientCount" class="provider-count" role="status"></span>
+            </div>
+            <div class="table-container"><table class="data-table" id="clientsTable">
+              <thead><tr>
+                <th scope="col">Cliente</th><th scope="col">Estado</th><th scope="col" class="num">Pesquisas</th>
+                <th scope="col" class="num">Fontes</th><th scope="col">Cota diária</th><th scope="col">Última atividade</th>
+                <th scope="col">Ações</th>
+              </tr></thead>
+              <tbody id="clientList"></tbody>
+            </table></div>
+            <form id="createConsumerForm" class="hub-form client-create">
+              <div class="form-row">
+                <div class="form-group"><label for="consumerName">Nome do cliente</label><input id="consumerName" maxlength="100" required></div>
+                <div class="form-group"><label for="consumerIdInput">Identificador</label><input id="consumerIdInput" pattern="[a-z0-9][a-z0-9\-]{0,63}" required></div>
+              </div>
+              <button class="btn btn-primary" type="submit">Cadastrar cliente</button>
             </form>
-            <p id="consumerNewKeyLabel" hidden><label for="consumerNewKey">Chave da nova integração</label>
-              <input id="consumerNewKey" type="password" readonly autocomplete="off">
-              <button type="button" id="copyConsumerNewKey" class="btn btn-secondary">Copiar chave</button>
+            <p id="consumerNewKeyLabel" class="client-newkey" hidden>
+              <label for="consumerNewKey">Chave da nova integração — guarde agora, ela não será exibida novamente</label>
+              <div class="input-with-toggle">
+                <input id="consumerNewKey" type="password" readonly autocomplete="off">
+                <button type="button" id="copyConsumerNewKey" class="btn btn-secondary btn-sm">Copiar</button>
+              </div>
             </p>
           </div>
-        </details>
-        <div id="usageProjectContent"></div>
+        </div>
       </section>
+
+      <!-- View: Projetos de consumo -->
+      <section class="view usage-view" id="view-usage-projects" data-view="usage-projects"><div id="usageProjectContent"></div></section>
+
+      <!-- View: Consumo (UsagePanel sub-views) -->
+      <section class="view usage-view" id="view-usage-overview" data-view="usage-overview"></section>
+      <section class="view usage-view" id="view-usage-services" data-view="usage-services"></section>
       <section class="view usage-view" id="view-usage-renewals" data-view="usage-renewals"></section>
       <section class="view usage-view" id="view-usage-history" data-view="usage-history"></section>
       <section class="view usage-view" id="view-usage-alerts" data-view="usage-alerts"></section>
       <section class="view usage-view" id="view-usage-billing" data-view="usage-billing"></section>
       <section class="view usage-view" id="view-usage-optimizer" data-view="usage-optimizer"></section>
+
+      <!-- View: Histórico -->
+      <section class="view" id="view-history" data-view="history">
+        <div class="card">
+          <div class="card-header">
+            <h2>Pesquisas</h2>
+            <span class="chart-sub">Registro de pesquisas realizadas</span>
+          </div>
+          <div id="historyFilters"></div>
+          <div class="table-container">
+            <table class="data-table" id="historyTable">
+              <thead>
+                <tr>
+                  <th scope="col">Data/Hora</th>
+                  <th scope="col">Consulta</th>
+                  <th scope="col">Solicitado → utilizado</th>
+                  <th scope="col" class="num">Resultados</th>
+                  <th scope="col" class="num">Tempo (ms)</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Cache e fallback</th>
+                  <th scope="col">Execução</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody">
+                <tr><td colspan="8" class="loading">Carregando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="historyPages"></div>
+        </div>
+      </section>
+
+      <!-- View: Logs -->
+      <section class="view" id="view-logs" data-view="logs">
+        <div class="card">
+          <div class="card-header">
+            <h2>Logs</h2>
+            <span class="chart-sub">Tentativas por provedor</span>
+          </div>
+          <div id="logsFilters"></div>
+          <div class="logs-container" id="logsContainer">
+            <div class="loading">Carregando logs...</div>
+          </div>
+          <div id="logsPages"></div>
+        </div>
+      </section>
+
+      <!-- View: Configurações -->
+      <section class="view" id="view-settings" data-view="settings">
+        <div class="card">
+          <div class="card-header">
+            <h2>Chaves de API</h2>
+            <span class="chart-sub">Credenciais de acesso ao Hub</span>
+          </div>
+          <div class="settings-sections">
+            <div class="settings-section">
+              <div class="form-group">
+                <label for="adminApiKey">Chave administrativa</label>
+                <div class="input-with-toggle">
+                  <input type="password" id="adminApiKey" placeholder="Não configurada" autocomplete="off">
+                  <button class="btn btn-secondary btn-sm" type="button" id="toggleAdminKey">Mostrar</button>
+                </div>
+                <p class="help-text">Usada para administrar provedores, clientes e configurações do Hub.</p>
+              </div>
+              <div class="form-group">
+                <label for="apiKey">Chave geral de consumo</label>
+                <div class="input-with-toggle">
+                  <input type="password" id="apiKey" placeholder="Não configurada" autocomplete="off">
+                  <button class="btn btn-secondary btn-sm" type="button" id="toggleApiKey">Mostrar</button>
+                </div>
+                <p class="help-text">Chave para consumidores da API de busca.</p>
+              </div>
+              <button class="btn btn-primary" id="saveApiKeysBtn">Salvar chaves</button>
+            </div>
+            <div class="settings-section">
+              <h3>Informações do sistema</h3>
+              <div class="system-info" id="systemInfo">
+                <div class="loading">Carregando...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <!-- Modal for confirming actions -->
+  <!-- Modal -->
   <dialog class="provider-dialog" id="modalOverlay" aria-labelledby="modalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 id="modalTitle">Confirmar Ação</h3>
-        <button type="button" class="modal-close" id="modalClose" aria-label="Fechar configuração">&times;</button>
+        <h3 id="modalTitle">Confirmar ação</h3>
+        <button type="button" class="modal-close" id="modalClose" aria-label="Fechar">&times;</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-footer">
         <button class="btn btn-secondary" id="modalCancel">Cancelar</button>
-        <button class="btn btn-primary" id="modalConfirm">Salvar</button>
+        <button class="btn btn-primary" id="modalConfirm">Confirmar</button>
       </div>
     </div>
   </dialog>
 
-  <script src="/usage.js?v=3"></script>
-  <script src="/app.js?v=10"></script>
+  <script src="/usage.js?v=4"></script>
+  <script src="/app.js?v=21"></script>
 </body>
 </html>

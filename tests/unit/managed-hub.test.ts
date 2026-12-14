@@ -643,6 +643,32 @@ describe('HTTP e operação persistente do Hub', () => {
       .toMatchObject({ totalSearches: 1, searchesByConsumer: { 'consumer-b': 1 } });
   });
 
+  it('registra auditoria na remoção de consumidor e expõe analytics do dashboard', async () => {
+    server = await createServer(config);
+    const login = await server.inject({ method: 'POST', url: '/api/admin/login',
+      payload: { username: 'admin', password: 'FreeSearchHub2026!Admin' } });
+    const adminHeaders = { cookie: extractSessionCookie(login.headers['set-cookie']) };
+    const created = await server.inject({ method: 'POST', url: '/api/admin/consumers', headers: adminHeaders,
+      payload: { id: 'removable', label: 'Descartável' } });
+    expect(created.statusCode).toBe(200);
+    const removed = await server.inject({ method: 'PATCH', url: '/api/admin/consumers/removable',
+      headers: adminHeaders, payload: { remove: true } });
+    expect(removed.statusCode).toBe(200);
+    const settings = (await server.inject({ url: '/api/admin/settings', headers: adminHeaders })).json();
+    expect(settings.audit).toContainEqual(expect.objectContaining({ action: 'consumer.remove', target: 'removable' }));
+    const listed = (await server.inject({ url: '/api/admin/consumers', headers: adminHeaders })).json().consumers;
+    expect(listed.some((row: { id: string }) => row.id === 'removable')).toBe(false);
+    const stale = await server.inject({ method: 'POST', url: '/api/search',
+      headers: { authorization: 'Bearer ' + created.json().apiKey }, payload: { query: 'docs' } });
+    expect(stale.statusCode).not.toBe(200);
+    const dashboard = (await server.inject({ url: '/api/admin/dashboard', headers: adminHeaders })).json();
+    expect(dashboard.analytics).toMatchObject({ providers: expect.any(Array), quotas: expect.any(Array),
+      availability: expect.any(Object) });
+    expect(dashboard.analytics.days).toHaveLength(30);
+    expect(dashboard.analytics.hours).toHaveLength(24);
+    await server.close();
+  });
+
   it('usa somente a categoria solicitada e mantém o bloqueio de custo com a declaração local', async () => {
     const factory = ProviderFactory.createProvider.bind(ProviderFactory);
     const attempted: string[] = [];

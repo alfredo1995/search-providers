@@ -83,6 +83,7 @@ export interface ManagedSettings {
     providerPreference?: ProviderPreference;
     personalProviders?: Record<string, PersonalProvider>;
   }>;
+  audit?: Array<{ at: string; actor: string; action: string; target: string; detail?: string }>;
 }
 
 export const STATE_TTL = 100 * 365 * 24 * 60 * 60;
