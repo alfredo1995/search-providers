@@ -14,6 +14,7 @@ import { StringProvider } from '@/adapters/string-adapter';
 import { KeenableProvider } from '@/adapters/keenable-adapter';
 import { TinyfishProvider } from '@/adapters/tinyfish-adapter';
 import { ValueSerpProvider } from '@/adapters/valueserp-adapter';
+import { ScrapeDoProvider } from '@/adapters/scrapedo-adapter';
 import type { SearchQuery, ProviderConfig } from '@/types';
 
 // Helper: build a minimal ProviderConfig
@@ -363,6 +364,25 @@ describe('ValueSerpProvider', () => {
     expect(results).toHaveLength(1);
     expect(results[0].url).toBe('https://valueserp.com');
     expect(results[0].metadata?.['domain']).toBe('valueserp.com');
+  });
+});
+
+describe('ScrapeDoProvider', () => {
+  it('requires API key', () => {
+    const provider = new ScrapeDoProvider();
+    provider.updateConfig(makeConfig({ name: 'scrapedo' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+
+  it('normalizes organic results and drops google redirect links', () => {
+    const provider = new ScrapeDoProvider();
+    const results = provider.normalizeResults([
+      { title: 'Scrape.do', link: 'https://scrape.do', snippet: 'snip', displayed_link: 'scrape.do' },
+      { title: 'Redirect', link: 'https://www.google.com/url?q=x', snippet: 'r' },
+      { title: '', link: 'https://bad.example' },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].url).toBe('https://scrape.do');
   });
 });
 

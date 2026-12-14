@@ -35,6 +35,7 @@ export const providerCatalog: Readonly<Record<string, Definition>> = {
   keenable: ['search', 'required', 'https://docs.keenable.ai/api-reference/search'],
   tinyfish: ['search', 'required', 'https://docs.tinyfish.ai/tinysearch/api/search'],
   valueserp: ['search', 'required', 'https://docs.trajectdata.com/valueserp/search-api/overview'],
+  scrapedo: ['search', 'required', 'https://scrape.do/documentation/google-scraper-api/search/search/'],
 };
 
 export function providerDefinition(name: string): Definition {

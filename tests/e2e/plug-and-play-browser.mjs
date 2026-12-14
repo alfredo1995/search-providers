@@ -75,7 +75,7 @@ try {
   await page.locator('#connectProvider option[value="hackernews"]').waitFor({ state: 'attached' });
   const entries = await page.locator('#connectProvider option').evaluateAll(options =>
     options.filter(option => option.value && option.value !== 'other').length);
-  assert.equal(entries, 32);
+  assert.equal(entries, 33);
   await page.locator('#connectProvider').selectOption('hackernews');
   assert.equal(await page.locator('#connectApiKey').isVisible(), false);
   await page.locator('#connectProvider').selectOption('rss');

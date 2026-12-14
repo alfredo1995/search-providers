@@ -36,6 +36,7 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [Keenable](https://docs.keenable.ai/api-reference/search) | Pesquisa | `KEENABLE_API_KEY` | `api.keenable.ai/v1/search` |
 | [TinyFish](https://docs.tinyfish.ai/tinysearch/api/search) | Pesquisa | `TINYFISH_API_KEY` | `api.search.tinyfish.ai` |
 | [ValueSERP](https://docs.trajectdata.com/valueserp/search-api/overview) | Pesquisa Google | `VALUESERP_API_KEY` | `api.valueserp.com/search` |
+| [Scrape.do](https://scrape.do/documentation/google-scraper-api/search/search/) | Pesquisa Google | `SCRAPEDO_API_KEY` | `api.scrape.do/plugin/google/search` |
 
 ## Política de chamadas e limites
 

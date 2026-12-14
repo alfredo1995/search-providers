@@ -2,7 +2,7 @@
 
 Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes controlados POST /api/providers/:provider/test e POST /api/search (sessão administrativa de produção).
 
-## Inventário (32 provedores — confirmado)
+## Inventário (33 provedores — confirmado)
 
 | Provedor | Categoria | Status | Auth | Cota diária/local | Limite externo | Saldo externo | Latência média | Sucessos/Tentativas | Classificação |
 |---|---|---|---|---|---|---|---|---|---|
@@ -37,7 +37,8 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 | string | search | untested | Bearer | 10/dia local | crédito único US$ 5 | nunca expira, sem cartão, sem excedente | ~1s | 0/0 | **habilitado**: chave válida, crédito gratuito confirmado |
 | keenable | search | untested | X-API-Key | 33/dia local | 100.000 req/mês grátis | franquia mensal por organização | ~1s | 0/0 | **habilitado**: chave válida, 100k/mês gratuito |
 | tinyfish | search | untested | X-API-Key | 33/dia local | 12.000 req/dia (Hobby) | plano Hobby gratuito | ~1s | 0/0 | **habilitado**: chave válida, Hobby free confirmado |
-| valueserp | search | untested | api_key query | 5/dia local | 99 créditos PAYG | auto top-up desligado, saldo legível em /account | ~3,3s | 0/0 | **habilitado**: créditos pré-pagos sem recarga automática |
+| valueserp | search | available | api_key query | 5/dia local | 99 créditos PAYG | auto top-up desligado, saldo legível em /account | ~3,3s | 1/1 | **habilitado e validado**: 4 resultados em produção |
+| scrapedo | search | untested | token query | 10/dia local | 1.000 créditos/mês | plano Free sem cartão | ~12s | 0/0 | **habilitado**: chave válida, SERP testado com 8 orgânicos |
 
 ## Resumo por classe
 
@@ -47,7 +48,7 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 - **Auth error:** 1 — exa (bloqueio externo do MCP a IPs Cloudflare; credencial local válida)
 - **Temporary error:** 1 — youcom (429 de plano no perfil gratuito)
 - **Unconfigured:** 0 — crawl4ai, hasdata e browserbase receberam chaves e planos gratuitos confirmados
-- **Elegíveis para custo zero:** 21 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
+- **Elegíveis para custo zero:** 22 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
 
 ## Ações desta auditoria
 

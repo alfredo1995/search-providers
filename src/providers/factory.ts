@@ -33,6 +33,7 @@ import { StringProvider } from '@/adapters/string-adapter';
 import { KeenableProvider } from '@/adapters/keenable-adapter';
 import { TinyfishProvider } from '@/adapters/tinyfish-adapter';
 import { ValueSerpProvider } from '@/adapters/valueserp-adapter';
+import { ScrapeDoProvider } from '@/adapters/scrapedo-adapter';
 
 export class ProviderFactory {
   private static adapters: Map<string, () => ProviderAdapter> = new Map();
@@ -70,6 +71,7 @@ export class ProviderFactory {
     this.adapters.set('keenable', () => new KeenableProvider());
     this.adapters.set('tinyfish', () => new TinyfishProvider());
     this.adapters.set('valueserp', () => new ValueSerpProvider());
+    this.adapters.set('scrapedo', () => new ScrapeDoProvider());
   }
 
   static createProvider(name: string, config: ProviderConfig): SearchProvider {
