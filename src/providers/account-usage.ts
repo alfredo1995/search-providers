@@ -60,6 +60,12 @@ const youcom = z.object({
     searches_used: z.number().nonnegative(), searches_limit: z.number().positive(), plan: z.string(),
   }),
 });
+const valueserp = z.object({
+  account_info: z.object({
+    plan: z.string().optional(), topup_credits_remaining: z.number().nonnegative(),
+    auto_top_up_enabled: z.boolean().optional(),
+  }),
+});
 
 const usageEndpoints = {
   firecrawl: 'https://api.firecrawl.dev/v2/team/credit-usage',
@@ -76,8 +82,9 @@ const usageEndpoints = {
   serper: 'https://google.serper.dev/account',
   youcom: 'https://api.you.com/v1/usage',
   socialcrawl: 'https://www.socialcrawl.dev/v1/credits/balance',
+  valueserp: 'https://api.valueserp.com/account',
 };
-export const supportedAccountUsage = ['firecrawl', 'tavily', 'scraperapi', 'scrapingbee', 'searchapi', 'brave', 'jina', 'zenrows', 'apify', 'zyte', 'linkup', 'serper', 'youcom', 'socialcrawl'] as const;
+export const supportedAccountUsage = ['firecrawl', 'tavily', 'scraperapi', 'scrapingbee', 'searchapi', 'brave', 'jina', 'zenrows', 'apify', 'zyte', 'linkup', 'serper', 'youcom', 'socialcrawl', 'valueserp'] as const;
 export type AccountProvider = typeof supportedAccountUsage[number];
 
 export async function readAccountUsage(provider: AccountProvider, credential: string, timeout = 10000) {
@@ -92,6 +99,8 @@ export async function readAccountUsage(provider: AccountProvider, credential: st
     headers['x-api-key'] = credential;
   } else if (provider === 'serper') {
     headers['X-API-KEY'] = credential;
+  } else if (provider === 'valueserp') {
+    params.api_key = credential;
   } else if (provider === 'apify') {
     headers.Authorization = `Bearer ${credential}`;
   } else if (provider === 'zyte') {
@@ -190,6 +199,11 @@ export async function readAccountUsage(provider: AccountProvider, credential: st
     const remaining = usage.balance ?? usage.credits ?? null;
     const freePlan = Boolean(usage.plan?.toLowerCase().includes('free') && remaining);
     return { ...common, used: null, limit: null, remaining, plan: usage.plan, freePlan };
+  }
+  if (provider === 'valueserp') {
+    const account = valueserp.parse(data).account_info;
+    return { ...common, used: null, limit: null, remaining: account.topup_credits_remaining,
+      plan: account.plan, freePlan: account.auto_top_up_enabled === false };
   }
   if (provider === 'youcom') {
     const usage = youcom.parse(data).usage;

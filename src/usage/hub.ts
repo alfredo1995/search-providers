@@ -74,7 +74,7 @@ const providerNames: Record<string, string> = {
   linkup: 'Linkup', searchapi: 'SearchAPI', serper: 'Serper', youcom: 'You.com', parallel: 'Parallel', crawl4ai: 'Crawl4AI',
   duckduckgo: 'DuckDuckGo', rss: 'RSS', atom: 'Atom', sitemap: 'Sitemap', langsearch: 'LangSearch',
   hasdata: 'HasData', browserbase: 'Browserbase', socialcrawl: 'SocialCrawl', apish: 'APISH', hackernews: 'Hacker News',
-  spider: 'Spider',
+  spider: 'Spider', string: 'String', keenable: 'Keenable', tinyfish: 'TinyFish', valueserp: 'ValueSERP',
 };
 const plans = new Set(['cloudflare', 'cloudflare-durable-objects', 'cloudflare-kv', 'cloudflare-cron']);
 const serviceTargets: Partial<Record<string, string>> = {

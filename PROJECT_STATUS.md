@@ -69,7 +69,7 @@ O SEARCH PROVIDERS agora é uma plataforma **Plug & Play** completa: onboarding 
 |----------------|--------|-----------|
 | Onboarding automático (conta + projeto + API key + descoberta) | ✅ Entregue | `/api/register` provisiona tudo |
 | API Key individual (provisionamento, rotação, visualização) | ✅ Entregue | `/api/account/key`, painel "Minha conta" |
-| Catálogo de 28 provedores com modalidades | ✅ Entregue | `/api/account/provider-catalog` |
+| Catálogo de 32 provedores com modalidades | ✅ Entregue | `/api/account/provider-catalog` |
 | BYOK — Conectar API Key (validação automática) | ✅ Entregue | `/api/account/connect-provider` |
 | Provedores compartilhados elegíveis | ✅ Entregue | `/api/account/shared-providers` |
 | Dashboard com testador de pesquisa | ✅ Entregue | Form `dashboardSearch` no painel |
@@ -93,8 +93,8 @@ O SEARCH PROVIDERS agora é uma plataforma **Plug & Play** completa: onboarding 
 
 | Métrica | Valor |
 |---------|-------|
-| Provedores cadastrados | 28 |
-| Provedores elegíveis (custo zero) | 17 |
+| Provedores cadastrados | 32 |
+| Provedores elegíveis (custo zero) | 21 |
 | Provedores operacionais (healthy) | 11 |
 | Provedores cost_blocked | 11 |
 | Provedores unconfigured | 3 |
@@ -117,9 +117,9 @@ O Free Search Hub completou a **recuperação máxima possível de provedores** 
 
 | Métrica | Antes | Depois |
 |---------|-------|--------|
-| Provedores cadastrados | 27 | 28 |
+| Provedores cadastrados | 27 | 32 |
 | Provedores operacionais | 8 | **11** |
-| Provedores elegíveis (custo zero) | 13 | **17** |
+| Provedores elegíveis (custo zero) | 13 | **21** |
 | Disponibilidade | 29,63% | **40,74%** |
 | Buscadores web generalistas operacionais | 5 | **7** |
 | Health Check | `degraded` | **`healthy`** |

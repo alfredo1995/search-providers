@@ -2,7 +2,7 @@
 
 Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes controlados POST /api/providers/:provider/test e POST /api/search (sessão administrativa de produção).
 
-## Inventário (28 provedores — confirmado)
+## Inventário (32 provedores — confirmado)
 
 | Provedor | Categoria | Status | Auth | Cota diária/local | Limite externo | Saldo externo | Latência média | Sucessos/Tentativas | Classificação |
 |---|---|---|---|---|---|---|---|---|---|
@@ -34,15 +34,20 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 | apish | search | available | Bearer | 10/dia | créditos | saldo checado antes de cada busca | 4.504ms | 7/7 | verified-free |
 | hackernews | search | available | nenhuma | 100/dia | — | — | 316ms | 15/15 | verified-free, seleção individual |
 | spider | search | cost_blocked | Bearer | — | pay-as-you-go (~US$0,001/busca) | saldo pré-pago existe | ~1s | 0/0 | adaptador implementado; API não possui franquia gratuita — bloqueado por `zeroCostOnly` |
+| string | search | untested | Bearer | 10/dia local | crédito único US$ 5 | nunca expira, sem cartão, sem excedente | ~1s | 0/0 | **habilitado**: chave válida, crédito gratuito confirmado |
+| keenable | search | untested | X-API-Key | 33/dia local | 100.000 req/mês grátis | franquia mensal por organização | ~1s | 0/0 | **habilitado**: chave válida, 100k/mês gratuito |
+| tinyfish | search | untested | X-API-Key | 33/dia local | 12.000 req/dia (Hobby) | plano Hobby gratuito | ~1s | 0/0 | **habilitado**: chave válida, Hobby free confirmado |
+| valueserp | search | untested | api_key query | 5/dia local | 99 créditos PAYG | auto top-up desligado, saldo legível em /account | ~3,3s | 0/0 | **habilitado**: créditos pré-pagos sem recarga automática |
 
 ## Resumo por classe
 
 - **Operacionais (available):** 11 — firecrawl, contextdev, parallel, duckduckgo (recuperado), rss, atom, sitemap, langsearch, socialcrawl, apish, hackernews
 - **Cost blocked (custo zero não comprovado):** 12 — brave, tavily, jina, scraperapi, scrapingbee, zenrows, apify, zyte, linkup, searchapi, serper, spider
+- **Novos habilitados (untested→available após validação):** string, keenable, tinyfish, valueserp — franquia/crédito gratuito confirmado por serviço
 - **Auth error:** 1 — exa (bloqueio externo do MCP a IPs Cloudflare; credencial local válida)
 - **Temporary error:** 1 — youcom (429 de plano no perfil gratuito)
 - **Unconfigured:** 0 — crawl4ai, hasdata e browserbase receberam chaves e planos gratuitos confirmados
-- **Elegíveis para custo zero:** 17 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
+- **Elegíveis para custo zero:** 21 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
 
 ## Ações desta auditoria
 

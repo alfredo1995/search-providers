@@ -29,6 +29,10 @@ import { BrowserbaseProvider } from '@/adapters/browserbase-adapter';
 import { SocialCrawlProvider } from '@/adapters/socialcrawl-adapter';
 import { HackerNewsSearchProvider } from '@/adapters/hackernews-adapter';
 import { SpiderProvider } from '@/adapters/spider-adapter';
+import { StringProvider } from '@/adapters/string-adapter';
+import { KeenableProvider } from '@/adapters/keenable-adapter';
+import { TinyfishProvider } from '@/adapters/tinyfish-adapter';
+import { ValueSerpProvider } from '@/adapters/valueserp-adapter';
 
 export class ProviderFactory {
   private static adapters: Map<string, () => ProviderAdapter> = new Map();
@@ -62,6 +66,10 @@ export class ProviderFactory {
     this.adapters.set('socialcrawl', () => new SocialCrawlProvider());
     this.adapters.set('hackernews', () => new HackerNewsSearchProvider());
     this.adapters.set('spider', () => new SpiderProvider());
+    this.adapters.set('string', () => new StringProvider());
+    this.adapters.set('keenable', () => new KeenableProvider());
+    this.adapters.set('tinyfish', () => new TinyfishProvider());
+    this.adapters.set('valueserp', () => new ValueSerpProvider());
   }
 
   static createProvider(name: string, config: ProviderConfig): SearchProvider {

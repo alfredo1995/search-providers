@@ -22,6 +22,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Três provedores habilitados a custo zero**: Browserbase, HasData e Crawl4AI configurados com chaves reais e planos gratuitos confirmados administrativamente; limites diários conservadores de 20 tentativas cada. Removida a guarda `verifyFreeAccount` dos adaptadores Browserbase e HasData que impedia chamadas após a confirmação.
 - **Spider integrado (28º provedor)**: novo adaptador `spider-adapter.ts` para `POST api.spider.cloud/search` (Bearer, resultados ranqueados sem fetch de páginas), registro no catálogo e na fábrica, rótulos no painel e no Usage Monitor. Permanece `cost_blocked` pois a API é pay-as-you-go sem franquia gratuita confirmada.
 - Contagens de catálogo atualizadas para 28 provedores nos testes unitários e scripts e2e.
+- **Quatro novos provedores integrados (32 no total)**: String (`POST request.usestring.ai/v1/search`, crédito gratuito único de US$ 5 sem cartão), Keenable (`POST api.keenable.ai/v1/search`, 100 mil requisições/mês grátis), TinyFish (`GET api.search.tinyfish.ai`, Hobby gratuito até 12 mil/dia) e ValueSERP (`GET api.valueserp.com/search`, créditos PAYG sem recarga automática, saldo via `/account`). Todos com limites diários conservadores; ValueSERP entrou também no monitoramento de saldo (`account-usage`).
 
 ### Fixed
 

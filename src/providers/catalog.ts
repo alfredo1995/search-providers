@@ -31,6 +31,10 @@ export const providerCatalog: Readonly<Record<string, Definition>> = {
   apish: ['search', 'required', 'https://api.sh/docs/google-search'],
   hackernews: ['search', 'none', 'https://hn.algolia.com/api'],
   spider: ['search', 'required', 'https://spider.cloud/docs/api/search/'],
+  string: ['search', 'required', 'https://docs.usestring.ai/search'],
+  keenable: ['search', 'required', 'https://docs.keenable.ai/api-reference/search'],
+  tinyfish: ['search', 'required', 'https://docs.tinyfish.ai/tinysearch/api/search'],
+  valueserp: ['search', 'required', 'https://docs.trajectdata.com/valueserp/search-api/overview'],
 };
 
 export function providerDefinition(name: string): Definition {

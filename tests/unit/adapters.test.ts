@@ -10,6 +10,10 @@ import { RSSSearchProvider } from '@/adapters/rss-adapter';
 import { AtomSearchProvider } from '@/adapters/atom-adapter';
 import { SitemapSearchProvider } from '@/adapters/sitemap-adapter';
 import { SpiderProvider } from '@/adapters/spider-adapter';
+import { StringProvider } from '@/adapters/string-adapter';
+import { KeenableProvider } from '@/adapters/keenable-adapter';
+import { TinyfishProvider } from '@/adapters/tinyfish-adapter';
+import { ValueSerpProvider } from '@/adapters/valueserp-adapter';
 import type { SearchQuery, ProviderConfig } from '@/types';
 
 // Helper: build a minimal ProviderConfig
@@ -281,6 +285,84 @@ describe('SpiderProvider', () => {
     expect(results[0].snippet).toBe('desc');
     expect(results[0].source).toBe('web');
     expect(results[0].provider).toBe('spider');
+  });
+});
+
+describe('StringProvider', () => {
+  it('requires API key', () => {
+    const provider = new StringProvider();
+    provider.updateConfig(makeConfig({ name: 'string' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+
+  it('normalizes results and drops invalid entries', () => {
+    const provider = new StringProvider();
+    const results = provider.normalizeResults([
+      { title: 'String', url: 'https://usestring.ai', snippet: 'desc', displayUrl: 'usestring.ai' },
+      { title: '', url: 'https://bad.example' },
+      'junk',
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].url).toBe('https://usestring.ai');
+    expect(results[0].metadata?.['displayUrl']).toBe('usestring.ai');
+  });
+});
+
+describe('KeenableProvider', () => {
+  it('requires API key', () => {
+    const provider = new KeenableProvider();
+    provider.updateConfig(makeConfig({ name: 'keenable' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+
+  it('normalizes results with publishedAt', () => {
+    const provider = new KeenableProvider();
+    const results = provider.normalizeResults([
+      { title: 'Keenable', url: 'https://keenable.ai', snippet: 'snip', published_at: '2026-01-01T00:00:00Z' },
+      { title: 'No url', snippet: 'x' },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].snippet).toBe('snip');
+    expect(results[0].publishedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('TinyfishProvider', () => {
+  it('requires API key', () => {
+    const provider = new TinyfishProvider();
+    provider.updateConfig(makeConfig({ name: 'tinyfish' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+
+  it('normalizes results and drops invalid entries', () => {
+    const provider = new TinyfishProvider();
+    const results = provider.normalizeResults([
+      { title: 'TinyFish', url: 'https://tinyfish.ai', snippet: 'snip', site_name: 'tinyfish.ai', date: 'Jan 1, 2026' },
+      { title: '', url: 'https://bad.example' },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].snippet).toBe('snip');
+    expect(results[0].metadata?.['siteName']).toBe('tinyfish.ai');
+  });
+});
+
+describe('ValueSerpProvider', () => {
+  it('requires API key', () => {
+    const provider = new ValueSerpProvider();
+    provider.updateConfig(makeConfig({ name: 'valueserp' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+
+  it('normalizes organic results and drops google redirect links', () => {
+    const provider = new ValueSerpProvider();
+    const results = provider.normalizeResults([
+      { title: 'ValueSERP', link: 'https://valueserp.com', snippet: 'snip', domain: 'valueserp.com' },
+      { title: 'Redirect', link: 'https://www.google.com/goto?url=x', snippet: 'r' },
+      { title: '', link: 'https://bad.example' },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].url).toBe('https://valueserp.com');
+    expect(results[0].metadata?.['domain']).toBe('valueserp.com');
   });
 });
 

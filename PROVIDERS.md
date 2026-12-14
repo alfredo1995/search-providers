@@ -32,6 +32,10 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [Hacker News](https://hn.algolia.com/api) | Pesquisa especializada | Sem chave | `hn.algolia.com/api/v1/search` |
 | [API.SH](https://api.sh/docs/google-search) | Pesquisa web via SERP | `APISH_API_KEY` | `api.api.sh/google/v1/search` |
 | [Spider](https://spider.cloud/docs/api/search/) | Pesquisa | `SPIDER_API_KEY` | `api.spider.cloud/search` |
+| [String](https://docs.usestring.ai/search) | Pesquisa | `STRING_API_KEY` | `request.usestring.ai/v1/search` |
+| [Keenable](https://docs.keenable.ai/api-reference/search) | Pesquisa | `KEENABLE_API_KEY` | `api.keenable.ai/v1/search` |
+| [TinyFish](https://docs.tinyfish.ai/tinysearch/api/search) | Pesquisa | `TINYFISH_API_KEY` | `api.search.tinyfish.ai` |
+| [ValueSERP](https://docs.trajectdata.com/valueserp/search-api/overview) | Pesquisa Google | `VALUESERP_API_KEY` | `api.valueserp.com/search` |
 
 ## Política de chamadas e limites
 
@@ -46,5 +50,9 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 - Hacker News pesquisa histórias publicadas no índice Algolia sem chave. Use `options.provider: "hackernews"` ou `searchProvider: "hackernews"` em um projeto. O Hub limita a 100 chamadas diárias. [API HN Search](https://hn.algolia.com/api)
 - API.SH consulta `get_balance` antes de cada pesquisa. A chamada requer saldo gratuito suficiente, recarga desligada e ausência de saldo pago ou plano. Cada página usa até 3 créditos e o Hub permite 10 tentativas diárias. A resposta rápida pode trazer um link de saída do Google ou uma URL provável, identificada nos metadados. [Busca](https://api.sh/docs/google-search) · [Saldo](https://api.sh/mcp)
 - Spider executa `POST /search` com resultados ranqueados (título, descrição e URL) sem buscar o conteúdo das páginas. A API opera em pay-as-you-go por requisição e não possui franquia gratuita confirmada; permanece bloqueada pela política de custo zero até confirmação administrativa. [Busca](https://spider.cloud/docs/api/search/) · [Preços](https://spider.cloud/pricing/)
+- String executa `POST /v1/search` (Google, DuckDuckGo ou Brave) com resultados orgânicos estruturados. O plano Free concede crédito único de US$ 5 que nunca expira e sem cartão; a API para de responder ao esgotar o crédito, sem cobrança de excedente. O Hub limita a 10 tentativas diárias. [Busca](https://docs.usestring.ai/search) · [Preços](https://usestring.ai/pricing)
+- Keenable executa `POST /v1/search` com índice semântico próprio. Chaves `keen_` incluem 100.000 requisições gratuitas por mês; acima disso exige saldo pré-pago. O Hub limita a 33 tentativas diárias. [Busca](https://docs.keenable.ai/api-reference/search) · [Preços](https://docs.keenable.ai/pricing)
+- TinyFish executa `GET api.search.tinyfish.ai` com resultados orgânicos, filtro de domínios e data. O plano Hobby é gratuito até 12.000 requisições por dia; o Builder cobra por consulta. O Hub limita a 33 tentativas diárias. [Busca](https://docs.tinyfish.ai/tinysearch/api/search) · [Planos](https://docs.tinyfish.ai/tinysearch/tutorial)
+- ValueSERP executa `GET /search` com resultados orgânicos do Google e saldo legível em `GET /account` (chamada gratuita). A conta opera em Pay As You Go com créditos pré-pagos, recarga automática desligada e 99 créditos restantes; o Hub limita a 5 tentativas diárias para conservar a franquia. [Busca](https://docs.trajectdata.com/valueserp/search-api/searches/google/search) · [Conta](https://docs.trajectdata.com/valueserp/account-api)
 
 Para cada provedor é possível configurar `*_ENABLED`, `*_PRIORITY`, `*_DAILY_QUOTA` e `*_MONTHLY_QUOTA` no ambiente. O valor `*_FREE_ONLY=true` indica confirmação administrativa de que a conta bloqueia cobrança. Ajustes persistidos no painel prevalecem. O Apify só participa de buscas individuais, pois o tipo de execução depende do Actor indicado.
