@@ -262,9 +262,20 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     const consumer = consumerById(id);
     return consumer?.password || consumer?.dailySearchLimit ? accounts.reserveSearch(id, consumer.dailySearchLimit) : Promise.resolve(true);
   };
+  const releaseProjectUse = (id: string) => {
+    const consumer = consumerById(id);
+    return consumer?.password || consumer?.dailySearchLimit ? accounts.releaseSearch(id) : Promise.resolve();
+  };
+  const reserveDiscoveryUse = (id: string) => {
+    const consumer = consumerById(id);
+    if (!(consumer?.password || consumer?.dailySearchLimit)) return Promise.resolve(true);
+    const limit = Math.max(1, (consumer.dailySearchLimit ?? 20) - 2);
+    return accounts.reserveSearch(id, limit);
+  };
   const discovery = new DiscoveryEngine(hub, {
     active: id => !consumerById(id)?.paused,
-    reserve: reserveProjectUse,
+    reserve: reserveDiscoveryUse,
+    release: releaseProjectUse,
     resetAt: async id => (await accounts.quota(id)).resetAt,
     useCache: () => usage.settings().mode === 'automatic' && usage.settings().reuseDiscoveryCache,
     slowDiscovery: () => usage.settings().mode === 'automatic' && usage.settings().slowDiscovery,
@@ -494,8 +505,13 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     if (request.consumer && !await reserveProjectUse(request.consumer)) {
       throw httpError('Cota diária de pesquisas atingida. A cota é renovada às 00:00 UTC.', 429);
     }
-    return hub.search(input, { consumer: request.consumer,
-      channel: request.consumerToken ? 'external' : request.account ? 'dashboard' : undefined });
+    try {
+      return await hub.search(input, { consumer: request.consumer,
+        channel: request.consumerToken ? 'external' : request.account ? 'dashboard' : undefined });
+    } catch (error) {
+      if (request.consumer) await releaseProjectUse(request.consumer).catch(() => undefined);
+      throw error;
+    }
   });
   server.post('/api/account/connection', async request => {
     const account = projectAccount(request.account!)!;
@@ -587,7 +603,12 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       .strict().parse(request.body ?? {});
     validatePersonal(provider, apiKey);
     if (!await reserveProjectUse(consumer)) throw httpError('Cota diária de pesquisas atingida', 429);
-    return hub.testPersonalProvider(consumer, provider, apiKey, sourceUrl);
+    try {
+      return await hub.testPersonalProvider(consumer, provider, apiKey, sourceUrl);
+    } catch (error) {
+      await releaseProjectUse(consumer).catch(() => undefined);
+      throw error;
+    }
   });
   server.put('/api/account/project', async request => {
     const consumerId = request.account!;
@@ -671,7 +692,13 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     validatePersonal(entry.name, apiKey);
     if (!await reserveProjectUse(consumer)) throw httpError('Cota diária de pesquisas atingida', 429);
     await saveAccountProvider(consumer, entry.name, { apiKey, enabled: true });
-    const test = await hub.testPersonalProvider(consumer, entry.name, apiKey, sourceUrl);
+    let test;
+    try {
+      test = await hub.testPersonalProvider(consumer, entry.name, apiKey, sourceUrl);
+    } catch (error) {
+      await releaseProjectUse(consumer).catch(() => undefined);
+      throw error;
+    }
     return { success: test.success, saved: true, provider: entry.name, status: test.status, test };
   });
 

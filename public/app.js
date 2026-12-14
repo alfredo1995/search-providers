@@ -303,17 +303,22 @@ class AdminPanel {
       };
     }
     id('saveApiKeysBtn').onclick = () => this.handle(() => this.saveKeys());
-    id('createConsumerForm').onsubmit = event => {
-      event.preventDefault();
-      void this.handle(async () => {
+    id('newClientBtn').onclick = () => {
+      text('modalTitle', 'Cadastrar cliente');
+      text('modalConfirm', 'Cadastrar');
+      html('modalBody', '<form class="hub-form"><div class="form-row">' +
+        '<div class="form-group"><label for="consumerName">Nome do cliente</label><input id="consumerName" maxlength="100" required></div>' +
+        '<div class="form-group"><label for="consumerIdInput">Identificador</label><input id="consumerIdInput" pattern="[a-z0-9][a-z0-9\\-]{0,63}" required placeholder="ex.: minha-integracao"></div>' +
+        '</div><p class="form-hint">O identificador é permanente e usado nas URLs da API.</p></form>');
+      this.dialogAction = async () => {
         const created = await this.api('/admin/consumers', { method: 'POST', body: {
           id: value('consumerIdInput'), label: value('consumerName'),
         } });
         id('consumerNewKey').value = created.apiKey;
         id('consumerNewKeyLabel').hidden = false;
-        event.target.reset();
-        await this.loadClients();
-      });
+      };
+      id('modalOverlay').showModal();
+      id('consumerName').focus();
     };
     id('copyConsumerNewKey').onclick = () => this.handle(async () => {
       await navigator.clipboard.writeText(id('consumerNewKey').value);
@@ -388,11 +393,28 @@ class AdminPanel {
         button.disabled = false;
       }
     });
+    const revealProjectForm = () => { id('projectFormCard').hidden = false; };
+    id('newProjectBtn').onclick = () => {
+      id('discoveryForm').reset();
+      text('projectFormTitle', 'Novo projeto');
+      revealProjectForm();
+      id('projectTopic').focus();
+    };
+    id('closeProjectForm').onclick = () => { id('projectFormCard').hidden = true; };
     id('discoveryForm').onsubmit = event => { event.preventDefault(); void this.handle(() => this.saveProject()); };
     id('discoveryProjects').onclick = event => {
       const button = event.target.closest('button[data-project]');
       if (!button) return;
-      if (button.dataset.action === 'edit') this.editProject(button.dataset.project);
+      if (button.dataset.action === 'edit') { revealProjectForm(); this.editProject(button.dataset.project); text('projectFormTitle', 'Editar projeto'); }
+      else if (button.dataset.action === 'toggle-pause') void this.handle(async () => {
+        const row = this.projects.find(item => item.id === button.dataset.project);
+        if (!row) return;
+        const { nextRun, lastRun, cycles, ...previous } = row;
+        await this.api('/discovery/projects', { method: 'PUT', body: { ...previous, paused: !row.paused } });
+        button.disabled = true;
+        await this.loadProjects();
+        this.toast(row.paused ? 'Projeto retomado' : 'Projeto pausado');
+      });
       else void this.handle(async () => {
         button.disabled = true;
         try {
@@ -1224,7 +1246,8 @@ class AdminPanel {
         (row.lastRun ? ' · Última execução ' + date(row.lastRun) : '') + '</p>' +
         (row.queries.length ? '<details><summary>Consultas configuradas</summary><ul>' +
           row.queries.map(query => '<li>' + esc(query) + '</li>').join('') + '</ul></details>' : '') +
-        '<div class="hub-actions">' + action('Editar', attrs + ' data-action="edit"') + ' ' +
+        '<div class="hub-actions">' + action(row.paused ? 'Retomar' : 'Pausar', attrs + ' data-action="toggle-pause"') + ' ' +
+        action('Editar', attrs + ' data-action="edit"') + ' ' +
         action('Executar agora', attrs + ' data-action="run"') + '</div></article>';
     }).join('') || '<p class="help-text">Nenhum projeto cadastrado.</p>');
   }

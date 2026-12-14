@@ -9,6 +9,7 @@ export class DuckDuckGoSearchProvider extends BaseProviderAdapter {
 
   constructor() {
     super('duckduckgo', 'https://html.duckduckgo.com');
+    this.updateConfig({ ...this.config, timeoutMs: 20000, maxRetries: 1 });
   }
 
   override async search(query: SearchQuery): Promise<SearchResponse> {
@@ -33,7 +34,13 @@ export class DuckDuckGoSearchProvider extends BaseProviderAdapter {
     if (dateFilter) params['df'] = dateFilter;
 
     const startTime = Date.now();
-    const html = await this.makeRequest<string>('get', '/html/', undefined, params);
+    let html: string;
+    try {
+      html = await this.makeRequest<string>('get', '/html/', undefined, params);
+    } catch (error) {
+      this.logger.warn({ error: (error as Error).message }, 'DuckDuckGo HTML endpoint failed, trying lite endpoint');
+      html = await this.makeRequest<string>('get', 'https://lite.duckduckgo.com/lite/', undefined, params);
+    }
     const tookMs = Date.now() - startTime;
 
     if (/id=["']challenge-form|class=["']anomaly-modal|name=["']challenge-form/i.test(html)) {
@@ -59,15 +66,17 @@ export class DuckDuckGoSearchProvider extends BaseProviderAdapter {
     const $ = cheerio.load(html);
     const results: SearchResult[] = [];
 
-    $('.result').each((_, el) => {
+    $('.result, .result-link').each((_, el) => {
       const $result = $(el);
-      const $titleAnchor = $result.find('.result__title a, a.result__a, .result__a, h2 a').first();
+      const $titleAnchor = $result.is('a') ? $result : $result.find('.result__title a, a.result__a, .result__a, h2 a, a.result-link').first();
       const title = ($titleAnchor.text() || $result.find('.result__title').text()).trim();
       const rawUrl =
         $titleAnchor.attr('href') ||
         $result.find('.result__url').attr('href') ||
         $result.find('.result__url').text().trim();
-      const snippet = $result.find('.result__snippet').text().trim();
+      const snippet = ($result.is('a')
+        ? $result.closest('tr').next('tr').find('.result-snippet').text()
+        : $result.find('.result__snippet').text()).trim();
       const url = rawUrl ? this.cleanUrl(rawUrl) : null;
 
       if (title && url) {

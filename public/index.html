@@ -343,11 +343,13 @@
       <!-- View: Projetos de descoberta -->
       <section class="view" id="view-discovery" data-view="discovery">
         <div class="card">
-          <div class="card-header"><h2>Projetos de descoberta</h2><span class="chart-sub">Consultas e fontes monitoradas por projeto</span></div>
+          <div class="card-header"><h2>Projetos de descoberta</h2><span class="chart-sub">Consultas e fontes monitoradas por projeto</span>
+            <button class="btn btn-primary btn-sm" id="newProjectBtn" type="button">Novo projeto</button></div>
           <div class="hub-content" id="discoveryProjects"></div>
         </div>
-        <div class="card">
-          <div class="card-header"><h2>Configurar projeto</h2></div>
+        <div class="card" id="projectFormCard" hidden>
+          <div class="card-header"><h2 id="projectFormTitle">Configurar projeto</h2>
+            <button class="btn btn-secondary btn-sm" id="closeProjectForm" type="button">Fechar</button></div>
           <form id="discoveryForm" class="hub-form">
             <fieldset class="form-section">
               <legend>Identificação e frequência</legend>
@@ -424,6 +426,7 @@
                 <input id="clientSearch" type="search" placeholder="Buscar cliente">
               </label>
               <span id="clientCount" class="provider-count" role="status"></span>
+              <button class="btn btn-primary btn-sm" id="newClientBtn" type="button">Cadastrar cliente</button>
             </div>
             <div class="table-container"><table class="data-table" id="clientsTable">
               <thead><tr>
@@ -433,13 +436,6 @@
               </tr></thead>
               <tbody id="clientList"></tbody>
             </table></div>
-            <form id="createConsumerForm" class="hub-form client-create">
-              <div class="form-row">
-                <div class="form-group"><label for="consumerName">Nome do cliente</label><input id="consumerName" maxlength="100" required></div>
-                <div class="form-group"><label for="consumerIdInput">Identificador</label><input id="consumerIdInput" pattern="[a-z0-9][a-z0-9\-]{0,63}" required></div>
-              </div>
-              <button class="btn btn-primary" type="submit">Cadastrar cliente</button>
-            </form>
             <p id="consumerNewKeyLabel" class="client-newkey" hidden>
               <label for="consumerNewKey">Chave da nova integração — guarde agora, ela não será exibida novamente</label>
               <div class="input-with-toggle">

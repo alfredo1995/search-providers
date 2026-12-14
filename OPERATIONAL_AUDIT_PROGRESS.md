@@ -1,0 +1,79 @@
+# AUDITORIA OPERACIONAL — CHECKPOINT PERSISTENTE
+
+> Atualizado a cada etapa. Outro agente pode continuar daqui.
+
+## Estado base
+- Repo: alfredo1995/search-providers, branch main, HEAD 811ae5c
+- Deploy ativo: 06256172-e462-426b-ae9d-d31383f9c62e
+- Credenciais admin em uso: verificadas via sessão anterior (não registrar valores aqui)
+- Evidências: C:\Users\7\Downloads\Evidencias\SEARCH-PROVIDERS\AUDITORIA-OPERACIONAL-DEFINITIVA\
+
+## ETAPA 6 — Clientes e Projetos — EM ANDAMENTO
+
+### Reconciliação d6f4f81 vs relatório
+- Os 15 consumidores de teste já estavam `paused:true` em produção (pausa feita via API em sessão anterior, não no commit de código). Relatório anterior estava impreciso ao dizer "nenhum registro alterado" — correção registrada.
+- Consumidores ativos (paused=false): senha-freeroll-poker, job-agent-ai, alfredo-gomes-1995 → 3 legítimos.
+- Consumidores pausados: 16 (todos de teste/auditoria/validação).
+- AUTO JOB ≡ job-agent-ai (mesmo consumidor; projeto job-agent-ai-fontes consome dele).
+
+### Vazamento encontrado — projetos ativos com consumidor pausado/ausente
+| Projeto | interval | ciclos | consumerId | Problema |
+|---|---|---|---|---|
+| fasdfasdfas | 30min | 29 | fasdfasdfas (pausado) | rodava a cada 30min apesar do consumidor pausado |
+| dfasdfasdfasdfs | 30min | 9 | dfasdfasdfasdfs (REMOVIDO do hub) | projeto órfão ativo |
+| validacao-etapa3-e9b30d92ea | - | 0 | validacao-etapa3-e9b30d92ea (inexistente) | órfão, sem schedule |
+| validacao-job-agent-ai | - | 0 | - | validação manual, sem schedule |
+
+### Ação executada
+- [ ] Pausar os 4 projetos acima via PUT /api/discovery/projects (paused:true)
+- [ ] Preservar: nodejs-publicacoes (manual, sem schedule — inconclusivo), job-agent-ai-fontes, validacao-senha-freeroll-poker (reais)
+
+## ETAPA 7 — Provedores — PENDENTE
+Inventário de 27 confirmado via /api/admin/dashboard. Status atuais: ver PROVIDER_AUDIT.md (a criar)
+
+## ETAPA 8 — Custo zero — PENDENTE
+
+## ETAPA 9 — Cotas — PENDENTE (AUTO JOB 20/20, POKER 19/20 a investigar)
+
+## ETAPA 10 — Fontes — PENDENTE (489 total, 444 disp., 111 perm., 378 itens — baseline confirmado)
+
+## ETAPA 11/12 — Telemetria e alertas — PENDENTE
+
+## ETAPA 13/14/15 — UI/testes/deploy — PENDENTE
+
+## ETAPA 16 — Evidências — PENDENTE (diretório AUDITORIA-OPERACIONAL-DEFINITIVA)
+
+## ETAPA 6 — CONCLUÍDA (parcial: UI modal implementada)
+- Projetos órfãos/teste pausados em produção: fasdfasdfas, dfasdfasdfasdfs, validacao-etapa3-e9b30d92ea, validacao-job-agent-ai.
+- Preservados: job-agent-ai-fontes, validacao-senha-freeroll-poker (reais), nodejs-publicacoes (manual, inconclusivo).
+- Consumidores ativos: senha-freeroll-poker, job-agent-ai (≡ AUTO JOB), alfredo-gomes-1995. 16 pausados.
+- UI: cadastro de cliente movido para modal (botão "Cadastrar cliente"); formulário de projeto de descoberta agora oculto por padrão com botões Novo/Editar/Fechar + ação Pausar/Retomar.
+
+## ETAPA 7 — EM ANDAMENTO
+- 27 provedores auditados → PROVIDER_AUDIT.md
+- DDG: fallback lite + timeout 20s deployado (4394e820); re-teste após cooldown ~06:27 UTC
+- Exa 403: credencial rejeitada, documentado; não rotacionada
+- You.com 429: cooldown confirmado; restrito
+
+## ETAPA 8 — PARCIAL
+- Política custo zero preservada: nenhum provedor liberado sem confirmação; saldos ≠ gratuidade (documentado)
+
+## ETAPA 9 — CONCLUÍDA (código)
+- releaseSearch + liberação em falhas + headroom -2 para descoberta; 4 testes novos (282 total)
+- Deploy 4394e820
+
+## ETAPA 10 — AUDITORIA DE DADOS CONCLUÍDA / quarentena pendente
+- SOURCE_QUALITY_AUDIT.md — 489 fontes medidas; lixo restrito a projetos de teste já pausados
+
+## ETAPA 11/12 — PARCIAL
+- TELEMETRY_COVERAGE.md — cobertura real documentada; coletores externos pendentes de credenciais
+
+## ETAPA 13/14/15 — EM ANDAMENTO
+- UI: modal cliente + formulário projeto colapsável + pause/resume
+- Testes: 282 unit (278+4), typecheck/lint limpos
+
+## PRÓXIMAS TAREFAS
+1. Re-testar DDG em produção após 06:27 UTC
+2. Commit + push + deploy final
+3. Evidências AUDITORIA-OPERACIONAL-DEFINITIVA (screenshots modal cliente, fontes, provedores)
+4. Quarentena de fontes (schema + UI) — se contexto permitir

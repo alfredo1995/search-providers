@@ -153,6 +153,7 @@ export class DiscoveryEngine {
   constructor(private readonly hub: SearchEngine, private readonly controls?: {
     active: (consumer: string) => boolean;
     reserve: (consumer: string) => Promise<boolean>;
+    release?: (consumer: string) => Promise<void>;
     resetAt: (consumer: string) => Promise<string>;
     useCache?: () => boolean;
     slowDiscovery?: () => boolean;
@@ -584,6 +585,9 @@ export class DiscoveryEngine {
     run.monitoringFailures = checks.filter(row => row.monitoringError).length + run.unavailableCandidates.length;
     run.domainsAdded = 0;
     run.status = run.errors.length ? completed ? 'partial' : 'error' : 'success';
+    if (run.status === 'error' && project.consumerId && this.controls?.release) {
+      await this.controls.release(project.consumerId).catch(() => undefined);
+    }
     run.ended = new Date().toISOString();
     const newSources: DiscoveredSource[] = [];
     await this.change(state => {

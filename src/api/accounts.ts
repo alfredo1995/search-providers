@@ -115,5 +115,19 @@ export function createAccountControls(storage: StorageBackend) {
       usageQueue = reservation;
       return reservation;
     },
+    releaseSearch(id: string) {
+      const reservation = usageQueue.catch(() => undefined).then(async () => {
+        const { key } = usageToday();
+        const today = await dailyUsage(key);
+        const used = accountUsage(today, id);
+        if (used <= 0) return;
+        today.accounts[id] = used - 1;
+        today.total = Math.max(0, today.total - 1);
+        await storage.set(key, today, 48 * 3600);
+        await storage.flush?.();
+      });
+      usageQueue = reservation;
+      return reservation;
+    },
   };
 }
