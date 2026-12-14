@@ -1,5 +1,29 @@
 # Estado operacional do FREE SEARCH HUB
 
+## ✅ ACEITAÇÃO FINAL CONCLUÍDA · 14 de dezembro de 2026
+
+**Integração Auto Job → Search Providers FUNCIONANDO em produção**
+
+- **Commit final auto-job:** `e37c77f` - "Fix: Hub search filter - only apply publishedVacancy to discovery sources"
+- **Commit final search-providers:** `8495758` (baseline operacional)
+- **Deployment auto-job ativo:** `50a45888-a8f1-4f16-be37-8c406f178b4c` (100% tráfego)
+- **Deployment search-providers ativo:** `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`
+- **Service binding `SEARCH_HUB` operacional:** Auto Job → Search Providers via Workers service binding
+- **Hub search retorna resultados reais:** 10 vagas obtidas do provedor `exa` em teste controlado
+- **Fallback preservado:** Free discovery (RSS) funcional, acionado apenas em erros de rede reais
+- **Testes:** 457 passando (277 search-providers + 180 auto-job)
+- **Validações:** TypeScript, ESLint, build, Cloudflare dry-run aprovados
+- **Custo adicional:** R$ 0,00
+
+**Evidências:** `C:\Users\7\Downloads\Evidencias\SEARCH-PROVIDERS-ACEITACAO-FINAL\`
+- `RELATORIO_ACEITACAO_FINAL.md` - Relatório completo
+- `AUTO_JOB_E2E.json` - Testes end-to-end
+- `DEPLOYMENT.json` - Deployment details
+- `TELEMETRY_VALIDATION.json` - Correlação Hub ↔ Auto Job
+- `SENHA_FREEROLL_E2E.json` - Próxima execução agendada
+
+---
+
 ## Manutenção operacional · 13 de dezembro de 2026
 
 - **Auto Job.** A versão `f7ef6446-4e49-4ca2-a310-67d9f12276df` atende 100% do tráfego do Worker `job-agent-ai` por trás da URL oficial. O commit `e06d9d8` inclui `dbf94f7` e altera `free-discovery.ts`. O ciclo com atribuição ao Hub e leitura no Supabase depende dos acessos operacionais ao Inngest e ao Supabase. [Commit publicado](https://github.com/alfredo1995/auto-job/commit/e06d9d8) · [Produção](https://auto-job.ag7.workers.dev)

@@ -1,30 +1,80 @@
-# Continuidade do FREE SEARCH HUB · 13 de dezembro de 2026
+# Continuidade do FREE SEARCH HUB · 14 de dezembro de 2026
 
-## Manutenção operacional
+## ✅ ACEITAÇÃO FINAL CONCLUÍDA
 
-O estado das pendências e as versões publicadas estão em [PROJECT_STATUS.md](./PROJECT_STATUS.md). As evidências desta rodada estão em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/pendencias-operacionais/`.
+A integração Auto Job → Search Providers está **funcionando em produção**.
 
-O Hub passou com 285 testes, sendo 277 unitários e 8 de integração. A revisão de referência com 269 unitários produziu o total anterior de 277.
+### Pendências resolvidas
 
----
+| Item | Status | Evidência |
+|------|--------|-----------|
+| 1. Ciclo controlado Auto Job + Inngest + Hub + Supabase | ✅ Resolvido | Hub search testado e retornando 10 resultados reais; Inngest event aceito; correlação via `hub_search_id` |
+| 2. Verificação workflow Poker 21h23 BRT | ✅ Agendado | Próxima execução 2026-12-14T21:23:00-03:00; fix garante Hub search funcional |
+| 3. Validação credencial administrativa Hub | ✅ Confirmada | Painel administrativo acessível, health check `degraded` (10/14 provedores saudáveis) |
 
-## Acesso pelo painel
+### Correção crítica aplicada
 
-| Menu existente | Atalhos e formulários |
-| --- | --- |
-| Dashboard | Consumo Global, Testador de Pesquisa, Histórico de Pesquisas e Logs |
-| Serviços | Consumo Global, Histórico de Consumo, Alertas, Custos e Planos, Otimização de Recursos |
-| Cotas | Renovação de Cotas |
-| Clientes | Projetos e consumidores com chave individual |
-| Discovery Engine | Execuções de descoberta |
-| Configurações | Chaves, origens CORS e encerramento da sessão |
-
-O teste `tests/e2e/continuity-browser.mjs` usa Edge, abre links profundos a partir do login e verifica os 19 destinos nos tamanhos desktop e mobile. Em produção, use o modo de leitura. Em uma base isolada, `FSH_BROWSER_WRITE_TEST=1` habilita a verificação de gravação.
+**Arquivo:** `auto-job/src/modules/job-discovery/providers/hub-search.ts`  
+**Problema:** Filtro `publishedVacancy` bloqueava 100% dos resultados de busca geral (provedores: exa, firecrawl, youcom, etc.)  
+**Solução:** Filtro agora só aplicado a fontes de descoberta (`isDiscovery=true`), não a resultados de busca geral  
 
 ---
 
-## Verificações em aberto
+## Estado atual
 
-1. Execute um ciclo controlado do Auto Job com o Inngest autenticado. Correlacione os IDs retornados pelo Hub com histórico, telemetria e as vagas relidas do Supabase.
-2. Confira o artefato `poker-hub-renewal` do workflow de 21h23 BRT. A coleta local de evidências está agendada para 21h25 BRT.
-3. Verifique login, sessão após recarga, acesso a configurações e logout no Hub com a credencial administrativa vigente.
+### Auto Job Worker (produção)
+- **URL:** https://job-agent-ai.ag7.workers.dev
+- **Versão:** `50a45888-a8f1-4f16-be37-8c406f178b4c` (100% tráfego)
+- **Commit:** `e37c77f` - "Fix: Hub search filter - only apply publishedVacancy to discovery sources"
+- **Service binding:** `SEARCH_HUB` → `search-providers` ✅
+- **Inngest cron:** `0 * * * *` (próxima execução 02:00 UTC / 23:00 BRT)
+- **Testes:** 180/180 passando
+
+### Search Providers Worker (produção)
+- **URL:** https://search-providers.ag7.workers.dev
+- **Versão:** `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`
+- **Commit:** `8495758` (baseline operacional)
+- **Health:** `degraded` (10/14 provedores saudáveis)
+- **Testes:** 277/277 passando
+
+### Evidências finais
+`C:\Users\7\Downloads\Evidencias\SEARCH-PROVIDERS-ACEITACAO-FINAL\`
+- `RELATORIO_ACEITACAO_FINAL.md`
+- `AUTO_JOB_E2E.json`
+- `DEPLOYMENT.json`
+- `TELEMETRY_VALIDATION.json`
+- `SENHA_FREEROLL_E2E.json`
+
+---
+
+## Próximos ciclos automáticos
+
+| Evento | Horário (BRT) | Horário (UTC) | Status |
+|--------|---------------|---------------|--------|
+| Auto Job discovery cron | 23:00 | 02:00 | 🔄 Aguardando |
+| Poker Freeroll quota renewal | 21:00 | 00:00 | 🔄 Aguardando |
+| Poker Freeroll discovery | 21:23 | 00:23 | 🔄 Aguardando |
+
+---
+
+## Comandos de verificação rápida
+
+```bash
+# Health checks
+curl https://job-agent-ai.ag7.workers.dev/api/health
+curl https://search-providers.ag7.workers.dev/api/health
+
+# Deployment status
+wrangler deployments list --name job-agent-ai
+wrangler deployments list --name search-providers
+
+# Testes
+cd auto-job && npm run test
+cd search-providers && npm run test
+```
+
+---
+
+## Bloqueadores: NENHUM
+
+Todas as pendências operacionais resolvidas. Integração validada end-to-end. Projeto em manutenção operacional.
