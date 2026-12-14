@@ -189,6 +189,78 @@ describe('SearchEngine', () => {
     expect(ddgStatus!.enabled).toBe(true);
   });
 
+  it('distribui a carga entre provedores sem teto diário local', async () => {
+    const config = makeConfig();
+    config.databaseUrl = `sqlite:${path.join(tmpDir, 'managed.db')}`;
+    config.providers = {
+      duckduckgo: { name: 'duckduckgo', enabled: true, priority: 1, timeoutMs: 5000, maxRetries: 0 },
+      parallel: { name: 'parallel', enabled: true, priority: 2, timeoutMs: 5000, maxRetries: 0 },
+    } as any;
+    config.fallback.providers = ['duckduckgo', 'parallel'];
+
+    vi.spyOn(ProviderFactory, 'createProvider').mockImplementation((name) => ({
+      name, displayName: name, requiresApiKey: false, freeTierLimits: {},
+      initialize: vi.fn().mockResolvedValue(undefined),
+      search: vi.fn().mockResolvedValue({
+        results: [{ id: '1', title: 'Result', url: 'https://example.com', snippet: 'Snippet', source: 'web', provider: name }],
+        provider: name, query: '', tookMs: 1, page: 1, perPage: 10, fromCache: false,
+      }),
+      healthCheck: vi.fn().mockResolvedValue({ provider: name, healthy: true, lastCheck: new Date(), consecutiveFailures: 0, circuitOpen: false }),
+      getQuotaStatus: vi.fn(),
+      validateConfig: vi.fn().mockReturnValue(true),
+      getConfig: vi.fn().mockImplementation(() => config.providers[name as keyof typeof config.providers]),
+      updateConfig: vi.fn(),
+      shutdown: vi.fn().mockResolvedValue(undefined),
+    }) as any);
+
+    engine = new SearchEngine(config as any, true);
+    await engine.initialize();
+
+    const before = await engine.fallbackPlan({ query: 'docs', options: {} });
+    expect(before.effectiveOrder[0]).toBe('duckduckgo');
+
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    await engine.storageBackend().set(`quota:duckduckgo:daily:${day}`, 100);
+
+    const after = await engine.fallbackPlan({ query: 'docs', options: {} });
+    expect(after.effectiveOrder[0]).toBe('parallel');
+    expect(after.priorityReasons.duckduckgo).toContain('Consumo diário acumulado');
+  });
+
+  it('aplica tetos diários e mensais baseados na capacidade gratuita confirmada', async () => {
+    const config = makeConfig();
+    config.databaseUrl = `sqlite:${path.join(tmpDir, 'managed.db')}`;
+    config.server.zeroCostOnly = true;
+    config.providers = {
+      tinyfish: { name: 'tinyfish', enabled: true, apiKey: 'test-key', priority: 1, timeoutMs: 5000, maxRetries: 0 },
+      scrapedo: { name: 'scrapedo', enabled: true, apiKey: 'test-key', priority: 2, timeoutMs: 5000, maxRetries: 0 },
+    } as any;
+    config.fallback.providers = ['tinyfish', 'scrapedo'];
+
+    vi.spyOn(ProviderFactory, 'createProvider').mockImplementation((name, providerConfig) => ({
+      name, displayName: name, requiresApiKey: false, freeTierLimits: {},
+      initialize: vi.fn().mockResolvedValue(undefined),
+      search: vi.fn(),
+      healthCheck: vi.fn(),
+      getQuotaStatus: vi.fn(),
+      validateConfig: vi.fn().mockReturnValue(true),
+      getConfig: vi.fn().mockReturnValue(providerConfig),
+      updateConfig: vi.fn(),
+      shutdown: vi.fn().mockResolvedValue(undefined),
+    }) as any);
+
+    engine = new SearchEngine(config as any, true);
+    await engine.initialize();
+
+    const statuses = await engine.getProvidersStatus();
+    const tinyfish = statuses.find(row => row.name === 'tinyfish');
+    const scrapedo = statuses.find(row => row.name === 'scrapedo');
+    expect(tinyfish?.quota.daily.limit).toBe(200);
+    expect(scrapedo?.quota.daily.limit).toBe(33);
+    expect(scrapedo?.quota.monthly.limit).toBe(1000);
+  });
+
   it('healthCheck returns overall status', async () => {
     const config = makeConfig({ duckduckgo: { enabled: true } });
     config.databaseUrl = `sqlite:${path.join(tmpDir, 'test.db')}`;

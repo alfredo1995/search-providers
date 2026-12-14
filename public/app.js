@@ -317,7 +317,7 @@ class AdminPanel {
       const task = button.dataset.action;
       let body;
       if (task === 'quota') {
-        const input = window.prompt('Limite diário de buscas, de 1 a 20. Deixe em branco para usar o padrão.', button.dataset.limit ?? '');
+        const input = window.prompt('Limite diário de buscas, de 1 a 50. Deixe em branco para usar o padrão.', button.dataset.limit ?? '');
         if (input === null) return;
         body = { dailySearchLimit: input.trim() ? Number(input) : null };
       } else if (task === 'rename') {

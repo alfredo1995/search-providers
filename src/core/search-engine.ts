@@ -23,7 +23,9 @@ const searchJournalKey = 'hub:search-journal:v2';
 const integratedProviders = new Set(ProviderFactory.getAvailableProviders());
 const keylessProviders = new Set(['contextdev', 'exa', 'parallel', 'youcom']);
 const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish', 'browserbase', 'hasdata', 'crawl4ai', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu'];
-const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10, browserbase: 20, hasdata: 20, crawl4ai: 20, string: 10, keenable: 33, tinyfish: 33, valueserp: 5, scrapedo: 10, yep: 10, zenserp: 2, valyu: 20, oxylabs: 10 };
+const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10, browserbase: 20, hasdata: 20, crawl4ai: 20, string: 10, keenable: 200, tinyfish: 200, valueserp: 5, scrapedo: 33, yep: 10, zenserp: 2, valyu: 40, oxylabs: 10 };
+const defaultMonthlyLimits: Readonly<Record<string, number>> = { firecrawl: 1000, scrapedo: 1000, keenable: 100000, valyu: 1000 };
+const uncappedDailyReference = 100;
 const validationAgeMs = 48 * 3600000;
 const probeState = 'hub:provider-probe';
 const probeSources: Record<string, string> = {
@@ -271,10 +273,12 @@ export class SearchEngine {
     const priority = this.managed ? this.configuredPriority[name]! : provider.priority;
     const configured = { ...provider, priority, ...overrides, name };
     const ceiling = this.config.server.zeroCostOnly ? defaultDailyLimits[name] : undefined;
+    const monthlyCeiling = this.config.server.zeroCostOnly ? defaultMonthlyLimits[name] : undefined;
     return {
       ...configured,
       ...(this.config.server.zeroCostOnly ? { maxRetries: 0 } : {}),
       ...(ceiling ? { dailyQuota: Math.min(configured.dailyQuota ?? ceiling, ceiling) } : {}),
+      ...(monthlyCeiling ? { monthlyQuota: Math.min(configured.monthlyQuota ?? monthlyCeiling, monthlyCeiling) } : {}),
     };
   }
 
@@ -362,6 +366,9 @@ export class SearchEngine {
         ?? (!this.providerManager.isCircuitAvailable(name) ? 'Circuit breaker aberto' : undefined)
         ?? (quota.isExhausted ? 'Cota local esgotada' : undefined);
       const remaining = Math.min(...[quota.daily, quota.monthly].map(period => period?.limit ? (period.remaining ?? 0) / period.limit : 1));
+      const uncappedUse = quota.daily?.limit == null
+        ? Math.min((quota.daily?.used ?? 0) / (defaultDailyLimits[name] ?? uncappedDailyReference), 1)
+        : 0;
       const attempts = observation?.executions ?? 0;
       const successes = observation?.successes ?? 0;
       const failures = (attempts - successes) / (attempts + 3);
@@ -376,6 +383,7 @@ export class SearchEngine {
         { label: 'Buscas sem resultados úteis', impact: 8 * empty },
         { label: 'Latência medida', impact: latency },
         { label: 'Cota consumida', impact: 3 * (1 - remaining) },
+        { label: 'Consumo diário acumulado', impact: 2 * uncappedUse },
         { label: 'Uso de créditos', impact: Number(metered) },
         { label: 'Falhas consecutivas', impact: 2 * streak },
         { label: 'Histórico de resultados úteis', impact: -useful / 2 },

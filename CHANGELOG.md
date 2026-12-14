@@ -28,6 +28,12 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Zenserp e Valyu integrados (36 provedores)**: Zenserp (`GET app.zenserp.com/api/v2/search`, SERP Google com franquia mensal gratuita, teto local de 2/dia) e Valyu (`POST api.valyu.ai/v1/search`, índice web + datasets, 1.000–2.000 créditos/mês gratuitos, teto de 20/dia).
 - **Oxylabs integrado (37º provedor)**: `POST realtime.oxylabs.io/v1/queries` com Bearer e `source=google_search`. A chave autentica, mas a cota do plano retornou 429 e a modalidade gratuita não foi confirmada — permanece `cost_blocked` até confirmação administrativa.
 
+### Changed
+
+- **Capacidade dinâmica por provedor**: tetos diários locais revisados conforme a franquia gratuita confirmada — TinyFish e Keenable sobem para 200 tentativas/dia (12.000 req/dia e 100.000 req/mês externos), Scrape.do para 33/dia (1.000 créditos/mês), Valyu para 40/dia (1.000–2.000 créditos/mês). Novo teto mensal interno para provedores com franquia mensal comprovada: Firecrawl, Scrape.do e Valyu em 1.000/mês e Keenable em 100.000/mês. Provedores com crédito único, pré-pago ou franquia não confirmada mantêm tetos conservadores.
+- **Anti-concentração no roteamento**: novo fator `Consumo diário acumulado` no `fallbackPlan` penaliza provedores sem teto diário local conforme o uso do dia, distribuindo pesquisas entre alternativas equivalentes. O motivo entra em `priorityReasons` junto aos demais fatores.
+- **Cota por consumidor configurável até 50/dia**: `dailySearchLimit` aceita 1–50 (antes 1–20). O padrão continua 20/dia e o teto agregado de 200/dia permanece, preservando isolamento e reserva de descoberta (`limite − 2`).
+
 ### Fixed
 
 - Painel admin: campo de busca de clientes ganha atributos anti-autofill (`data-lpignore`, `data-1p-ignore`) e é limpo ao entrar na aba, corrigindo filtro residual entre navegações.
@@ -36,7 +42,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Validation
 
-- 286 testes unitários + 8 de integração; typecheck, lint, build, npm pack e `wrangler deploy --dry-run` aprovados.
+- 308 testes unitários + 8 de integração; typecheck, lint, build, npm pack e `wrangler deploy --dry-run` aprovados.
+- Benchmark local controlado dos provedores sem chave (DuckDuckGo, Parallel, Context.dev, Exa, You.com, Hacker News): 3 consultas representativas cada — Exa respondeu 3/3 localmente (confirma que o 403 é restrição a IPs Cloudflare), You.com manteve 429 de plano, demais com 5 resultados válidos em ~0,4–1,5s.
 - Evidências em `Downloads/Evidencias/SEARCH-PROVIDERS/AUDITORIA-OPERACIONAL-FINAL/`.
 
 ---

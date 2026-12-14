@@ -890,7 +890,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
   server.patch('/api/admin/consumers/:id', async request => {
     const id = slug.parse(request.params.id);
     const patch = z.object({ label: z.string().trim().min(1).max(100).optional(), paused: z.boolean().optional(),
-      remove: z.literal(true).optional(), dailySearchLimit: z.number().int().min(1).max(20).nullable().optional() })
+      remove: z.literal(true).optional(), dailySearchLimit: z.number().int().min(1).max(50).nullable().optional() })
       .strict().parse(request.body);
     await hub.updateSettings(saved => {
       const consumers = saved.consumers ?? [];

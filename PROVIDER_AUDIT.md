@@ -65,6 +65,39 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 - **Três provedores habilitados**: Browserbase, HasData e Crawl4AI receberam chaves válidas e confirmação administrativa de plano gratuito sem cobrança de excedente. Limites diários conservadores de 20 tentativas. Os adaptadores de Browserbase e HasData continham guarda `verifyFreeAccount` que bloqueava chamadas mesmo com a confirmação; a guarda foi removida e os testes de produção confirmaram resultados reais.
 - **Spider integrado como 28º provedor**: adaptador `POST api.spider.cloud/search` com Bearer, normalização de `content[]` e catálogo/fábrica atualizados. A API é pay-as-you-go sem franquia gratuita, portanto permanece `cost_blocked` sob `zeroCostOnly` até decisão administrativa sobre o saldo pré-pago da conta.
 
+## Capacidade dinâmica e benchmark · 2026-12-14 (noite)
+
+### Tetos internos revisados conforme franquia externa confirmada
+
+| Provedor | Franquia externa confirmada | Teto diário anterior | Teto diário atual | Teto mensal interno |
+|---|---|---|---|---|
+| tinyfish | 12.000 req/dia (Hobby) | 33 | 200 | — (renovação diária) |
+| keenable | 100.000 req/mês | 33 | 200 | 100.000 |
+| scrapedo | 1.000 créditos/mês | 10 | 33 | 1.000 |
+| valyu | 1.000–2.000 créditos/mês | 20 | 40 | 1.000 (piso conservador) |
+| zenserp | franquia mensal free, valor não confirmado | 2 | 2 (mantido) | — |
+| youcom | plano free com 429 de plano | 100 | 100 (mantido) | — |
+| socialcrawl, string, yep, valueserp, apish | crédito pré-pago/não renovável | 5–10 | mantidos | — |
+| browserbase, hasdata, crawl4ai | plano free, limites externos não detalhados | 20 | 20 (mantidos) | — |
+| firecrawl | 1.000 créditos/mês (816 restantes auditados) | sem teto local | sem teto diário | 1.000 |
+
+Regras preservadas: `zeroCostOnly` fail-closed, reserva atômica antes da chamada, `reservePercent` 20% para buscas de fundo e `prioritizeProviders` por saldo externo confirmado. Nenhum limite foi aumentado sem evidência de capacidade gratuita renovável ou confirmada.
+
+### Benchmark local controlado (provedores sem chave, IP residencial)
+
+3 consultas representativas (inglês, português e vagas de emprego), `maxResults=5`:
+
+| Provedor | Sucessos | Latência média | Resultados válidos | Observação |
+|---|---|---|---|---|
+| duckduckgo | 3/3 | ~794ms | 5/5 | anti-bot não disparou fora da Cloudflare |
+| parallel | 3/3 | ~683ms | 5/5 | melhor latência do grupo |
+| contextdev | 3/3 | ~1.284ms | 5/5 | 429 com cooldown já conhecido |
+| exa | 3/3 | ~505ms | 5/5 | **confirma bloqueio exclusivo a IPs Cloudflare** no MCP |
+| youcom | 0/3 | ~222ms | — | 429 persistente de plano gratuito |
+| hackernews | 3/3 | ~371ms | 0/5 | índice especializado; consultas genéricas sem correspondência |
+
+Provedores com chave (Firecrawl, TinyFish, Keenable, Scrape.do, Valyu, Zenserp, Yep, String, ValueSERP, Browserbase, HasData, Crawl4AI, SocialCrawl, Apify, LangSearch) não puderam ser benchmarkados localmente porque as credenciais residem nos secrets do Worker; a validação em produção depende de sessão administrativa.
+
 ## Limitações externas (não recuperáveis autonomamente)
 
 - **Exa**: `mcp.exa.ai` responde 403 a requisições originadas de IPs Cloudflare (validado: mesmo payload funciona localmente e via curl residencial). Recuperação automática via probe horário caso o bloqueio cesse.

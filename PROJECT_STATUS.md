@@ -1,5 +1,16 @@
 # Estado operacional do FREE SEARCH HUB
 
+## Otimização inteligente de capacidade · 14 de dezembro de 2026 (noite, BRT)
+
+- **Capacidade dinâmica.** Tetos diários dos provedores revisados conforme franquia gratuita confirmada: TinyFish e Keenable 200/dia, Scrape.do 33/dia, Valyu 40/dia. Novo teto mensal interno para Firecrawl, Scrape.do, Valyu (1.000/mês) e Keenable (100.000/mês). Créditos não renováveis e franquias não confirmadas mantêm tetos conservadores. [Auditoria](./PROVIDER_AUDIT.md)
+- **Anti-concentração.** O `fallbackPlan` penaliza provedores sem teto diário local pelo consumo acumulado do dia (`Consumo diário acumulado` em `priorityReasons`), distribuindo pesquisas entre alternativas equivalantes sem desperdiçar franquias.
+- **Cotas de consumidor.** `dailySearchLimit` configurável até 50/dia (padrão 20, agregado 200/dia). Reserva atômica, liberação em falha e headroom de descoberta preservados.
+- **Benchmark local.** DuckDuckGo, Parallel, Context.dev e Exa responderam 3/3 com 5 resultados válidos; Exa funcionou fora da Cloudflare, confirmando o bloqueio externo; You.com manteve 429 de plano; Hacker News sem correspondência para consultas genéricas.
+- **Testes.** 308 unitários + 8 de integração aprovados; typecheck e lint limpos.
+- **Impedimentos.** Benchmark e validação dos painéis admin/consumidor em produção dependem de credenciais vigentes, indisponíveis nesta estação. Ativação do Apify exige `actorId` configurado no painel.
+
+---
+
 ## Auditoria operacional final · 14 de dezembro de 2026 (BRT)
 
 - **Baseline visual oficial.** A interface do refinamento final (`db0ca7b`, `87a80f0`) permanece como referência. Correção adicional no filtro de clientes do painel admin (atributos anti-autofill e limpeza do campo ao trocar de aba) commitada nesta etapa.

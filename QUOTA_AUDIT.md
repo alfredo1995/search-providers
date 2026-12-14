@@ -19,3 +19,9 @@
 
 ## Pendente
 - Auditoria de reservas históricas (impossível retroativamente — contadores diários expiram).
+
+## Atualização · 2026-12-14 (capacidade dinâmica)
+
+- **Cota por consumidor**: `dailySearchLimit` configurável de 1–50/dia (antes 1–20); padrão e cadastro continuam 20/dia. Teto agregado de 200/dia inalterado. Projetos internos autorizados podem receber limite maior via painel admin sem abrir acesso ilimitado.
+- **Tetos de provedor**: `defaultDailyLimits` revisados para a capacidade gratuita confirmada (TinyFish/Keenable 200/dia, Scrape.do 33/dia, Valyu 40/dia). Novo `defaultMonthlyLimits` aplica teto mensal interno a Firecrawl, Scrape.do, Valyu (1.000) e Keenable (100.000), ambos limitados também por `monthlyQuota` configurável.
+- **Anti-concentração**: `fallbackPlan` passou a penalizar (`Consumo diário acumulado`, peso 2) provedores sem teto diário local conforme `quota.daily.used`, distribuindo a carga entre alternativas equivalentes. O motivo é exposto em `priorityReasons`.
