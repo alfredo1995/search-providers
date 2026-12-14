@@ -99,10 +99,10 @@ function esc(value) {
 /* ---------- Preferência de pesquisa (seletor acessível) ---------- */
 
 const preferenceOptions = [
-  ['automatic', 'Automático', 'O Hub escolhe a melhor ordem conforme disponibilidade, cotas e latência. Recomendado.'],
-  ['prefer_personal', 'Priorizar meus provedores', 'Suas chaves e provedores cadastrados tentam primeiro; os compartilhados entram como reserva.'],
-  ['prefer_shared', 'Priorizar provedores compartilhados', 'Os provedores do Hub tentam primeiro; os seus entram como reserva.'],
-  ['personal_only', 'Utilizar somente meus provedores', 'Apenas provedores cadastrados por você podem atender as pesquisas.'],
+  ['automatic', 'Automático'],
+  ['prefer_personal', 'Priorizar meus provedores'],
+  ['prefer_shared', 'Priorizar provedores compartilhados'],
+  ['personal_only', 'Utilizar somente meus provedores'],
 ];
 
 let prefOutsideBound = false;
@@ -111,12 +111,12 @@ function renderPreferenceSelect(current) {
   const selected = preferenceOptions.find(([value]) => value === current) ?? preferenceOptions[0];
   container.innerHTML =
     '<button type="button" class="pref-select-trigger" aria-haspopup="listbox" aria-expanded="false">' +
-      '<span class="pref-select-value"><strong>' + esc(selected[1]) + '</strong><small>' + esc(selected[2]) + '</small></span>' +
+      '<span class="pref-select-value"><strong>' + esc(selected[1]) + '</strong></span>' +
       '<svg class="pref-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
     '<ul class="pref-select-menu" role="listbox" aria-label="Preferência de pesquisa">' +
-      preferenceOptions.map(([value, title, description]) =>
+      preferenceOptions.map(([value, title]) =>
         '<li role="option" tabindex="-1" data-value="' + value + '" aria-selected="' + (value === selected[0]) + '">' +
-          '<strong>' + esc(title) + '</strong><small>' + esc(description) + '</small></li>').join('') + '</ul>';
+          '<strong>' + esc(title) + '</strong></li>').join('') + '</ul>';
   const trigger = container.querySelector('.pref-select-trigger');
   const menu = container.querySelector('.pref-select-menu');
   const setOpen = open => {
@@ -139,7 +139,6 @@ function renderPreferenceSelect(current) {
     const option = preferenceOptions.find(([key]) => key === value);
     if (!option) return;
     trigger.querySelector('strong').textContent = option[1];
-    trigger.querySelector('small').textContent = option[2];
     menu.querySelectorAll('[role="option"]').forEach(item => item.setAttribute('aria-selected', String(item.dataset.value === value)));
     setOpen(false);
     trigger.focus();
@@ -176,49 +175,40 @@ function modeFor(name) {
   return catalogModes[name] ?? personalState.modes[name];
 }
 
-function isCustomSelection(select) {
-  return select.value === 'other' || Boolean(personalState.providers.find(row => row.provider === select.value)?.custom);
-}
-
-function customPayload(prefix) {
-  const num = name => {
-    const raw = id(prefix + 'Custom' + name).value.trim();
-    return raw ? Number(raw) : undefined;
-  };
-  return {
-    label: id(prefix + 'CustomName').value.trim() || undefined,
-    baseUrl: id(prefix + 'CustomBaseUrl').value.trim(),
-    integration: id(prefix + 'CustomIntegration').value,
-    authMethod: id(prefix + 'CustomAuth').value,
-    dailyLimit: num('Daily'),
-    monthlyLimit: num('Monthly'),
-    notes: id(prefix + 'CustomNotes').value.trim() || undefined,
-  };
-}
-
 function customSlug(name) {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+function resolveProviderSelection(prefix) {
+  const select = id(prefix + 'Provider');
+  const existing = personalState.providers.find(row => row.provider === select.value);
+  if (select.value !== 'other' && !existing?.custom) {
+    return { provider: select.value, custom: false, existing };
+  }
+  const label = select.value === 'other' ? id(prefix + 'CustomName').value.trim() : '';
+  const name = select.value === 'other' ? customSlug(label) : select.value;
+  if (!name) throw new Error('Informe o nome do provedor.');
+  const known = name ? modeFor(name) : undefined;
+  if (known && known !== 'unsupported') {
+    return { provider: name, custom: false,
+      existing: personalState.providers.find(row => row.provider === name) };
+  }
+  return { provider: name, custom: true, label,
+    existing: personalState.providers.find(row => row.provider === name) ?? existing };
+}
+
 function configureProviderFields(prefix) {
   const select = id(prefix + 'Provider');
-  const mode = select.value === 'other' ? undefined : modeFor(select.value);
+  const isOther = select.value === 'other';
   const existing = personalState.providers.find(row => row.provider === select.value);
-  const custom = select.value === 'other' || Boolean(existing?.custom);
+  const custom = isOther || Boolean(existing?.custom);
+  const mode = isOther ? undefined : modeFor(select.value);
   const fields = id(prefix + 'CustomFields');
-  if (fields) fields.hidden = !custom;
+  if (fields) fields.hidden = !isOther;
   const keyField = id(prefix + 'KeyField');
   if (keyField) keyField.hidden = custom ? false : (mode === 'none' || !personalState.canStoreKeys);
   const sourceField = id(prefix + 'SourceField');
   if (sourceField) sourceField.hidden = custom || !['rss', 'atom', 'sitemap'].includes(select.value);
-  const help = id(prefix === 'personal' ? 'personalProviderHelp' : 'connectProviderHelp');
-  if (help) {
-    help.textContent = custom
-      ? 'Provedores sem adaptador ficam pendentes de integração até a validação. O endpoint precisa ser HTTPS público.'
-      : mode === 'none' ? 'Ativação direta sem chave. O teste consome uma pesquisa.'
-        : existing?.hasKey ? 'Deixe a chave em branco para usar a credencial salva no teste. Cada teste consome uma pesquisa.'
-          : 'Use uma chave da modalidade gratuita. Cada teste consome uma pesquisa.';
-  }
   const testButton = id(prefix === 'personal' ? 'testPersonalProvider' : 'testConnectProvider');
   if (testButton) testButton.disabled = !select.value;
 }
@@ -226,36 +216,28 @@ function configureProviderFields(prefix) {
 function fillCustomFields(prefix, custom) {
   if (!custom) return;
   id(prefix + 'CustomName').value = custom.label ?? '';
-  id(prefix + 'CustomBaseUrl').value = custom.baseUrl ?? '';
-  id(prefix + 'CustomIntegration').value = custom.integration ?? 'rest';
-  id(prefix + 'CustomAuth').value = custom.authMethod ?? 'bearer';
-  id(prefix + 'CustomDaily').value = custom.dailyLimit ?? '';
-  id(prefix + 'CustomMonthly').value = custom.monthlyLimit ?? '';
-  id(prefix + 'CustomNotes').value = custom.notes ?? '';
 }
 
 function readProviderPayload(prefix) {
-  const select = id(prefix + 'Provider');
   const apiKey = id(prefix + 'ApiKey') ? id(prefix + 'ApiKey').value.trim() : '';
   const sourceUrl = id(prefix + 'SourceUrl') ? id(prefix + 'SourceUrl').value.trim() : '';
-  const existing = personalState.providers.find(row => row.provider === select.value);
-  if (select.value === 'other' || existing?.custom) {
-    const name = select.value === 'other' ? customSlug(id(prefix + 'CustomName').value) : select.value;
-    if (!name) throw new Error('Informe o nome do provedor.');
+  const selected = resolveProviderSelection(prefix);
+  if (selected.custom) {
+    const prior = selected.existing?.custom;
     return {
-      provider: name,
+      provider: selected.provider,
       body: {
         ...(apiKey ? { apiKey } : {}), enabled: true,
-        custom: customPayload(prefix),
+        custom: { ...(prior ?? {}), label: selected.label || prior?.label || undefined },
       },
     };
   }
-  const mode = modeFor(select.value);
-  if (mode === 'required' && !apiKey && !existing?.hasKey) {
+  const mode = modeFor(selected.provider);
+  if (mode === 'required' && !apiKey && !selected.existing?.hasKey) {
     throw new Error('Este provedor requer uma API Key.');
   }
   return {
-    provider: select.value,
+    provider: selected.provider,
     body: { ...(apiKey && mode !== 'none' ? { apiKey } : {}), enabled: true },
     test: { apiKey: apiKey || undefined, sourceUrl: sourceUrl || undefined },
   };
@@ -272,19 +254,12 @@ async function saveProviderEntry(prefix, output) {
 async function testProviderEntry(prefix, output) {
   const select = id(prefix + 'Provider');
   if (!select.value) throw new Error('Selecione um provedor.');
-  const existing = personalState.providers.find(row => row.provider === select.value);
-  let provider = select.value;
-  let test;
-  if (select.value === 'other') {
-    throw new Error('Salve o provedor personalizado antes de testar a conexão.');
+  const selected = resolveProviderSelection(prefix);
+  if (selected.custom && select.value === 'other' && !selected.existing) {
+    throw new Error('Salve o provedor antes de testar a conexão.');
   }
-  if (existing?.custom) {
-    provider = select.value;
-    test = {};
-  } else {
-    test = readProviderPayload(prefix).test ?? {};
-  }
-  return api('/api/account/providers/' + provider + '/test', test, 'POST');
+  const test = selected.custom ? {} : readProviderPayload(prefix).test ?? {};
+  return api('/api/account/providers/' + selected.provider + '/test', test, 'POST');
 }
 
 function renderPersonalProviders(own) {
@@ -305,12 +280,6 @@ function renderPersonalProviders(own) {
   configureProviderFields('personal');
   const list = id('personalProviders');
   list.replaceChildren();
-  if (!own.providers.length) {
-    const item = document.createElement('li');
-    item.className = 'help-text';
-    item.textContent = 'Nenhum provedor próprio cadastrado. Use "Adicionar provedor" para conectar uma chave sua.';
-    list.append(item);
-  }
   for (const row of own.providers) {
     const item = document.createElement('li');
     const detail = document.createElement('div');
@@ -338,7 +307,7 @@ function renderPersonalProviders(own) {
       button.textContent = label;
       button.onclick = async () => {
         if (action === 'edit') {
-          editor.open = true;
+          editor.hidden = false;
           selection.value = row.provider;
           personalInput.value = '';
           fillCustomFields('personal', row.custom);
@@ -362,7 +331,7 @@ function renderPersonalProviders(own) {
 }
 
 selection.onchange = () => { personalInput.value = ''; configureProviderFields('personal'); };
-id('openPersonalProviderEditor').onclick = () => { editor.open = true; selection.focus(); };
+id('openPersonalProviderEditor').onclick = () => { editor.hidden = false; selection.focus(); };
 
 id('personalProviderForm').onsubmit = async event => {
   event.preventDefault();
@@ -408,10 +377,6 @@ connectSelect.onchange = () => {
   id('connectSourceUrl').value = '';
   configureProviderFields('connect');
 };
-for (const field of ['connectCustomName', 'connectCustomBaseUrl', 'connectCustomIntegration', 'connectCustomAuth',
-  'connectCustomDaily', 'connectCustomMonthly', 'connectCustomNotes']) {
-  id(field).addEventListener('input', () => configureProviderFields('connect'));
-}
 id('toggleConnectKey').onclick = event => {
   const input = id('connectApiKey');
   const revealed = input.type === 'password';
@@ -848,10 +813,14 @@ function renderDashboardCharts(account) {
     '<span class="dist-name">' + esc(name) + '</span><strong>' + fmt(count) + '</strong>' +
     '<span class="dist-pct">' + (outcomeTotal ? (count / outcomeTotal * 100).toFixed(1) + '%' : '—') + '</span></li>').join('') + '</ul>' : '';
   if (outcomeItems.length) {
+    const canvas = id('chartOutcome');
+    if (canvas) canvas.style.display = '';
     window.fshCharts.makeChart('chartOutcome', {
-      type: 'doughnut',
-      data: { labels: outcomeItems.map(i => i[0]), datasets: [{ data: outcomeItems.map(i => i[1]), backgroundColor: outcomeItems.map(i => i[2]), borderWidth: 2, borderColor: theme.surface }] },
-      options: { cutout: '62%', plugins: { legend: { display: false } } },
+      type: 'bar',
+      data: { labels: outcomeItems.map(i => i[0]), datasets: [{ data: outcomeItems.map(i => i[1]),
+        backgroundColor: outcomeItems.map(i => i[2]), borderRadius: 4, maxBarThickness: 24, barPercentage: 0.72 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
     }, reducedMotion);
   } else {
     window.fshCharts.destroyCharts('chartOutcome');
@@ -1089,7 +1058,9 @@ async function loadAllSourcesForCharts() {
 }
 
 const apiBase = location.origin;
-id('accountApiUrl').textContent = apiBase + '/api/search';
+const accountApiUrl = apiBase + '/api/search';
+id('accountApiUrl').textContent = accountApiUrl;
+id('accountApiUrl').title = accountApiUrl;
 const queryBody = '{"query":"TypeScript official documentation","options":{"maxResults":5}}';
 const webExample = [
   'async function search(base, key) {',

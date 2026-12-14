@@ -556,7 +556,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
   const personalKey = z.string().trim().min(8).max(2048).regex(/^\S+$/);
   const customProvider = z.object({
     label: z.string().trim().min(1).max(80).optional(),
-    baseUrl: z.string().trim().url().max(500),
+    baseUrl: z.string().trim().url().max(500).optional(),
     integration: z.enum(['openai-compatible', 'rest', 'graphql', 'custom']).optional(),
     authMethod: z.enum(['bearer', 'header', 'query', 'none']).optional(),
     dailyLimit: z.number().int().min(1).max(1000000).optional(),
@@ -564,6 +564,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     notes: z.string().trim().max(500).optional(),
   }).strict();
   const validateCustomProvider = (custom: z.infer<typeof customProvider>) => {
+    if (!custom.baseUrl) return;
     let url: URL;
     try { url = publicUrl(custom.baseUrl); }
     catch { throw httpError('Endereço do provedor inválido ou não público', 422); }

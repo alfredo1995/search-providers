@@ -135,6 +135,7 @@ class AdminPanel {
   dash = null;
   dashPeriod = 'today';
   quotaSort = 'name';
+  quotaStatus = '';
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   async init() {
@@ -342,8 +343,9 @@ class AdminPanel {
     };
     id('clientSearch').oninput = () => this.renderClients();
     id('providerSearch').oninput = id('providerStatus').onchange = () => this.renderProviders();
-    id('quotaSort').onchange = event => {
-      this.quotaSort = event.target.value;
+    id('quotaSort').onchange = id('quotaStatus').onchange = event => {
+      if (event.target.id === 'quotaSort') this.quotaSort = event.target.value;
+      else this.quotaStatus = event.target.value;
       if (this.providers.length) this.renderQuotas('quotasGrid', this.providers);
     };
     id('providersTableBody').onclick = event => {
@@ -977,7 +979,20 @@ class AdminPanel {
     return 5;
   }
 
+  quotaStatusMatch(row) {
+    const filter = this.quotaStatus;
+    if (!filter) return true;
+    const info = this.quotaProfile(row);
+    if (filter === 'near_limit') return info.pct != null && info.pct >= 70 && info.pct < 90;
+    if (filter === 'critical') return info.pct != null && info.pct >= 90 && info.pct < 100;
+    if (filter === 'exhausted') return row.status === 'quota_exhausted' || (info.pct != null && info.pct >= 100);
+    if (filter === 'unknown') return row.quota?.state === 'unknown';
+    if (filter === 'disabled') return row.status === 'disabled' || row.enabled === false;
+    return row.status === filter;
+  }
+
   renderQuotas(target, providers) {
+    const visible = providers.filter(row => this.quotaStatusMatch(row));
     const reading = (title, period) => {
       if (!period) return '';
       const { used, limit, remaining, resetAt, checkedAt } = period;
@@ -990,7 +1005,7 @@ class AdminPanel {
         '<small>Renovação ' + date(resetAt) + (checkedAt ? ' · consultada em ' + date(checkedAt) : '') + '</small></div>';
     };
     const sortKey = this.quotaSort ?? 'name';
-    const profiles = new Map(providers.map(row => [row.name, this.quotaProfile(row)]));
+    const profiles = new Map(visible.map(row => [row.name, this.quotaProfile(row)]));
     const compare = (a, b) => {
       const pa = profiles.get(a.name);
       const pb = profiles.get(b.name);
@@ -999,7 +1014,7 @@ class AdminPanel {
       if (sortKey === 'renewal') return String(pa?.resetAt ?? '9999').localeCompare(String(pb?.resetAt ?? '9999')) || a.name.localeCompare(b.name, 'pt-BR');
       return a.name.localeCompare(b.name, 'pt-BR');
     };
-    const ordered = [...providers].sort((a, b) => this.quotaGroup(a) - this.quotaGroup(b) || compare(a, b));
+    const ordered = [...visible].sort((a, b) => this.quotaGroup(a) - this.quotaGroup(b) || compare(a, b));
     html(target, ordered.map(row => '<article class="quota-card"><div class="quota-header"><h3>' + esc(row.name) + '</h3>' + tag(row.status) + '</div>' +
       ([row.quota.daily, row.quota.monthly].some(period => period?.limit != null)
         ? reading('Cota local diária', row.quota.daily?.limit != null ? row.quota.daily : null) +

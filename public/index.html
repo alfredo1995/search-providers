@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SEARCH PROVIDERS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css?v=25">
+  <link rel="stylesheet" href="/styles.css?v=26">
   <link rel="stylesheet" href="/usage.css?v=6">
   <script src="/theme.js"></script>
   <script src="/vendor/chart.umd.min.js" defer></script>
@@ -288,6 +288,20 @@
             <span class="chart-sub">Cotas internas do Hub e saldos externos quando disponíveis</span>
           </div>
           <div class="quota-toolbar">
+            <label for="quotaStatus">Status
+              <select id="quotaStatus">
+                <option value="">Todos os status</option>
+                <option value="available">Disponível</option>
+                <option value="auth_error">Erro de autenticação</option>
+                <option value="cost_blocked">Custo zero não confirmado</option>
+                <option value="temporary_error">Temporariamente indisponível</option>
+                <option value="near_limit">Próximo do limite</option>
+                <option value="critical">Crítico</option>
+                <option value="exhausted">Esgotado</option>
+                <option value="disabled">Desabilitado</option>
+                <option value="unknown">Desconhecido</option>
+              </select>
+            </label>
             <label for="quotaSort">Ordenar por
               <select id="quotaSort">
                 <option value="name">Nome</option>
@@ -581,6 +595,6 @@
 
   <script src="/shared.js?v=2"></script>
   <script src="/usage.js?v=4"></script>
-  <script src="/app.js?v=26"></script>
+  <script src="/app.js?v=27"></script>
 </body>
 </html>

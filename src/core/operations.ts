@@ -58,7 +58,7 @@ export type ProviderOverrides = Partial<Pick<ProviderConfig, 'enabled' | 'priori
 export type ProviderPreference = 'automatic' | 'prefer_personal' | 'prefer_shared' | 'personal_only';
 export interface PersonalProviderCustom {
   label?: string;
-  baseUrl: string;
+  baseUrl?: string;
   integration?: string;
   authMethod?: 'bearer' | 'header' | 'query' | 'none';
   dailyLimit?: number;

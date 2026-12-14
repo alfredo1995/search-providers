@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Painel do projeto · SEARCH PROVIDERS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css?v=25">
+  <link rel="stylesheet" href="/styles.css?v=26">
   <script src="/theme.js"></script>
   <script src="/shared.js?v=2"></script>
   <script src="/vendor/chart.umd.min.js" defer></script>
-  <script src="/account.js?v=7" defer></script>
+  <script src="/account.js?v=8" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#accountPageTitle">Ir para o conteúdo</a>
@@ -315,58 +315,27 @@
         <div class="card-header"><h2>Meus provedores</h2></div>
         <div class="card-body account-section">
           <div class="form-group" style="max-width: 420px;">
-            <span class="form-label" id="providerPreferenceLabel">Preferência de pesquisa</span>
             <div class="pref-select" id="providerPreference"></div>
           </div>
-          <p class="help-text">Define como o Hub escolhe entre seus provedores e os compartilhados em cada pesquisa.</p>
           <ul class="account-providers" id="personalProviders"></ul>
           <div class="hub-actions">
             <button class="btn btn-secondary" type="button" id="openPersonalProviderEditor">Adicionar provedor</button>
           </div>
-          <details id="personalProviderEditor">
-            <summary>Adicionar ou atualizar provedor</summary>
+          <div id="personalProviderEditor" hidden>
             <form id="personalProviderForm" class="account-section">
               <div class="form-group"><label for="personalProvider">Provedor</label><select id="personalProvider" required></select></div>
               <div class="custom-provider-fields" id="personalCustomFields" hidden>
-                <div class="form-row">
-                  <div class="form-group"><label for="personalCustomName">Nome do provedor</label><input id="personalCustomName" maxlength="80" placeholder="ex.: Minha API de busca"></div>
-                  <div class="form-group"><label for="personalCustomBaseUrl">URL base ou endpoint (HTTPS)</label><input id="personalCustomBaseUrl" type="url" maxlength="500" placeholder="https://api.exemplo.com/v1"></div>
-                </div>
-                <div class="form-row">
-                  <div class="form-group"><label for="personalCustomIntegration">Tipo de integração</label>
-                    <select id="personalCustomIntegration">
-                      <option value="rest">API REST</option>
-                      <option value="openai-compatible">Compatível com OpenAI</option>
-                      <option value="graphql">GraphQL</option>
-                      <option value="custom">Personalizada</option>
-                    </select>
-                  </div>
-                  <div class="form-group"><label for="personalCustomAuth">Método de autenticação</label>
-                    <select id="personalCustomAuth">
-                      <option value="bearer">Bearer token</option>
-                      <option value="header">Header personalizado</option>
-                      <option value="query">Parâmetro de consulta</option>
-                      <option value="none">Sem autenticação</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="form-row">
-                  <div class="form-group"><label for="personalCustomDaily">Limite gratuito diário (opcional)</label><input id="personalCustomDaily" type="number" min="1" max="1000000"></div>
-                  <div class="form-group"><label for="personalCustomMonthly">Limite gratuito mensal (opcional)</label><input id="personalCustomMonthly" type="number" min="1" max="100000000"></div>
-                </div>
-                <div class="form-group"><label for="personalCustomNotes">Configurações adicionais</label><input id="personalCustomNotes" maxlength="500" placeholder="Observações sobre a integração"></div>
-                <p class="help-text">Provedores sem adaptador compatível ficam registrados como pendentes de integração até a validação.</p>
+                <div class="form-group"><label for="personalCustomName">Nome do provedor</label><input id="personalCustomName" maxlength="80" placeholder="ex.: Minha API de busca"></div>
               </div>
               <div class="form-group" id="personalKeyField"><label for="personalApiKey">API Key</label><input id="personalApiKey" type="password" autocomplete="new-password" maxlength="2048"></div>
               <div class="form-group" id="personalSourceField" hidden><label for="personalSourceUrl">URL pública para o teste</label><input id="personalSourceUrl" type="url"></div>
-              <p class="help-text" id="personalProviderHelp"></p>
               <div class="hub-actions">
                 <button class="btn btn-secondary" type="button" id="testPersonalProvider">Testar conexão</button>
                 <button class="btn btn-primary" type="submit" id="savePersonalProvider">Salvar provedor</button>
               </div>
               <p id="personalProviderResult" role="status"></p>
             </form>
-          </details>
+          </div>
         </div>
       </div>
       <div class="card">
@@ -387,33 +356,7 @@
             <div class="form-group"><label>Projeto</label><p class="help-text" id="connectProjectName">—</p></div>
             <div class="form-group"><label for="connectProvider">Provedor</label><select id="connectProvider" required></select></div>
             <div class="custom-provider-fields" id="connectCustomFields" hidden>
-              <div class="form-row">
-                <div class="form-group"><label for="connectCustomName">Nome do provedor</label><input id="connectCustomName" maxlength="80" placeholder="ex.: Minha API de busca"></div>
-                <div class="form-group"><label for="connectCustomBaseUrl">URL base ou endpoint (HTTPS)</label><input id="connectCustomBaseUrl" type="url" maxlength="500" placeholder="https://api.exemplo.com/v1"></div>
-              </div>
-              <div class="form-row">
-                <div class="form-group"><label for="connectCustomIntegration">Tipo de integração</label>
-                  <select id="connectCustomIntegration">
-                    <option value="rest">API REST</option>
-                    <option value="openai-compatible">Compatível com OpenAI</option>
-                    <option value="graphql">GraphQL</option>
-                    <option value="custom">Personalizada</option>
-                  </select>
-                </div>
-                <div class="form-group"><label for="connectCustomAuth">Método de autenticação</label>
-                  <select id="connectCustomAuth">
-                    <option value="bearer">Bearer token</option>
-                    <option value="header">Header personalizado</option>
-                    <option value="query">Parâmetro de consulta</option>
-                    <option value="none">Sem autenticação</option>
-                  </select>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-group"><label for="connectCustomDaily">Limite gratuito diário (opcional)</label><input id="connectCustomDaily" type="number" min="1" max="1000000"></div>
-                <div class="form-group"><label for="connectCustomMonthly">Limite gratuito mensal (opcional)</label><input id="connectCustomMonthly" type="number" min="1" max="100000000"></div>
-              </div>
-              <div class="form-group"><label for="connectCustomNotes">Configurações adicionais</label><input id="connectCustomNotes" maxlength="500" placeholder="Observações sobre a integração"></div>
+              <div class="form-group"><label for="connectCustomName">Nome do provedor</label><input id="connectCustomName" maxlength="80" placeholder="ex.: Minha API de busca"></div>
             </div>
             <div class="form-group" id="connectKeyField"><label for="connectApiKey">API Key</label>
               <div class="input-with-toggle">
@@ -422,10 +365,9 @@
               </div>
             </div>
             <div class="form-group" id="connectSourceField" hidden><label for="connectSourceUrl">URL pública da fonte</label><input id="connectSourceUrl" type="url" maxlength="2000"></div>
-            <p class="help-text" id="connectProviderHelp"></p>
             <div class="hub-actions">
               <button class="btn btn-secondary" type="button" id="testConnectProvider">Testar conexão</button>
-              <button class="btn btn-primary" type="submit" id="connectProviderBtn">Salvar</button>
+              <button class="btn btn-primary" type="submit" id="connectProviderBtn">Salvar provedor</button>
             </div>
             <p id="connectProviderResult" role="status"></p>
           </form>
@@ -462,7 +404,7 @@
         <div class="card-header"><h2>Credenciais da aplicação</h2></div>
         <div class="card-body account-section">
           <dl class="account-info">
-            <div><dt>URL da API</dt><dd><code id="accountApiUrl"></code> <button class="btn btn-secondary btn-sm" type="button" id="copyAccountUrl">Copiar URL</button></dd></div>
+            <div><dt>URL da API</dt><dd><span class="api-key-display api-url-display"><code class="key-value" id="accountApiUrl" title="">…</code><button class="btn btn-secondary btn-sm" type="button" id="copyAccountUrl" aria-label="Copiar URL da API">Copiar</button></span></dd></div>
             <div><dt>Chave</dt><dd><span class="api-key-display"><code class="key-value" id="accountApiKey">Carregando…</code><button class="btn btn-secondary btn-sm" type="button" id="copyAccountKey" aria-label="Copiar chave" disabled>Copiar</button></span></dd></div>
             <div><dt>Criada em</dt><dd id="accountKeyCreated">—</dd></div>
             <div><dt>Última utilização</dt><dd id="accountKeyLastUsed">—</dd></div>

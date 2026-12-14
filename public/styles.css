@@ -290,6 +290,11 @@ body:has(.sidebar.open) .skip-link { display: none; }
   border: 1px solid var(--border-color);
   font-variant-numeric: tabular-nums;
 }
+.api-url-display { max-width: 100%; min-width: 0; }
+.api-url-display .key-value {
+  display: inline-block; max-width: 52ch; vertical-align: bottom;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 /* ---------- Tabs (sub-navigation) ---------- */
 
@@ -1120,8 +1125,8 @@ select.form-group-select, .form-group select, .hub-filters select, .search-optio
 
 .result-snippet {
   display: -webkit-box;
+  -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  -webkit-box-orient: -webkit-box-orient;
   line-clamp: 2;
   overflow: hidden;
   overflow-wrap: break-word;
