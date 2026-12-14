@@ -93,8 +93,10 @@ Regras preservadas: `zeroCostOnly` fail-closed, reserva atômica antes da chamad
 | parallel | 3/3 | ~683ms | 5/5 | melhor latência do grupo |
 | contextdev | 3/3 | ~1.284ms | 5/5 | 429 com cooldown já conhecido |
 | exa | 3/3 | ~505ms | 5/5 | **confirma bloqueio exclusivo a IPs Cloudflare** no MCP |
-| youcom | 0/3 | ~222ms | — | 429 persistente de plano gratuito |
+| youcom | 0/3 → 3/3 | ~222ms → ~740ms | 5/5 na 2ª rodada | 429 é janela de rate limit, não bloqueio permanente — cooldown do motor já cobre a recuperação |
 | hackernews | 3/3 | ~371ms | 0/5 | índice especializado; consultas genéricas sem correspondência |
+
+Segunda rodada (~30 min depois, mesmo script): DuckDuckGo, Parallel, Context.dev, Exa e **You.com** responderam 3/3 com 5 resultados válidos cada (You.com ~561–829ms). O 429 anterior do You.com era uma janela temporária de rate limit, não esgotamento de plano — a recuperação automática por cooldown/probe do motor está adequada.
 
 Provedores com chave (Firecrawl, TinyFish, Keenable, Scrape.do, Valyu, Zenserp, Yep, String, ValueSERP, Browserbase, HasData, Crawl4AI, SocialCrawl, Apify, LangSearch) não puderam ser benchmarkados localmente porque as credenciais residem nos secrets do Worker; a validação em produção depende de sessão administrativa.
 
