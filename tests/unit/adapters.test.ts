@@ -15,6 +15,7 @@ import { KeenableProvider } from '@/adapters/keenable-adapter';
 import { TinyfishProvider } from '@/adapters/tinyfish-adapter';
 import { ValueSerpProvider } from '@/adapters/valueserp-adapter';
 import { ScrapeDoProvider } from '@/adapters/scrapedo-adapter';
+import { YepProvider } from '@/adapters/yep-adapter';
 import type { SearchQuery, ProviderConfig } from '@/types';
 
 // Helper: build a minimal ProviderConfig
@@ -383,6 +384,27 @@ describe('ScrapeDoProvider', () => {
     ]);
     expect(results).toHaveLength(1);
     expect(results[0].url).toBe('https://scrape.do');
+  });
+});
+
+describe('YepProvider', () => {
+  it('requires API key', () => {
+    const provider = new YepProvider();
+    provider.updateConfig(makeConfig({ name: 'yep' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+
+  it('normalizes fields-based results', () => {
+    const provider = new YepProvider();
+    const results = provider.normalizeResults([
+      { rank: 1, fields: { url: 'https://yep.com', title: 'Yep', description: 'desc', language: 'en', highlights: ['h1'] } },
+      { rank: 2, fields: { url: 'not-a-url', title: 'Bad' } },
+      'junk',
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].url).toBe('https://yep.com');
+    expect(results[0].snippet).toBe('desc');
+    expect(results[0].metadata?.['language']).toBe('en');
   });
 });
 

@@ -37,6 +37,7 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [TinyFish](https://docs.tinyfish.ai/tinysearch/api/search) | Pesquisa | `TINYFISH_API_KEY` | `api.search.tinyfish.ai` |
 | [ValueSERP](https://docs.trajectdata.com/valueserp/search-api/overview) | Pesquisa Google | `VALUESERP_API_KEY` | `api.valueserp.com/search` |
 | [Scrape.do](https://scrape.do/documentation/google-scraper-api/search/search/) | Pesquisa Google | `SCRAPEDO_API_KEY` | `api.scrape.do/plugin/google/search` |
+| [Yep](https://platform.yep.com/en/docs/reference/search/post-search/) | Pesquisa | `YEP_API_KEY` | `platform.yep.com/api/v1/search` |
 
 ## Política de chamadas e limites
 

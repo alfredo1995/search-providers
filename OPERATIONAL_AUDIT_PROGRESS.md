@@ -29,7 +29,7 @@
 - [ ] Preservar: nodejs-publicacoes (manual, sem schedule — inconclusivo), job-agent-ai-fontes, validacao-senha-freeroll-poker (reais)
 
 ## ETAPA 7 — Provedores — CONCLUÍDA (ver PROVIDER_AUDIT.md)
-- 33 provedores implementados. Operacionais: 15+ (string, keenable, tinyfish, valueserp adicionados). Elegíveis custo zero: 21. Cost blocked: 12 (inclui spider, pay-as-you-go). Auth error: exa (bloqueio Cloudflare externo). Temporary: youcom (429 plano).
+- 34 provedores implementados. Operacionais: 15+ (string, keenable, tinyfish, valueserp adicionados). Elegíveis custo zero: 21. Cost blocked: 12 (inclui spider, pay-as-you-go). Auth error: exa (bloqueio Cloudflare externo). Temporary: youcom (429 plano).
 - Browserbase, HasData e Crawl4AI habilitados com chaves e planos gratuitos confirmados; guards `verifyFreeAccount` removidos dos adaptadores; testes de produção retornaram resultados reais.
 - Spider: adaptador implementado e deployado; bloqueado por zeroCostOnly (sem franquia gratuita).
 

@@ -145,7 +145,7 @@ describe('HTTP e operação persistente do Hub', () => {
     const call = (payload: object) => server.inject({ method: 'POST', url: '/api/account/connect-provider', headers: { cookie }, payload });
     const catalog = await server.inject({ url: '/api/account/provider-catalog', headers: { cookie } });
     const entries = catalog.json().providers;
-    expect(entries).toHaveLength(33);
+    expect(entries).toHaveLength(34);
     expect(entries).toContainEqual(expect.objectContaining({ name: 'rss', mode: 'none', requiresSource: true }));
     expect((await call({ provider: 'rss' })).json()).toMatchObject({ success: false, saved: false, status: 'configuration_required' });
     expect((await call({ provider: 'apify' })).json()).toMatchObject({ success: false, saved: false, status: 'configuration_required' });

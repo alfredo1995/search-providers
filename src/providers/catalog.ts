@@ -36,6 +36,7 @@ export const providerCatalog: Readonly<Record<string, Definition>> = {
   tinyfish: ['search', 'required', 'https://docs.tinyfish.ai/tinysearch/api/search'],
   valueserp: ['search', 'required', 'https://docs.trajectdata.com/valueserp/search-api/overview'],
   scrapedo: ['search', 'required', 'https://scrape.do/documentation/google-scraper-api/search/search/'],
+  yep: ['search', 'required', 'https://platform.yep.com/en/docs/reference/search/post-search/'],
 };
 
 export function providerDefinition(name: string): Definition {
