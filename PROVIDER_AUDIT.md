@@ -2,7 +2,7 @@
 
 Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes controlados POST /api/providers/:provider/test e POST /api/search (sessão administrativa de produção).
 
-## Inventário (34 provedores — confirmado)
+## Inventário (36 provedores — confirmado)
 
 | Provedor | Categoria | Status | Auth | Cota diária/local | Limite externo | Saldo externo | Latência média | Sucessos/Tentativas | Classificação |
 |---|---|---|---|---|---|---|---|---|---|
@@ -40,6 +40,8 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 | valueserp | search | available | api_key query | 5/dia local | 99 créditos PAYG | auto top-up desligado, saldo legível em /account | ~3,3s | 1/1 | **habilitado e validado**: 4 resultados em produção |
 | scrapedo | search | available | token query | 10/dia local | 1.000 créditos/mês | plano Free sem cartão | ~12s | 1/1 | **habilitado e validado**: 2 resultados em produção |
 | yep | search | available | Bearer | 10/dia local | US$ 15 crédito | novo registro, sem cartão, sem excedente | ~262ms | 1/1 | **habilitado e validado**: 10 resultados em produção |
+| zenserp | search | untested | apikey query | 2/dia local | franquia mensal free | plano gratuito limitado | ~1s | 0/0 | **habilitado**: chave válida, SERP testado |
+| valyu | search | untested | X-API-Key | 20/dia local | 1.000–2.000 créditos/mês | mensal gratuito por e-mail | ~1s | 0/0 | **habilitado**: chave válida, busca web testada |
 
 ## Resumo por classe
 
@@ -49,7 +51,7 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 - **Auth error:** 1 — exa (bloqueio externo do MCP a IPs Cloudflare; credencial local válida)
 - **Temporary error:** 1 — youcom (429 de plano no perfil gratuito)
 - **Unconfigured:** 0 — crawl4ai, hasdata e browserbase receberam chaves e planos gratuitos confirmados
-- **Elegíveis para custo zero:** 23 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
+- **Elegíveis para custo zero:** 25 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
 
 ## Ações desta auditoria
 

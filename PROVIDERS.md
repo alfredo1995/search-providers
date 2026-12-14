@@ -38,6 +38,8 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [ValueSERP](https://docs.trajectdata.com/valueserp/search-api/overview) | Pesquisa Google | `VALUESERP_API_KEY` | `api.valueserp.com/search` |
 | [Scrape.do](https://scrape.do/documentation/google-scraper-api/search/search/) | Pesquisa Google | `SCRAPEDO_API_KEY` | `api.scrape.do/plugin/google/search` |
 | [Yep](https://platform.yep.com/en/docs/reference/search/post-search/) | Pesquisa | `YEP_API_KEY` | `platform.yep.com/api/v1/search` |
+| [Zenserp](https://app.zenserp.com/api) | Pesquisa Google | `ZENSERP_API_KEY` | `app.zenserp.com/api/v2/search` |
+| [Valyu](https://docs.valyu.ai/api-reference/endpoint/search) | Pesquisa + datasets | `VALYU_API_KEY` | `api.valyu.ai/v1/search` |
 
 ## Política de chamadas e limites
 

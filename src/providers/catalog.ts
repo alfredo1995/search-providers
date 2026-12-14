@@ -37,6 +37,8 @@ export const providerCatalog: Readonly<Record<string, Definition>> = {
   valueserp: ['search', 'required', 'https://docs.trajectdata.com/valueserp/search-api/overview'],
   scrapedo: ['search', 'required', 'https://scrape.do/documentation/google-scraper-api/search/search/'],
   yep: ['search', 'required', 'https://platform.yep.com/en/docs/reference/search/post-search/'],
+  zenserp: ['search', 'required', 'https://app.zenserp.com/api'],
+  valyu: ['search', 'required', 'https://docs.valyu.ai/api-reference/endpoint/search'],
 };
 
 export function providerDefinition(name: string): Definition {

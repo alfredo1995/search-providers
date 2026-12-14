@@ -25,6 +25,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Quatro novos provedores integrados (32 no total)**: String (`POST request.usestring.ai/v1/search`, crédito gratuito único de US$ 5 sem cartão), Keenable (`POST api.keenable.ai/v1/search`, 100 mil requisições/mês grátis), TinyFish (`GET api.search.tinyfish.ai`, Hobby gratuito até 12 mil/dia) e ValueSERP (`GET api.valueserp.com/search`, créditos PAYG sem recarga automática, saldo via `/account`). Todos com limites diários conservadores; ValueSERP entrou também no monitoramento de saldo (`account-usage`).
 - **Scrape.do integrado (33º provedor)**: `GET api.scrape.do/plugin/google/search` com token, resultados orgânicos estruturados e filtro de links de redirect do Google. Plano Free de 1.000 créditos/mês sem cartão; limite local de 10 tentativas diárias.
 - **Yep integrado (34º provedor)**: `POST platform.yep.com/api/v1/search` no índice Ahrefs com highlights por resultado. US$ 15 de crédito gratuito sem cartão; limite local de 10 tentativas diárias.
+- **Zenserp e Valyu integrados (36 provedores)**: Zenserp (`GET app.zenserp.com/api/v2/search`, SERP Google com franquia mensal gratuita, teto local de 2/dia) e Valyu (`POST api.valyu.ai/v1/search`, índice web + datasets, 1.000–2.000 créditos/mês gratuitos, teto de 20/dia).
 
 ### Fixed
 

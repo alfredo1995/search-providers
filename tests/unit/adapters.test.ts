@@ -16,6 +16,8 @@ import { TinyfishProvider } from '@/adapters/tinyfish-adapter';
 import { ValueSerpProvider } from '@/adapters/valueserp-adapter';
 import { ScrapeDoProvider } from '@/adapters/scrapedo-adapter';
 import { YepProvider } from '@/adapters/yep-adapter';
+import { ZenserpProvider } from '@/adapters/zenserp-adapter';
+import { ValyuProvider } from '@/adapters/valyu-adapter';
 import type { SearchQuery, ProviderConfig } from '@/types';
 
 // Helper: build a minimal ProviderConfig
@@ -405,6 +407,40 @@ describe('YepProvider', () => {
     expect(results[0].url).toBe('https://yep.com');
     expect(results[0].snippet).toBe('desc');
     expect(results[0].metadata?.['language']).toBe('en');
+  });
+});
+
+describe('ZenserpProvider', () => {
+  it('requires API key', () => {
+    const provider = new ZenserpProvider();
+    provider.updateConfig(makeConfig({ name: 'zenserp' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+  it('normalizes organic results', () => {
+    const provider = new ZenserpProvider();
+    const results = provider.normalizeResults([
+      { title: 'Zen', url: 'https://zenserp.com', description: 'd' },
+      { title: '', url: 'https://bad.example' },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].snippet).toBe('d');
+  });
+});
+
+describe('ValyuProvider', () => {
+  it('requires API key', () => {
+    const provider = new ValyuProvider();
+    provider.updateConfig(makeConfig({ name: 'valyu' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+  it('normalizes results with content snippet', () => {
+    const provider = new ValyuProvider();
+    const results = provider.normalizeResults([
+      { title: 'Valyu', url: 'https://valyu.ai', content: 'some   content here' },
+      { title: '', url: 'https://bad.example' },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].snippet).toBe('some content here');
   });
 });
 
