@@ -26,9 +26,13 @@ const label = {
 const text = (element, content) => { id(element).textContent = content; };
 const html = (element, content) => { id(element).innerHTML = content; };
 const show = (element, visible) => { id(element).style.display = visible ? '' : 'none'; };
-const tag = state => '<span class="badge ' + (['available', 'success', 'operational', 'monitored'].includes(state) ? 'success' :
-  ['error', 'auth_error', 'operational_error', 'unavailable', 'exhausted', 'open'].includes(state) ? 'danger' :
-  ['disabled', 'unconfigured', 'untested', 'unchecked', 'skipped', 'unimplemented', 'partial'].includes(state) ? 'neutral' : 'warning') + '">' + esc(label[state] ?? state) + '</span>';
+const tag = state => {
+  const caption = label[state] ?? state;
+  return '<span class="badge ' + (['available', 'success', 'operational', 'monitored'].includes(state) ? 'success' :
+    ['error', 'auth_error', 'operational_error', 'unavailable', 'exhausted', 'open'].includes(state) ? 'danger' :
+    ['disabled', 'unconfigured', 'untested', 'unchecked', 'skipped', 'unimplemented', 'partial'].includes(state) ? 'neutral' : 'warning') +
+    '" title="' + esc(caption) + '">' + esc(caption) + '</span>';
+};
 const action = (title, attrs = '') => '<button type="button" class="btn btn-secondary btn-sm" ' + attrs + '>' + esc(title) + '</button>';
 const providerIcons = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
@@ -111,29 +115,10 @@ const withAlpha = (color, alpha) => {
   return 'rgba(' + parts[0] + ', ' + parts[1] + ', ' + parts[2] + ', ' + alpha + ')';
 };
 const CHART_COLORS = ['#4F46E5', '#818CF8', '#0D9488', '#D97706', '#DC2626', '#64748B', '#A855F7', '#0891B2', '#65A30D', '#BE123C'];
-const doughnutCenter = {
-  id: 'doughnutCenter',
-  afterDraw(chart) {
-    const opts = chart.options.plugins?.doughnutCenter;
-    if (!opts?.text) return;
-    const { ctx, chartArea } = chart;
-    const cx = chartArea.left + chartArea.width / 2;
-    const cy = chartArea.top + chartArea.height / 2;
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = opts.color || '#64748b';
-    ctx.font = '750 24px Inter, system-ui, sans-serif';
-    ctx.fillText(opts.text, cx, cy - (opts.sub ? 9 : 0));
-    if (opts.sub) {
-      ctx.font = '550 11px Inter, system-ui, sans-serif';
-      ctx.fillStyle = opts.subColor || opts.color || '#64748b';
-      ctx.fillText(opts.sub, cx, cy + 12);
-    }
-    ctx.restore();
-  },
-};
-if (typeof Chart !== 'undefined') Chart.register(doughnutCenter);
+// Distribuição em barras: cada item é [rótulo, quantidade, cor]. A lista HTML
+// abaixo do gráfico exibe quantidade e percentual de forma acessível.
+const distPct = (count, total) => total > 0
+  ? (count / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
 
 class AdminPanel {
   consumerKey = '';
@@ -592,6 +577,25 @@ class AdminPanel {
     }
   }
 
+  // Gráfico de distribuição em barras horizontais + lista acessível com
+  // quantidade e percentual por categoria. items: [rótulo, quantidade, cor].
+  renderDistChart(canvasId, listId, items, total) {
+    const filtered = items.filter(([, count]) => count > 0);
+    const rows = filtered.length ? filtered : items.map(([name, , color]) => [name, 0, color]);
+    html(listId, '<ul class="dist-list">' + rows.map(([name, count, color]) =>
+      '<li><span class="dist-dot" style="background:' + color + '" aria-hidden="true"></span>' +
+      '<span class="dist-name">' + esc(name) + '</span><strong>' + fmt(count) + '</strong>' +
+      '<span class="dist-pct">' + distPct(count, total) + '</span></li>').join('') + '</ul>');
+    this.makeChart(canvasId, {
+      type: 'bar',
+      data: { labels: rows.map(row => row[0]),
+        datasets: [{ data: rows.map(row => row[1]), backgroundColor: rows.map(row => row[2]),
+          borderRadius: 4, maxBarThickness: 24, barPercentage: 0.72 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
+    });
+  }
+
   /* ---------- Dashboard ---------- */
 
   async dashboard() {
@@ -671,6 +675,7 @@ class AdminPanel {
     text('dashNote', 'Período: ' + this.periodLabel() + ' · ' + metrics.totalSearches + ' pesquisas no histórico · ' +
       metrics.providerAttempts + ' tentativas · ' + metrics.cachedSearches + ' respostas em cache · horário de Brasília');
     this.renderDashboardCharts(rows);
+    this.renderAttention();
     html('qualityMetrics', [
       ['Última execução automática', lastScheduledRun ? date(lastScheduledRun.started) + ' · ' + (label[lastScheduledRun.status] ?? lastScheduledRun.status) : 'Sem registro'],
       ['Próxima execução automática', productivity?.nextRun ? date(productivity.nextRun) : '—'],
@@ -714,14 +719,12 @@ class AdminPanel {
 
     const totals = { success: this.sum(rows, 'success'), empty: this.sum(rows, 'empty'), error: this.sum(rows, 'error') };
     const totalResults = totals.success + totals.empty + totals.error;
-    this.makeChart('chartResults', {
-      type: 'doughnut',
-      data: { labels: ['Sucesso', 'Sem resultados', 'Erro'],
-        datasets: [{ data: [totals.success, totals.empty, totals.error],
-          backgroundColor: [theme.success, theme.warning, theme.danger], borderWidth: 0 }] },
-      options: { cutout: '60%', plugins: { legend: { position: 'bottom' },
-        doughnutCenter: { text: String(totalResults), sub: 'pesquisas', color: theme.text, subColor: theme.muted } } },
-    });
+    const resultItems = [
+      ['Sucesso', totals.success, theme.success],
+      ['Sem resultados', totals.empty, theme.warning],
+      ['Erro', totals.error, theme.danger],
+    ];
+    this.renderDistChart('chartResults', 'chartResultsDist', resultItems, totalResults);
     text('chartResultsSub', totalResults + ' pesquisas · ' + this.sum(rows, 'cached') + ' em cache');
 
     const availability = this.dash.analytics.availability;
@@ -735,13 +738,8 @@ class AdminPanel {
       ['restricted', 'Restritos', theme.warning],
     ].filter(([key]) => availability[key]);
     const availabilityTotal = groups.reduce((sum, [key]) => sum + availability[key], 0);
-    this.makeChart('chartAvailability', {
-      type: 'doughnut',
-      data: { labels: groups.map(([, name]) => name),
-        datasets: [{ data: groups.map(([key]) => availability[key]), backgroundColor: groups.map(([, , color]) => color), borderWidth: 0 }] },
-      options: { cutout: '60%', plugins: { legend: { position: 'right' },
-        doughnutCenter: { text: String(availabilityTotal), sub: 'provedores', color: theme.text, subColor: theme.muted } } },
-    });
+    this.renderDistChart('chartAvailability', 'chartAvailabilityDist',
+      groups.map(([key, name, color]) => [name, availability[key], color]), availabilityTotal);
     text('chartAvailabilitySub', Object.values(availability).reduce((a, b) => a + b, 0) + ' provedores');
 
     const top = this.dash.analytics.providers.slice(0, 8);
@@ -779,6 +777,32 @@ class AdminPanel {
     text('chartPerformanceSub', 'ms por pesquisa · fallbacks por período');
   }
 
+  // Seção compacta de atenção operacional: apenas dados reais do inventário
+  // de provedores retornado por /api/admin/dashboard.
+  renderAttention() {
+    const providers = (this.dash?.providers ?? []).filter(row => row.integrated);
+    const attention = [];
+    for (const row of providers) {
+      if (row.status === 'quota_exhausted') attention.push({ tone: 'danger', name: row.name, detail: label.quota_exhausted });
+      else if (['circuit_open', 'cost_blocked', 'auth_error', 'operational_error'].includes(row.status))
+        attention.push({ tone: 'danger', name: row.name, detail: label[row.status] ?? row.status });
+      else if (['temporary_error', 'stale'].includes(row.status))
+        attention.push({ tone: 'warning', name: row.name, detail: label[row.status] ?? row.status });
+    }
+    attention.sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'danger' ? -1 : 1));
+    const silent = providers.filter(row => row.status === 'available' && !row.observation?.timestamp).length;
+    text('dashAttentionSub', attention.length
+      ? attention.length + (attention.length === 1 ? ' ponto de atenção' : ' pontos de atenção') +
+        (silent ? ' · ' + silent + ' operacional' + (silent === 1 ? '' : 'is') + ' sem telemetria recente' : '')
+      : 'Nenhum ponto de atenção');
+    html('dashAttention', attention.length
+      ? attention.slice(0, 8).map(item =>
+          '<li class="attention-item ' + item.tone + '"><span class="attention-dot" aria-hidden="true"></span>' +
+          '<strong>' + esc(item.name) + '</strong><span class="attention-detail">' + esc(item.detail) + '</span></li>').join('') +
+        (attention.length > 8 ? '<li class="attention-more">+' + (attention.length - 8) + ' outros pontos de atenção</li>' : '')
+      : '<li class="attention-empty">Nenhum provedor integrado com cotas esgotadas, restrições ou falhas ativas.</li>');
+  }
+
   /* ---------- Providers ---------- */
 
   statusGroup(status) {
@@ -808,7 +832,12 @@ class AdminPanel {
   }
 
   renderProviderCharts() {
-    if (typeof Chart === 'undefined' || !this.providers.length) return;
+    if (typeof Chart === 'undefined' || !this.providers.length) {
+      this.charts.chartProviderStatus?.destroy();
+      delete this.charts.chartProviderStatus;
+      html('chartProviderStatusDist', '');
+      return;
+    }
     const theme = chartTheme();
     const groups = {};
     for (const row of this.providers) {
@@ -820,13 +849,8 @@ class AdminPanel {
     const colors = { Operacional: theme.success, Indisponível: theme.danger, Desativado: theme.muted,
       Restrito: theme.warning, 'Não configurado': theme.muted };
     const statusTotal = keys.reduce((sum, key) => sum + groups[key], 0);
-    this.makeChart('chartProviderStatus', {
-      type: 'doughnut',
-      data: { labels: keys, datasets: [{ data: keys.map(key => groups[key]),
-        backgroundColor: keys.map(key => colors[key]), borderWidth: 0 }] },
-      options: { cutout: '60%', plugins: { legend: { position: 'bottom' },
-        doughnutCenter: { text: String(statusTotal), sub: 'provedores', color: theme.text, subColor: theme.muted } } },
-    });
+    this.renderDistChart('chartProviderStatus', 'chartProviderStatusDist',
+      keys.map(key => [key, groups[key], colors[key]]), statusTotal);
     const latency = this.providers
       .map(row => ({ name: row.name, ms: row.observation?.averageLatencyMs ?? row.observation?.latencyMs }))
       .filter(row => row.ms != null)

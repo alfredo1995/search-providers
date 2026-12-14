@@ -84,3 +84,25 @@ Complete redesign of SEARCH PROVIDERS admin panel to a professional, modern, min
 
 ## Pendências documentadas
 - Auditorias operacionais profundas das Etapas 6–12 (classificação de clientes de teste, recuperação individual dos 27 provedores, política de custo zero por conta, telemetria dos ~30 serviços, reprocessamento em lote das 489 fontes) permanecem como trabalho contínuo — registradas aqui para o próximo agente. Nenhuma alteração destrutiva foi feita sem evidência.
+
+---
+
+# UI/UX 2.0 — GRÁFICOS DE DISTRIBUIÇÃO EM BARRAS (2026-12-14)
+
+## Escopo
+- Todos os gráficos de rosca (`doughnut`) eliminados: `chartResults`, `chartAvailability` (dashboard) e `chartProviderStatus` (provedores) agora são barras horizontais Chart.js (`indexAxis: 'y'`) com legenda oculta.
+- Novo helper `renderDistChart()` + lista acessível `.dist-list` exibindo quantidade e percentual por categoria (pt-BR, tabular-nums).
+- Plugin `doughnutCenter` removido; nenhuma pizza/rosca permanece na plataforma.
+- Nova seção compacta **Atenção operacional** no dashboard (`renderAttention()`), alimentada apenas por dados reais de `/api/admin/dashboard` (cotas esgotadas, circuit breaker, custo bloqueado, erros de autenticação/operação, erro temporário, verificação vencida e provedores operacionais sem telemetria).
+- Badges não quebram palavras (`white-space: nowrap` + ellipsis + `title` com texto integral).
+- `overflow-wrap: anywhere` → `break-word` em textos corridos (tabelas, entradas, conta).
+- Título da página não exibe mais contorno de foco indevido (`#pageTitle:focus`).
+- Selects padronizados com chevron próprio em `.form-group`, `.hub-filters`, `.search-options` e `.usage-filters`.
+- Correção no script `build`: cópia recursiva de `public/` para `dist/` (`cpSync`) — o `copyFileSync` anterior falhava no diretório `public/vendor`.
+- Versões de assets incrementadas (`styles.css?v=23`, `usage.css?v=5`, `app.js?v=24`).
+
+## Validação
+- `npm run typecheck`, `npm run lint`: limpos.
+- `npm test`: 282/282; `npm run test:integration`: 8/8.
+- `npm run build` + `npm pack --dry-run` + `npm run cloud -- deploy --dry-run`: OK.
+- Evidências: `C:\Users\7\Downloads\Evidencias\SEARCH-PROVIDERS\UI-UX-2.0\{ANTES,DEPOIS}\` — 38 capturas por versão (17 views admin light, 5 dark, 5 mobile + sidebar, 7 conta light + 1 dark), zero erros de JS. Charts reportados: line/bar apenas.

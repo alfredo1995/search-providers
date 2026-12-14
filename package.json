@@ -60,7 +60,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && tsc-alias -p tsconfig.json --resolve-full-paths --resolve-full-extension .js && node -e \"const fs=require('fs'); const src='public'; const dst='dist/public'; fs.mkdirSync(dst,{recursive:true}); if(fs.existsSync(src)){fs.readdirSync(src).forEach(f=>fs.copyFileSync(src+'/'+f,dst+'/'+f)); console.log('Copied public files to dist');} else {console.log('No public directory found, skipping copy');}\"",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && tsc-alias -p tsconfig.json --resolve-full-paths --resolve-full-extension .js && node -e \"const fs=require('fs'); const src='public'; const dst='dist/public'; fs.mkdirSync(dst,{recursive:true}); if(fs.existsSync(src)){fs.cpSync(src,dst,{recursive:true}); console.log('Copied public files to dist');} else {console.log('No public directory found, skipping copy');}\"",
     "dev": "tsx watch src/cli.ts",
     "start": "node dist/cli.js",
     "start:admin": "node dist/api/server.js",

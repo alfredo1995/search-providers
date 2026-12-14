@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SEARCH PROVIDERS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css?v=22">
-  <link rel="stylesheet" href="/usage.css?v=4">
+  <link rel="stylesheet" href="/styles.css?v=23">
+  <link rel="stylesheet" href="/usage.css?v=5">
   <script src="/theme.js"></script>
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
@@ -135,11 +135,13 @@
           </div>
           <div class="card chart-card">
             <div class="card-header"><h2>Resultados</h2><span class="chart-sub" id="chartResultsSub"></span></div>
-            <div class="chart-body chart-body-center"><canvas id="chartResults" role="img" aria-label="Distribuição de resultados"></canvas></div>
+            <div class="chart-body"><canvas id="chartResults" role="img" aria-label="Distribuição de resultados"></canvas></div>
+            <div id="chartResultsDist"></div>
           </div>
           <div class="card chart-card">
             <div class="card-header"><h2>Disponibilidade</h2><span class="chart-sub" id="chartAvailabilitySub"></span></div>
-            <div class="chart-body chart-body-center"><canvas id="chartAvailability" role="img" aria-label="Estado dos provedores"></canvas></div>
+            <div class="chart-body"><canvas id="chartAvailability" role="img" aria-label="Estado dos provedores"></canvas></div>
+            <div id="chartAvailabilityDist"></div>
           </div>
           <div class="card chart-card">
             <div class="card-header"><h2>Uso por provedor</h2><span class="chart-sub" id="chartProviderSub"></span></div>
@@ -149,6 +151,10 @@
             <div class="card-header"><h2>Desempenho</h2><span class="chart-sub" id="chartPerformanceSub"></span></div>
             <div class="chart-body"><canvas id="chartPerformance" role="img" aria-label="Latência média por dia"></canvas></div>
           </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>Atenção operacional</h2><span class="chart-sub" id="dashAttentionSub"></span></div>
+          <ul class="attention-list" id="dashAttention"></ul>
         </div>
         <div class="card">
           <div class="card-header"><h2>Automação e qualidade</h2></div>
@@ -225,7 +231,8 @@
         <div class="chart-grid chart-grid-2">
           <div class="card chart-card">
             <div class="card-header"><h2>Disponibilidade</h2></div>
-            <div class="chart-body chart-body-center"><canvas id="chartProviderStatus" role="img" aria-label="Distribuição de status dos provedores"></canvas></div>
+            <div class="chart-body"><canvas id="chartProviderStatus" role="img" aria-label="Distribuição de status dos provedores"></canvas></div>
+            <div id="chartProviderStatusDist"></div>
           </div>
           <div class="card chart-card">
             <div class="card-header"><h2>Latência média</h2></div>
@@ -563,6 +570,6 @@
   </dialog>
 
   <script src="/usage.js?v=4"></script>
-  <script src="/app.js?v=23"></script>
+  <script src="/app.js?v=24"></script>
 </body>
 </html>
