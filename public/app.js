@@ -83,17 +83,57 @@ const domainOf = url => {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 };
 
+let chartProbe;
 function chartTheme() {
-  const css = getComputedStyle(document.documentElement);
-  const read = name => css.getPropertyValue(name).trim();
+  // Custom properties keep light-dark() unresolved in getPropertyValue; a probe
+  // element resolves them to concrete colors the canvas can consume.
+  if (!chartProbe) {
+    chartProbe = document.createElement('div');
+    chartProbe.setAttribute('aria-hidden', 'true');
+    chartProbe.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;';
+    document.body.appendChild(chartProbe);
+  }
+  const read = name => {
+    chartProbe.style.color = 'var(' + name + ')';
+    return getComputedStyle(chartProbe).color;
+  };
   return {
-    primary: read('--primary'), primaryHover: read('--primary-hover'),
+    primary: read('--primary'), primaryHover: read('--primary-hover'), secondary: read('--secondary'),
     success: read('--success'), warning: read('--warning'), danger: read('--danger'), info: read('--info'),
     grid: read('--border-color'), text: read('--text-secondary'), muted: read('--text-muted'),
     surface: read('--bg-secondary'),
   };
 }
+const withAlpha = (color, alpha) => {
+  const match = String(color).match(/rgba?\(([^)]+)\)/);
+  if (!match) return color;
+  const parts = match[1].split(',').map(value => parseFloat(value));
+  return 'rgba(' + parts[0] + ', ' + parts[1] + ', ' + parts[2] + ', ' + alpha + ')';
+};
 const CHART_COLORS = ['#4F46E5', '#818CF8', '#0D9488', '#D97706', '#DC2626', '#64748B', '#A855F7', '#0891B2', '#65A30D', '#BE123C'];
+const doughnutCenter = {
+  id: 'doughnutCenter',
+  afterDraw(chart) {
+    const opts = chart.options.plugins?.doughnutCenter;
+    if (!opts?.text) return;
+    const { ctx, chartArea } = chart;
+    const cx = chartArea.left + chartArea.width / 2;
+    const cy = chartArea.top + chartArea.height / 2;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = opts.color || '#64748b';
+    ctx.font = '750 24px Inter, system-ui, sans-serif';
+    ctx.fillText(opts.text, cx, cy - (opts.sub ? 9 : 0));
+    if (opts.sub) {
+      ctx.font = '550 11px Inter, system-ui, sans-serif';
+      ctx.fillStyle = opts.subColor || opts.color || '#64748b';
+      ctx.fillText(opts.sub, cx, cy + 12);
+    }
+    ctx.restore();
+  },
+};
+if (typeof Chart !== 'undefined') Chart.register(doughnutCenter);
 
 class AdminPanel {
   consumerKey = '';
@@ -222,6 +262,7 @@ class AdminPanel {
     };
     for (const link of sidebar.querySelectorAll('.nav-item')) {
       link.title = link.textContent.trim();
+      link.dataset.tip = link.title;
       link.setAttribute('aria-label', link.title);
     }
     mobile.addEventListener('change', updateNavigation);
@@ -641,8 +682,8 @@ class AdminPanel {
     this.makeChart('chartProductivity', {
       type: 'line',
       data: { labels, datasets: [
-        { label: 'Pesquisas', data: searches, borderColor: theme.primary, backgroundColor: theme.primary + '22', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
-        { label: 'Fontes novas', data: sources, borderColor: theme.success, backgroundColor: theme.success + '22', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
+        { label: 'Pesquisas', data: searches, borderColor: theme.secondary, backgroundColor: withAlpha(theme.secondary, 0.16), fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
+        { label: 'Fontes novas', data: sources, borderColor: theme.success, backgroundColor: withAlpha(theme.success, 0.16), fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
       ] },
       options: { plugins: { legend: { display: true, position: 'bottom' } },
         scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
@@ -656,7 +697,8 @@ class AdminPanel {
       data: { labels: ['Sucesso', 'Sem resultados', 'Erro'],
         datasets: [{ data: [totals.success, totals.empty, totals.error],
           backgroundColor: [theme.success, theme.warning, theme.danger], borderWidth: 0 }] },
-      options: { cutout: '62%', plugins: { legend: { position: 'bottom' } } },
+      options: { cutout: '60%', plugins: { legend: { position: 'bottom' },
+        doughnutCenter: { text: String(totalResults), sub: 'pesquisas', color: theme.text, subColor: theme.muted } } },
     });
     text('chartResultsSub', totalResults + ' pesquisas · ' + this.sum(rows, 'cached') + ' em cache');
 
@@ -664,17 +706,19 @@ class AdminPanel {
     const groups = [
       ['available', 'Operacionais', theme.success],
       ['disabled', 'Desativados', theme.muted],
-      ['unconfigured', 'Não configurados', theme.text],
-      ['untested', 'Não testados', theme.text],
+      ['unconfigured', 'Não configurados', theme.muted],
+      ['untested', 'Não testados', theme.muted],
       ['unchecked', 'Aguardando verificação', theme.warning],
       ['unavailable', 'Indisponíveis', theme.danger],
       ['restricted', 'Restritos', theme.warning],
     ].filter(([key]) => availability[key]);
+    const availabilityTotal = groups.reduce((sum, [key]) => sum + availability[key], 0);
     this.makeChart('chartAvailability', {
       type: 'doughnut',
       data: { labels: groups.map(([, name]) => name),
         datasets: [{ data: groups.map(([key]) => availability[key]), backgroundColor: groups.map(([, , color]) => color), borderWidth: 0 }] },
-      options: { cutout: '62%', plugins: { legend: { position: 'right' } } },
+      options: { cutout: '60%', plugins: { legend: { position: 'right' },
+        doughnutCenter: { text: String(availabilityTotal), sub: 'provedores', color: theme.text, subColor: theme.muted } } },
     });
     text('chartAvailabilitySub', Object.values(availability).reduce((a, b) => a + b, 0) + ' provedores');
 
@@ -693,7 +737,7 @@ class AdminPanel {
     this.makeChart('chartPerformance', {
       type: 'line',
       data: { labels, datasets: [
-        { label: 'Latência média (ms)', data: latency, borderColor: theme.warning, backgroundColor: theme.warning + '22',
+        { label: 'Latência média (ms)', data: latency, borderColor: theme.warning, backgroundColor: withAlpha(theme.warning, 0.14),
           fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2, spanGaps: true },
         { label: 'Fallbacks', data: rows.map(row => row.fallbacks ?? 0), borderColor: theme.danger,
           borderDash: [5, 4], pointRadius: 0, borderWidth: 1.5, tension: 0.3 },
@@ -752,12 +796,14 @@ class AdminPanel {
     const order = ['Operacional', 'Indisponível', 'Desativado', 'Restrito', 'Não configurado'];
     const keys = order.filter(key => groups[key]);
     const colors = { Operacional: theme.success, Indisponível: theme.danger, Desativado: theme.muted,
-      Restrito: theme.warning, 'Não configurado': theme.text };
+      Restrito: theme.warning, 'Não configurado': theme.muted };
+    const statusTotal = keys.reduce((sum, key) => sum + groups[key], 0);
     this.makeChart('chartProviderStatus', {
       type: 'doughnut',
       data: { labels: keys, datasets: [{ data: keys.map(key => groups[key]),
         backgroundColor: keys.map(key => colors[key]), borderWidth: 0 }] },
-      options: { cutout: '62%', plugins: { legend: { position: 'bottom' } } },
+      options: { cutout: '60%', plugins: { legend: { position: 'bottom' },
+        doughnutCenter: { text: String(statusTotal), sub: 'provedores', color: theme.text, subColor: theme.muted } } },
     });
     const latency = this.providers
       .map(row => ({ name: row.name, ms: row.observation?.averageLatencyMs ?? row.observation?.latencyMs }))

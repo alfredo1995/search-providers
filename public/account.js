@@ -325,6 +325,7 @@ function loadDashboardChart(metrics) {
   try {
     const daily = (metrics.aggregates?.daily ?? []).slice(-14);
     empty.hidden = daily.length > 0;
+    chart.hidden = daily.length === 0;
     const max = Math.max(1, ...daily.map(row => row.searches));
     for (const row of daily) {
       const wrap = document.createElement('div');
@@ -343,6 +344,7 @@ function loadDashboardChart(metrics) {
       chart.append(wrap);
     }
   } catch {
+    chart.hidden = true;
     empty.hidden = false;
     empty.textContent = 'Não foi possível carregar o histórico de pesquisas.';
   }

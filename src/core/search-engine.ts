@@ -8,6 +8,7 @@ import { ProviderFactory } from '@/providers/factory';
 import { providerDefinition } from '@/providers/catalog';
 import { readAccountUsage, supportedAccountUsage, type AccountProvider } from '@/providers/account-usage';
 import { ProviderManager } from './provider-manager';
+import { subrequestBudget, SUBREQUEST_BUDGET_LIMIT } from './subrequest-budget';
 import { QuotaManager } from './quota-manager';
 import { DeduplicationEngine, ResultNormalizer } from './result-processor';
 import { recordSearch, reportingDay, searchRollups, type SearchRollups } from './search-rollups';
@@ -447,7 +448,8 @@ export class SearchEngine {
         const order = preference === 'personal_only' ? personal : personal.length
           ? [...preferred.slice(0, Math.max(1, maxFallbacks - 1)), ...alternate, ...preferred.slice(Math.max(1, maxFallbacks - 1))] : shared;
         const observed = new Map<string, { raw: number; useful: number; usage?: SearchResponse['usage'] }>();
-        const outcome = await this.providerManager.executeWithFallback(
+        const outcome = await subrequestBudget.run({ count: 0, limit: SUBREQUEST_BUDGET_LIMIT }, () =>
+          this.providerManager.executeWithFallback(
           async (provider, name) => {
             const own = this.personal.get(name);
             let raw: SearchResponse;
@@ -478,7 +480,7 @@ export class SearchEngine {
             const own = this.personal.get(name);
             return !own || Boolean(own.config.apiKey) || this.quotaManager.reserve(this.providerConfig(own.provider), true);
           },
-        );
+        ));
         execution.beforeDeduplication = observed.get(outcome.provider)?.raw ?? 0;
         execution.usage = observed.get(outcome.provider)?.usage;
         const own = this.personal.get(outcome.provider);

@@ -9,6 +9,7 @@ import type {
   ProviderQuotaStatus,
 } from '@/types';
 import type { ProviderAdapter } from '@/providers/types';
+import { trackSubrequest } from '@/core/subrequest-budget';
 import { getLogger } from '@/utils/logger';
 
 interface McpToolResponse {
@@ -92,6 +93,7 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
+        trackSubrequest();
         const response = await this.client.request<T>(requestConfig);
         return response.data;
       } catch (error) {
