@@ -77,3 +77,20 @@ Inventário de 27 confirmado via /api/admin/dashboard. Status atuais: ver PROVID
 2. Commit + push + deploy final
 3. Evidências AUDITORIA-OPERACIONAL-DEFINITIVA (screenshots modal cliente, fontes, provedores)
 4. Quarentena de fontes (schema + UI) — se contexto permitir
+
+## RESULTADO DDG (pós-cooldown 06:28 UTC)
+- "Too many subrequests" eliminado; timeout eliminado (fallback lite ativo).
+- DDG responde desafio automatizado (429 anomaly) — bloqueio anti-bot de IP Cloudflare. Erro classificado corretamente + cooldown 1h. Limitação externa; provedor permanece restrito até o DDG aceitar o tráfego.
+- A busca com falha NÃO consumiu cota (releaseSearch em produção — deploy 0ab15b42).
+
+## DEPLOY FINAL
+- Version ID: 0ab15b42-64b4-43e2-abb8-982384de37af — commit edd1de0
+- Testes: 282 unit + 8 integration, typecheck/lint limpos
+- Evidências: AUDITORIA-OPERACIONAL-DEFINITIVA/{02-CLIENTES,03-PROVEDORES,05-COTAS,06-FONTES,09-DASHBOARD,16-DEPOIS} — zero erros JS
+
+## PENDÊNCIAS RESTANTES (documentadas)
+- Quarentena formal de fontes (schema+UI)
+- Coletores de telemetria externa (requer tokens das plataformas)
+- Exa: requer credencial válida (não rotacionada)
+- You.com: rate limit de plano — cooldown automático
+- DDG: limitação anti-bot externa

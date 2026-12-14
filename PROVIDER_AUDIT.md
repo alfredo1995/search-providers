@@ -23,7 +23,7 @@ Fonte: GET /api/admin/dashboard + testes controlados POST /api/search (consumer 
 | youcom | temporary_error | 11/1 | Rate limited (429) | cooldown ativo até ~06:55 UTC; quota diária 1/100 mas API rejeita — provável limite de plano/free tier |
 | parallel | available | 231/228 | 429 transitório | verified-free, melhor desempenho |
 | crawl4ai | unconfigured | 0/0 | — | sem credencial |
-| duckduckgo | operational_error→em recuperação | 19/8 histórico | timeout 10s / Too many subrequests | correção: orçamento de subrequests (d6f4f81) + timeout 20s + fallback lite.duckdropgo.com (este commit) |
+| duckduckgo | operational_error | 19/8 histórico | timeout 10s / Too many subrequests | correção: orçamento de subrequests (d6f4f81) + timeout 20s + fallback lite.duckdropgo.com (este commit) |
 | rss | available | 757/750 | 403 isolado python.org | verified-free |
 | atom | available | 19/18 | documento inválido | verified-free |
 | sitemap | available | 128/111 | timeout | verified-free |
