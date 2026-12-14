@@ -1024,7 +1024,7 @@ class AdminPanel {
         row.canReadAccount ? '<p class="help-text">Saldo externo indisponível</p>' : '') +
       (target === 'quotasGrid' && row.canReadAccount
         ? action('Consultar saldo', 'data-account="' + esc(row.name) + '"') : '') + '</article>').join('') ||
-      '<p class="help-text">Sem provedores cadastrados.</p>');
+      '<p class="help-text">' + (providers.length ? 'Nenhum provedor corresponde ao filtro.' : 'Sem provedores cadastrados.') + '</p>');
     if (target === 'quotasGrid') id(target).onclick = event => {
       const button = event.target.closest('[data-account]');
       if (button) void this.handle(async () => {
