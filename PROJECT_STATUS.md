@@ -1,26 +1,13 @@
 # Estado operacional do FREE SEARCH HUB
 
-## ✅ ACEITAÇÃO FINAL CONCLUÍDA · 14 de dezembro de 2026
+## Comprovação de produção da Etapa 02 · 13 de dezembro de 2026 (BRT)
 
-**Integração Auto Job → Search Providers FUNCIONANDO em produção**
+- **Search Providers.** O Worker registrou 100% do tráfego na versão `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`. O health check respondeu HTTP 200 com estado `degraded`, 27 provedores cadastrados, 14 elegíveis e 10 saudáveis. O agendador registrou execução recente e a telemetria indicou binding configurado e zero falhas recentes. [Health check](https://search-providers.ag7.workers.dev/api/health)
+- **Auto Job.** A verificação anterior registrou 10 resultados de Exa em uma consulta controlada. O ciclo automático das 23h BRT ainda exige correlação entre Inngest, histórico do Hub e vagas relidas no Supabase por `hub_search_id`. [Health check do Worker](https://job-agent-ai.ag7.workers.dev/api/health)
+- **Senha Freeroll.** O Discovery das 23h07 BRT registrou busca pelo Hub via Parallel e publicou dois freerolls. A seleção da rotina específica de renovação ficou desativada nessa execução. Foi disparada uma validação pelo workflow existente, que exige pelo menos quatro buscas disponíveis antes de iniciar. [Discovery das 23h07](https://github.com/alfredo1995/poker-senha-freeroll/actions/runs/49196213498) · [Validação da renovação](https://github.com/alfredo1995/poker-senha-freeroll/actions/runs/49197184709)
+- **Testes.** A contagem anterior de 457 somou os 277 unitários do Hub e 180 testes do Auto Job. Os oito testes de integração do Hub serão registrados à parte na reconciliação.
 
-- **Commit final auto-job:** `e37c77f` - "Fix: Hub search filter - only apply publishedVacancy to discovery sources"
-- **Commit final search-providers:** `8495758` (baseline operacional)
-- **Deployment auto-job ativo:** `50a45888-a8f1-4f16-be37-8c406f178b4c` (100% tráfego)
-- **Deployment search-providers ativo:** `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`
-- **Service binding `SEARCH_HUB` operacional:** Auto Job → Search Providers via Workers service binding
-- **Hub search retorna resultados reais:** 10 vagas obtidas do provedor `exa` em teste controlado
-- **Fallback preservado:** Free discovery (RSS) funcional, acionado apenas em erros de rede reais
-- **Testes:** 457 passando (277 search-providers + 180 auto-job)
-- **Validações:** TypeScript, ESLint, build, Cloudflare dry-run aprovados
-- **Custo adicional:** R$ 0,00
-
-**Evidências:** `C:\Users\7\Downloads\Evidencias\SEARCH-PROVIDERS-ACEITACAO-FINAL\`
-- `RELATORIO_ACEITACAO_FINAL.md` - Relatório completo
-- `AUTO_JOB_E2E.json` - Testes end-to-end
-- `DEPLOYMENT.json` - Deployment details
-- `TELEMETRY_VALIDATION.json` - Correlação Hub ↔ Auto Job
-- `SENHA_FREEROLL_E2E.json` - Próxima execução agendada
+As evidências desta comprovação e o histórico preservado estão em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/`.
 
 ---
 

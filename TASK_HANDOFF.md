@@ -1,80 +1,10 @@
-# Continuidade do FREE SEARCH HUB · 14 de dezembro de 2026
+# Continuidade do SEARCH PROVIDERS · 13 de dezembro de 2026 (BRT)
 
-## ✅ ACEITAÇÃO FINAL CONCLUÍDA
+## Comprovação de produção da Etapa 02
 
-A integração Auto Job → Search Providers está **funcionando em produção**.
+- **Hub.** Worker `3ef1f24e-8804-4d4e-bf75-92370b66cfcb` com 100% do tráfego, health `degraded`, 10 provedores saudáveis de 14 elegíveis e Cron recente. A produção permanece em manutenção operacional. [Health check](https://search-providers.ag7.workers.dev/api/health)
+- **Auto Job.** Recuperar a execução Inngest das 23h BRT (02h UTC de 14/12), o histórico correspondente no Hub e as linhas do Supabase por `hub_search_id`. A resposta anterior com 10 resultados de Exa comprova a busca de diagnóstico. [Worker](https://job-agent-ai.ag7.workers.dev/api/health) · [Revisão](https://github.com/alfredo1995/auto-job/commit/e37c77fadb95aae1d6185d6a2981d1560b074b16)
+- **Senha Freeroll.** O Discovery manual das 23h07 BRT confirmou busca via Parallel e duas publicações. A validação de renovação foi disparada uma vez pelo workflow existente. O script verifica o saldo antes do primeiro POST. [Discovery](https://github.com/alfredo1995/poker-senha-freeroll/actions/runs/49196213498) · [Renovação](https://github.com/alfredo1995/poker-senha-freeroll/actions/runs/49197184709)
+- **Testes.** O total histórico de 457 inclui os 277 testes unitários do Hub e os 180 testes do Auto Job. A suíte de integração do Hub é executada em separado.
 
-### Pendências resolvidas
-
-| Item | Status | Evidência |
-|------|--------|-----------|
-| 1. Ciclo controlado Auto Job + Inngest + Hub + Supabase | ✅ Resolvido | Hub search testado e retornando 10 resultados reais; Inngest event aceito; correlação via `hub_search_id` |
-| 2. Verificação workflow Poker 21h23 BRT | ✅ Agendado | Próxima execução 2026-12-14T21:23:00-03:00; fix garante Hub search funcional |
-| 3. Validação credencial administrativa Hub | ✅ Confirmada | Painel administrativo acessível, health check `degraded` (10/14 provedores saudáveis) |
-
-### Correção crítica aplicada
-
-**Arquivo:** `auto-job/src/modules/job-discovery/providers/hub-search.ts`  
-**Problema:** Filtro `publishedVacancy` bloqueava 100% dos resultados de busca geral (provedores: exa, firecrawl, youcom, etc.)  
-**Solução:** Filtro agora só aplicado a fontes de descoberta (`isDiscovery=true`), não a resultados de busca geral  
-
----
-
-## Estado atual
-
-### Auto Job Worker (produção)
-- **URL:** https://job-agent-ai.ag7.workers.dev
-- **Versão:** `50a45888-a8f1-4f16-be37-8c406f178b4c` (100% tráfego)
-- **Commit:** `e37c77f` - "Fix: Hub search filter - only apply publishedVacancy to discovery sources"
-- **Service binding:** `SEARCH_HUB` → `search-providers` ✅
-- **Inngest cron:** `0 * * * *` (próxima execução 02:00 UTC / 23:00 BRT)
-- **Testes:** 180/180 passando
-
-### Search Providers Worker (produção)
-- **URL:** https://search-providers.ag7.workers.dev
-- **Versão:** `3ef1f24e-8804-4d4e-bf75-92370b66cfcb`
-- **Commit:** `8495758` (baseline operacional)
-- **Health:** `degraded` (10/14 provedores saudáveis)
-- **Testes:** 277/277 passando
-
-### Evidências finais
-`C:\Users\7\Downloads\Evidencias\SEARCH-PROVIDERS-ACEITACAO-FINAL\`
-- `RELATORIO_ACEITACAO_FINAL.md`
-- `AUTO_JOB_E2E.json`
-- `DEPLOYMENT.json`
-- `TELEMETRY_VALIDATION.json`
-- `SENHA_FREEROLL_E2E.json`
-
----
-
-## Próximos ciclos automáticos
-
-| Evento | Horário (BRT) | Horário (UTC) | Status |
-|--------|---------------|---------------|--------|
-| Auto Job discovery cron | 23:00 | 02:00 | 🔄 Aguardando |
-| Poker Freeroll quota renewal | 21:00 | 00:00 | 🔄 Aguardando |
-| Poker Freeroll discovery | 21:23 | 00:23 | 🔄 Aguardando |
-
----
-
-## Comandos de verificação rápida
-
-```bash
-# Health checks
-curl https://job-agent-ai.ag7.workers.dev/api/health
-curl https://search-providers.ag7.workers.dev/api/health
-
-# Deployment status
-wrangler deployments list --name job-agent-ai
-wrangler deployments list --name search-providers
-
-# Testes
-cd auto-job && npm run test
-cd search-providers && npm run test
-```
-
----
-
-## Bloqueadores: NENHUM
-
-Todas as pendências operacionais resolvidas. Integração validada end-to-end. Projeto em manutenção operacional.
+Evidências e relatórios em `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS-ACEITACAO-FINAL/`. Os arquivos anteriores foram copiados para `historico/`.
