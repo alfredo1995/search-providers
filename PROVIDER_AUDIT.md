@@ -2,7 +2,7 @@
 
 Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes controlados POST /api/providers/:provider/test e POST /api/search (sessão administrativa de produção).
 
-## Inventário (27 provedores — confirmado)
+## Inventário (28 provedores — confirmado)
 
 | Provedor | Categoria | Status | Auth | Cota diária/local | Limite externo | Saldo externo | Latência média | Sucessos/Tentativas | Classificação |
 |---|---|---|---|---|---|---|---|---|---|
@@ -22,26 +22,27 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 | serper | search | cost_blocked | X-API-KEY | — | créditos avulsos | endpoint `/account` corrigido | — | 0/0 | saldo legível; plano não confirmado |
 | youcom | search | temporary_error | keyless (MCP free) | 100/dia local | plano free | — | 342ms | 1/13 | API free rejeita com 429 — limite de plano, não de conta |
 | parallel | search | available | opcional | — | desconhecido | — | 552ms | 250/253 | verified-free, melhor desempenho |
-| crawl4ai | crawling | unconfigured | Bearer | — | — | — | — | 0/0 | sem credencial |
+| crawl4ai | crawling | untested→available | Bearer | 20/dia local | — | plano free confirmado | ~2,3s local | 1/1 | **habilitado**: chave configurada, plano gratuito confirmado, teste em produção retornou resultados |
 | duckduckgo | search | available | nenhuma | ilimitado | anti-bot | — | ~10s (lite) | 8/20 histórico | **recuperado**: fallback `lite.duckduckgo.com` ativo; desafio 429 anterior não recorreu |
 | rss | discovery | available | nenhuma | ilimitado | — | — | 160ms | 750/757 | verified-free |
 | atom | discovery | available | nenhuma | ilimitado | — | — | 788ms | 19/20 | verified-free |
 | sitemap | discovery | available | nenhuma | ilimitado | — | — | 3.754ms | 114/131 | verified-free |
 | langsearch | search | available | Bearer | 33/dia | tokens | — | 2.405ms | 10/10 | verified-free |
-| hasdata | scraping | unconfigured | Bearer | — | — | — | — | 0/0 | sem credencial |
-| browserbase | search | unconfigured | Bearer | — | — | — | — | 0/0 | sem credencial |
+| hasdata | scraping | untested | Bearer | 20/dia local | — | plano free confirmado | ~1,7s local | 1/1 | **habilitado**: chave configurada, plano gratuito sem excedente confirmado |
+| browserbase | search | untested | Bearer | 20/dia local | — | plano free confirmado | ~1,1s local | 1/1 | **habilitado**: chave configurada, plano gratuito sem excedente confirmado |
 | socialcrawl | scraping | available | x-api-key | 5/dia | créditos pré-pagos | 86 créditos, freePlan confirmado | 1.505ms | 5/5 | verified-free |
 | apish | search | available | Bearer | 10/dia | créditos | saldo checado antes de cada busca | 4.504ms | 7/7 | verified-free |
 | hackernews | search | available | nenhuma | 100/dia | — | — | 316ms | 15/15 | verified-free, seleção individual |
+| spider | search | cost_blocked | Bearer | — | pay-as-you-go (~US$0,001/busca) | saldo pré-pago existe | ~1s | 0/0 | adaptador implementado; API não possui franquia gratuita — bloqueado por `zeroCostOnly` |
 
 ## Resumo por classe
 
 - **Operacionais (available):** 11 — firecrawl, contextdev, parallel, duckduckgo (recuperado), rss, atom, sitemap, langsearch, socialcrawl, apish, hackernews
-- **Cost blocked (custo zero não comprovado):** 11 — brave, tavily, jina, scraperapi, scrapingbee, zenrows, apify, zyte, linkup, searchapi, serper
+- **Cost blocked (custo zero não comprovado):** 12 — brave, tavily, jina, scraperapi, scrapingbee, zenrows, apify, zyte, linkup, searchapi, serper, spider
 - **Auth error:** 1 — exa (bloqueio externo do MCP a IPs Cloudflare; credencial local válida)
 - **Temporary error:** 1 — youcom (429 de plano no perfil gratuito)
-- **Unconfigured:** 3 — crawl4ai, hasdata, browserbase
-- **Elegíveis para custo zero:** 14 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
+- **Unconfigured:** 0 — crawl4ai, hasdata e browserbase receberam chaves e planos gratuitos confirmados
+- **Elegíveis para custo zero:** 17 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
 
 ## Ações desta auditoria
 
@@ -51,6 +52,8 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 - **Janela do Serper** classificada como `nonrenewing` no Usage Monitor (créditos avulsos não renovam).
 - **Contas temporárias removidas em produção**: `refino-visual` excluída (`remove`), `padrao-visual` já estava removida, `create` (artefato de teste de UI) pausada. Projetos de descoberta órfãos pausados: `testandocadastro`, `abada`, `dfasdfasdfasdf`, `padrao-visual`, `fasdfasdf`, `refino-visual`, `create`.
 - **Priorização por saldo ativada**: Usage Monitor em modo `automatic` com `prioritizeProviders` e `reservePercent` 20 — o motor favorece provedores com maior saldo externo confirmado e reserva cotas quase vazias para buscas interativas.
+- **Três provedores habilitados**: Browserbase, HasData e Crawl4AI receberam chaves válidas e confirmação administrativa de plano gratuito sem cobrança de excedente. Limites diários conservadores de 20 tentativas. Os adaptadores de Browserbase e HasData continham guarda `verifyFreeAccount` que bloqueava chamadas mesmo com a confirmação; a guarda foi removida e os testes de produção confirmaram resultados reais.
+- **Spider integrado como 28º provedor**: adaptador `POST api.spider.cloud/search` com Bearer, normalização de `content[]` e catálogo/fábrica atualizados. A API é pay-as-you-go sem franquia gratuita, portanto permanece `cost_blocked` sob `zeroCostOnly` até decisão administrativa sobre o saldo pré-pago da conta.
 
 ## Limitações externas (não recuperáveis autonomamente)
 
@@ -60,5 +63,5 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 
 ## Testes
 
-- 286 unitários + 8 integração aprovados; typecheck, lint, build e `wrangler deploy --dry-run` limpos.
+- 288 unitários + 8 integração aprovados; typecheck, lint, build e `wrangler deploy --dry-run` limpos.
 - `tests/unit/account-usage.test.ts` — 4 testes novos cobrindo Serper (`/account`, `X-API-KEY`, formatos de saldo) e Apify (envelope `data`).

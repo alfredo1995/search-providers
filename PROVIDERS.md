@@ -31,6 +31,7 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [SocialCrawl](https://www.socialcrawl.dev/docs/web) | Scraping SERP | `SOCIALCRAWL_API_KEY` | `www.socialcrawl.dev/v1/web/search` |
 | [Hacker News](https://hn.algolia.com/api) | Pesquisa especializada | Sem chave | `hn.algolia.com/api/v1/search` |
 | [API.SH](https://api.sh/docs/google-search) | Pesquisa web via SERP | `APISH_API_KEY` | `api.api.sh/google/v1/search` |
+| [Spider](https://spider.cloud/docs/api/search/) | Pesquisa | `SPIDER_API_KEY` | `api.spider.cloud/search` |
 
 ## Política de chamadas e limites
 
@@ -44,5 +45,6 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 - SocialCrawl usa créditos pré-pagos. Antes de cada pesquisa de até dez resultados, o Hub consulta o saldo gratuito de leitura e exige pelo menos dois créditos, recarga desligada e ausência de cartão. O Hub permite até cinco tentativas diárias. [Saldo e recarga](https://www.socialcrawl.dev/docs/api-reference/account) · [Créditos por pesquisa](https://www.socialcrawl.dev/docs/web)
 - Hacker News pesquisa histórias publicadas no índice Algolia sem chave. Use `options.provider: "hackernews"` ou `searchProvider: "hackernews"` em um projeto. O Hub limita a 100 chamadas diárias. [API HN Search](https://hn.algolia.com/api)
 - API.SH consulta `get_balance` antes de cada pesquisa. A chamada requer saldo gratuito suficiente, recarga desligada e ausência de saldo pago ou plano. Cada página usa até 3 créditos e o Hub permite 10 tentativas diárias. A resposta rápida pode trazer um link de saída do Google ou uma URL provável, identificada nos metadados. [Busca](https://api.sh/docs/google-search) · [Saldo](https://api.sh/mcp)
+- Spider executa `POST /search` com resultados ranqueados (título, descrição e URL) sem buscar o conteúdo das páginas. A API opera em pay-as-you-go por requisição e não possui franquia gratuita confirmada; permanece bloqueada pela política de custo zero até confirmação administrativa. [Busca](https://spider.cloud/docs/api/search/) · [Preços](https://spider.cloud/pricing/)
 
 Para cada provedor é possível configurar `*_ENABLED`, `*_PRIORITY`, `*_DAILY_QUOTA` e `*_MONTHLY_QUOTA` no ambiente. O valor `*_FREE_ONLY=true` indica confirmação administrativa de que a conta bloqueia cobrança. Ajustes persistidos no painel prevalecem. O Apify só participa de buscas individuais, pois o tipo de execução depende do Actor indicado.

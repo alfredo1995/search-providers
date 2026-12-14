@@ -56,6 +56,7 @@ const costReasons: Record<string, string> = {
   serper: 'Os créditos de entrada exigem verificação de saldo e de recarga',
   browserbase: 'A franquia existe, mas o plano e a cobrança de excedente desta chave precisam de confirmação',
   hasdata: 'Os créditos de teste precisam de verificação de cobrança e renovação',
+  spider: 'A API do Spider opera em pay-as-you-go por requisição; não há franquia gratuita confirmada',
 };
 
 export class SearchEngine {

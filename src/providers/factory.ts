@@ -28,6 +28,7 @@ import { HasDataProvider } from '@/adapters/hasdata-adapter';
 import { BrowserbaseProvider } from '@/adapters/browserbase-adapter';
 import { SocialCrawlProvider } from '@/adapters/socialcrawl-adapter';
 import { HackerNewsSearchProvider } from '@/adapters/hackernews-adapter';
+import { SpiderProvider } from '@/adapters/spider-adapter';
 
 export class ProviderFactory {
   private static adapters: Map<string, () => ProviderAdapter> = new Map();
@@ -60,6 +61,7 @@ export class ProviderFactory {
     this.adapters.set('browserbase', () => new BrowserbaseProvider());
     this.adapters.set('socialcrawl', () => new SocialCrawlProvider());
     this.adapters.set('hackernews', () => new HackerNewsSearchProvider());
+    this.adapters.set('spider', () => new SpiderProvider());
   }
 
   static createProvider(name: string, config: ProviderConfig): SearchProvider {

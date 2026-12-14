@@ -9,7 +9,6 @@ export class HasDataProvider extends SearchApiAdapter {
   constructor() { super('hasdata', 'https://api.hasdata.com'); }
 
   protected async executeSearch({ query, options }: SearchQuery, config: ProviderConfig) {
-    if (config.verifyFreeAccount) throw new Error('Política de cobrança HasData sem confirmação');
     const data = response.parse(await this.makeRequest('get', '/scrape/google/serp', undefined, {
       q: query, gl: options?.region?.split('-').at(-1)?.toLowerCase(), hl: options?.language?.split('-')[0],
     }, { 'x-api-key': config.apiKey ?? '' }));

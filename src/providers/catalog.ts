@@ -30,6 +30,7 @@ export const providerCatalog: Readonly<Record<string, Definition>> = {
   socialcrawl: ['scraping', 'required', 'https://www.socialcrawl.dev/docs/web'],
   apish: ['search', 'required', 'https://api.sh/docs/google-search'],
   hackernews: ['search', 'none', 'https://hn.algolia.com/api'],
+  spider: ['search', 'required', 'https://spider.cloud/docs/api/search/'],
 };
 
 export function providerDefinition(name: string): Definition {

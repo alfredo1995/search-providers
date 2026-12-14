@@ -14,10 +14,10 @@ function makeConfig(name: string, overrides: Partial<ProviderConfig> = {}): Prov
 }
 
 describe('ProviderFactory', () => {
-  it('lists the 27 implemented providers', () => {
+  it('lists the 28 implemented providers', () => {
     const available = ProviderFactory.getAvailableProviders();
-    expect(available).toHaveLength(27);
-    expect(available).toEqual(expect.arrayContaining(['langsearch', 'hasdata', 'browserbase', 'socialcrawl', 'hackernews']));
+    expect(available).toHaveLength(28);
+    expect(available).toEqual(expect.arrayContaining(['langsearch', 'hasdata', 'browserbase', 'socialcrawl', 'hackernews', 'spider']));
     expect(available).toContain('apish');
     expect(available).toEqual(expect.arrayContaining([
       'brave',
@@ -41,6 +41,7 @@ describe('ProviderFactory', () => {
       'rss',
       'atom',
       'sitemap',
+      'spider',
     ]));
   });
 
@@ -80,7 +81,7 @@ describe('ProviderFactory', () => {
   });
 
   it('creates API providers that fail validateConfig without API key', () => {
-    for (const name of ['jina', 'scraperapi', 'scrapingbee', 'zenrows', 'zyte', 'linkup', 'searchapi', 'serper', 'crawl4ai']) {
+    for (const name of ['jina', 'scraperapi', 'scrapingbee', 'zenrows', 'zyte', 'linkup', 'searchapi', 'serper', 'crawl4ai', 'spider']) {
       const p = ProviderFactory.createProvider(name, makeConfig(name));
       expect(p.requiresApiKey).toBe(true);
       expect(p.validateConfig()).toBe(false);

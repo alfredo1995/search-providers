@@ -9,6 +9,7 @@ import { DuckDuckGoSearchProvider } from '@/adapters/duckduckgo-adapter';
 import { RSSSearchProvider } from '@/adapters/rss-adapter';
 import { AtomSearchProvider } from '@/adapters/atom-adapter';
 import { SitemapSearchProvider } from '@/adapters/sitemap-adapter';
+import { SpiderProvider } from '@/adapters/spider-adapter';
 import type { SearchQuery, ProviderConfig } from '@/types';
 
 // Helper: build a minimal ProviderConfig
@@ -257,6 +258,29 @@ describe('Crawl4AiSearchProvider', () => {
     const rows = provider.normalizeResults([{ title: 'Crawl', url: 'https://crawl4ai.com', snippet: 'snip', source: 'gg' }]);
     expect(rows[0].snippet).toBe('snip');
     expect(rows[0].metadata?.['crawl4aiSource']).toBe('gg');
+  });
+});
+
+describe('SpiderProvider', () => {
+  it('requires API key', () => {
+    const provider = new SpiderProvider();
+    provider.updateConfig(makeConfig({ name: 'spider' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+
+  it('normalizes content rows and drops invalid entries', () => {
+    const provider = new SpiderProvider();
+    const results = provider.normalizeResults([
+      { title: 'Spider', url: 'https://spider.cloud', description: 'desc' },
+      { title: '', url: 'https://bad.example', description: 'no title' },
+      { title: 'No url', description: 'missing url' },
+      'not-an-object',
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].url).toBe('https://spider.cloud');
+    expect(results[0].snippet).toBe('desc');
+    expect(results[0].source).toBe('web');
+    expect(results[0].provider).toBe('spider');
   });
 });
 

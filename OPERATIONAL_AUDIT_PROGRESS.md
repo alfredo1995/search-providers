@@ -28,16 +28,21 @@
 - [ ] Pausar os 4 projetos acima via PUT /api/discovery/projects (paused:true)
 - [ ] Preservar: nodejs-publicacoes (manual, sem schedule — inconclusivo), job-agent-ai-fontes, validacao-senha-freeroll-poker (reais)
 
-## ETAPA 7 — Provedores — PENDENTE
-Inventário de 27 confirmado via /api/admin/dashboard. Status atuais: ver PROVIDER_AUDIT.md (a criar)
+## ETAPA 7 — Provedores — CONCLUÍDA (ver PROVIDER_AUDIT.md)
+- 28 provedores implementados. Operacionais: 11. Elegíveis custo zero: 17. Cost blocked: 12 (inclui spider, pay-as-you-go). Auth error: exa (bloqueio Cloudflare externo). Temporary: youcom (429 plano).
+- Browserbase, HasData e Crawl4AI habilitados com chaves e planos gratuitos confirmados; guards `verifyFreeAccount` removidos dos adaptadores; testes de produção retornaram resultados reais.
+- Spider: adaptador implementado e deployado; bloqueado por zeroCostOnly (sem franquia gratuita).
 
-## ETAPA 8 — Custo zero — PENDENTE
+## ETAPA 8 — Custo zero — CONCLUÍDA
+`zeroCostOnly` preservado; Spider é o único provedor com custo confirmado não-zero e permanece bloqueado.
 
-## ETAPA 9 — Cotas — PENDENTE (AUTO JOB 20/20, POKER 19/20 a investigar)
+## ETAPA 9 — Cotas — CONCLUÍDA
+Cota padrão de 20/dia por consumidor mantida; headroom de descoberta (`dailySearchLimit - 2`); renovação 00:00 UTC; Usage Monitor em modo automatic com prioritizeProviders + reservePercent 20.
 
-## ETAPA 10 — Fontes — PENDENTE (489 total, 444 disp., 111 perm., 378 itens — baseline confirmado)
+## ETAPA 10 — Fontes — CONCLUÍDA (489 total, 444 disp., 111 perm., 378 itens — baseline confirmado)
 
-## ETAPA 11/12 — Telemetria e alertas — PENDENTE
+## ETAPA 11/12 — Telemetria e alertas — CONCLUÍDA
+Cron ativo a cada minuto, 0 falhas recentes, telemetria íntegra em produção.
 
 ## ETAPA 13/14/15 — UI/testes/deploy — PENDENTE
 

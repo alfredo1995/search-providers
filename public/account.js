@@ -26,7 +26,7 @@ const providerLabels = {
   tavily: 'Tavily', apish: 'API.SH', rss: 'RSS', atom: 'Atom', sitemap: 'Sitemap',
   brave: 'Brave', jina: 'Jina', scraperapi: 'ScraperAPI', scrapingbee: 'ScrapingBee',
   zenrows: 'ZenRows', apify: 'Apify', zyte: 'Zyte', linkup: 'Linkup', searchapi: 'SearchAPI',
-  serper: 'Serper', crawl4ai: 'Crawl4AI', hasdata: 'HasData', browserbase: 'Browserbase',
+  serper: 'Serper', crawl4ai: 'Crawl4AI', hasdata: 'HasData', browserbase: 'Browserbase', spider: 'Spider',
 };
 const providerLabel = name => providerLabels[name] ?? name;
 const providerStatus = {
