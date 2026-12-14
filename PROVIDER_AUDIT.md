@@ -2,7 +2,7 @@
 
 Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes controlados POST /api/providers/:provider/test e POST /api/search (sessão administrativa de produção).
 
-## Inventário (36 provedores — confirmado)
+## Inventário (37 provedores — confirmado)
 
 | Provedor | Categoria | Status | Auth | Cota diária/local | Limite externo | Saldo externo | Latência média | Sucessos/Tentativas | Classificação |
 |---|---|---|---|---|---|---|---|---|---|
@@ -42,16 +42,17 @@ Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes
 | yep | search | available | Bearer | 10/dia local | US$ 15 crédito | novo registro, sem cartão, sem excedente | ~262ms | 1/1 | **habilitado e validado**: 10 resultados em produção |
 | zenserp | search | available | apikey query | 2/dia local | franquia mensal free | plano gratuito limitado | ~1s | 0/0 | **habilitado e validado**: 8 resultados em produção |
 | valyu | search | available | X-API-Key | 20/dia local | 1.000–2.000 créditos/mês | mensal gratuito por e-mail | ~1s | 0/0 | **habilitado e validado**: 10 resultados em produção |
+| oxylabs | search | cost_blocked | Bearer | 10/dia local | cota do plano | autenticação válida; cota esgotada (429) | — | 0/0 | chave autentica, mas plano/cota não confirmados |
 
 ## Resumo por classe
 
 - **Operacionais (available):** 22 — firecrawl, contextdev, parallel, duckduckgo (recuperado), rss, atom, sitemap, langsearch, socialcrawl, apish, hackernews
-- **Cost blocked (custo zero não comprovado):** 12 — brave, tavily, jina, scraperapi, scrapingbee, zenrows, apify, zyte, linkup, searchapi, serper, spider
+- **Cost blocked (custo zero não comprovado):** 13 — brave, tavily, jina, scraperapi, scrapingbee, zenrows, apify, zyte, linkup, searchapi, serper, spider, oxylabs
 - **Novos habilitados (untested→available após validação):** string, keenable, tinyfish, valueserp — franquia/crédito gratuito confirmado por serviço
 - **Auth error:** 1 — exa (bloqueio externo do MCP a IPs Cloudflare; credencial local válida)
 - **Temporary error:** 1 — youcom (429 de plano no perfil gratuito)
 - **Unconfigured:** 0 — crawl4ai, hasdata e browserbase receberam chaves e planos gratuitos confirmados
-- **Elegíveis para custo zero:** 25 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
+- **Elegíveis para custo zero:** 25 (oxylabs implementado mas bloqueado) · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
 
 ## Ações desta auditoria
 

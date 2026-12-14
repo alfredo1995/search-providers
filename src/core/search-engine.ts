@@ -22,8 +22,8 @@ const observationKey = (name: string) => `hub:observation:${name}`;
 const searchJournalKey = 'hub:search-journal:v2';
 const integratedProviders = new Set(ProviderFactory.getAvailableProviders());
 const keylessProviders = new Set(['contextdev', 'exa', 'parallel', 'youcom']);
-const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish', 'browserbase', 'hasdata', 'crawl4ai', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu'];
-const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10, browserbase: 20, hasdata: 20, crawl4ai: 20, string: 10, keenable: 33, tinyfish: 33, valueserp: 5, scrapedo: 10, yep: 10, zenserp: 2, valyu: 20 };
+const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish', 'browserbase', 'hasdata', 'crawl4ai', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu', 'oxylabs'];
+const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10, browserbase: 20, hasdata: 20, crawl4ai: 20, string: 10, keenable: 33, tinyfish: 33, valueserp: 5, scrapedo: 10, yep: 10, zenserp: 2, valyu: 20, oxylabs: 10 };
 const validationAgeMs = 48 * 3600000;
 const probeState = 'hub:provider-probe';
 const probeSources: Record<string, string> = {
@@ -57,6 +57,7 @@ const costReasons: Record<string, string> = {
   browserbase: 'A franquia existe, mas o plano e a cobrança de excedente desta chave precisam de confirmação',
   hasdata: 'Os créditos de teste precisam de verificação de cobrança e renovação',
   spider: 'A API do Spider opera em pay-as-you-go por requisição; não há franquia gratuita confirmada',
+  oxylabs: 'A cota do plano Oxylabs está esgotada e a modalidade gratuita da conta não foi confirmada',
 };
 
 export class SearchEngine {

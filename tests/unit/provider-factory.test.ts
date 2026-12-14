@@ -14,10 +14,10 @@ function makeConfig(name: string, overrides: Partial<ProviderConfig> = {}): Prov
 }
 
 describe('ProviderFactory', () => {
-  it('lists the 36 implemented providers', () => {
+  it('lists the 37 implemented providers', () => {
     const available = ProviderFactory.getAvailableProviders();
-    expect(available).toHaveLength(36);
-    expect(available).toEqual(expect.arrayContaining(['langsearch', 'hasdata', 'browserbase', 'socialcrawl', 'hackernews', 'spider', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu']));
+    expect(available).toHaveLength(37);
+    expect(available).toEqual(expect.arrayContaining(['langsearch', 'hasdata', 'browserbase', 'socialcrawl', 'hackernews', 'spider', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu', 'oxylabs']));
     expect(available).toContain('apish');
     expect(available).toEqual(expect.arrayContaining([
       'brave',
@@ -50,6 +50,7 @@ describe('ProviderFactory', () => {
       'yep',
       'zenserp',
       'valyu',
+      'oxylabs',
     ]));
   });
 
@@ -89,7 +90,7 @@ describe('ProviderFactory', () => {
   });
 
   it('creates API providers that fail validateConfig without API key', () => {
-    for (const name of ['jina', 'scraperapi', 'scrapingbee', 'zenrows', 'zyte', 'linkup', 'searchapi', 'serper', 'crawl4ai', 'spider', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu']) {
+    for (const name of ['jina', 'scraperapi', 'scrapingbee', 'zenrows', 'zyte', 'linkup', 'searchapi', 'serper', 'crawl4ai', 'spider', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu', 'oxylabs']) {
       const p = ProviderFactory.createProvider(name, makeConfig(name));
       expect(p.requiresApiKey).toBe(true);
       expect(p.validateConfig()).toBe(false);

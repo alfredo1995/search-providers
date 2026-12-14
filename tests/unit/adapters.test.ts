@@ -18,6 +18,7 @@ import { ScrapeDoProvider } from '@/adapters/scrapedo-adapter';
 import { YepProvider } from '@/adapters/yep-adapter';
 import { ZenserpProvider } from '@/adapters/zenserp-adapter';
 import { ValyuProvider } from '@/adapters/valyu-adapter';
+import { OxylabsProvider } from '@/adapters/oxylabs-adapter';
 import type { SearchQuery, ProviderConfig } from '@/types';
 
 // Helper: build a minimal ProviderConfig
@@ -441,6 +442,23 @@ describe('ValyuProvider', () => {
     ]);
     expect(results).toHaveLength(1);
     expect(results[0].snippet).toBe('some content here');
+  });
+});
+
+describe('OxylabsProvider', () => {
+  it('requires API key', () => {
+    const provider = new OxylabsProvider();
+    provider.updateConfig(makeConfig({ name: 'oxylabs' }));
+    expect(provider.requiresApiKey).toBe(true);
+  });
+  it('flattens organic results from parsed content', () => {
+    const provider = new OxylabsProvider();
+    const results = provider.normalizeResults([
+      { title: 'Oxylabs', url: 'https://oxylabs.io', description: 'd' },
+      { title: '', url: 'https://bad.example' },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0].snippet).toBe('d');
   });
 });
 

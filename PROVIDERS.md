@@ -40,6 +40,7 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [Yep](https://platform.yep.com/en/docs/reference/search/post-search/) | Pesquisa | `YEP_API_KEY` | `platform.yep.com/api/v1/search` |
 | [Zenserp](https://app.zenserp.com/api) | Pesquisa Google | `ZENSERP_API_KEY` | `app.zenserp.com/api/v2/search` |
 | [Valyu](https://docs.valyu.ai/api-reference/endpoint/search) | Pesquisa + datasets | `VALYU_API_KEY` | `api.valyu.ai/v1/search` |
+| [Oxylabs](https://developers.oxylabs.io/products/web-scraper-api/) | Pesquisa Google | `OXYLABS_API_KEY` | `realtime.oxylabs.io/v1/queries` |
 
 ## Política de chamadas e limites
 

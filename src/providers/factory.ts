@@ -37,6 +37,7 @@ import { ScrapeDoProvider } from '@/adapters/scrapedo-adapter';
 import { YepProvider } from '@/adapters/yep-adapter';
 import { ZenserpProvider } from '@/adapters/zenserp-adapter';
 import { ValyuProvider } from '@/adapters/valyu-adapter';
+import { OxylabsProvider } from '@/adapters/oxylabs-adapter';
 
 export class ProviderFactory {
   private static adapters: Map<string, () => ProviderAdapter> = new Map();
@@ -78,6 +79,7 @@ export class ProviderFactory {
     this.adapters.set('yep', () => new YepProvider());
     this.adapters.set('zenserp', () => new ZenserpProvider());
     this.adapters.set('valyu', () => new ValyuProvider());
+    this.adapters.set('oxylabs', () => new OxylabsProvider());
   }
 
   static createProvider(name: string, config: ProviderConfig): SearchProvider {

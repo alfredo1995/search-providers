@@ -27,7 +27,7 @@ const providerLabels = {
   brave: 'Brave', jina: 'Jina', scraperapi: 'ScraperAPI', scrapingbee: 'ScrapingBee',
   zenrows: 'ZenRows', apify: 'Apify', zyte: 'Zyte', linkup: 'Linkup', searchapi: 'SearchAPI',
   serper: 'Serper', crawl4ai: 'Crawl4AI', hasdata: 'HasData', browserbase: 'Browserbase', spider: 'Spider',
-  string: 'String', keenable: 'Keenable', tinyfish: 'TinyFish', valueserp: 'ValueSERP', scrapedo: 'Scrape.do', yep: 'Yep', zenserp: 'Zenserp', valyu: 'Valyu',
+  string: 'String', keenable: 'Keenable', tinyfish: 'TinyFish', valueserp: 'ValueSERP', scrapedo: 'Scrape.do', yep: 'Yep', zenserp: 'Zenserp', valyu: 'Valyu', oxylabs: 'Oxylabs',
 };
 const providerLabel = name => providerLabels[name] ?? name;
 const providerStatus = {

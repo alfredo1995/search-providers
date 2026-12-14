@@ -39,6 +39,7 @@ export const providerCatalog: Readonly<Record<string, Definition>> = {
   yep: ['search', 'required', 'https://platform.yep.com/en/docs/reference/search/post-search/'],
   zenserp: ['search', 'required', 'https://app.zenserp.com/api'],
   valyu: ['search', 'required', 'https://docs.valyu.ai/api-reference/endpoint/search'],
+  oxylabs: ['search', 'required', 'https://developers.oxylabs.io/products/web-scraper-api/'],
 };
 
 export function providerDefinition(name: string): Definition {
