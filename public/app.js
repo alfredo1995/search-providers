@@ -341,7 +341,9 @@ class AdminPanel {
         await this.loadClients();
       });
     };
-    id('clientSearch').oninput = () => this.renderClients();
+    const clientSearchInput = id('clientSearch');
+    clientSearchInput.oninput = clientSearchInput.onsearch = clientSearchInput.onchange =
+      () => this.renderClients();
     id('providerSearch').oninput = id('providerStatus').onchange = () => this.renderProviders();
     id('quotaSort').onchange = id('quotaStatus').onchange = event => {
       if (event.target.id === 'quotaSort') this.quotaSort = event.target.value;
@@ -545,7 +547,10 @@ class AdminPanel {
       this.renderSearchProviders();
       return;
     }
-    if (view === 'clientes') return this.loadClients();
+    if (view === 'clientes') {
+      id('clientSearch').value = '';
+      return this.loadClients();
+    }
   }
 
   /* ---------- Charts ---------- */

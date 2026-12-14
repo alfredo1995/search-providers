@@ -1,5 +1,18 @@
 # Estado operacional do FREE SEARCH HUB
 
+## Auditoria operacional final · 14 de dezembro de 2026 (BRT)
+
+- **Baseline visual oficial.** A interface do refinamento final (`db0ca7b`, `87a80f0`) permanece como referência. Correção adicional no filtro de clientes do painel admin (atributos anti-autofill e limpeza do campo ao trocar de aba) commitada nesta etapa.
+- **Contas temporárias encerradas.** `refino-visual` removida, `padrao-visual` já constava removida e `create` (artefato de teste) pausada. Permanecem os consumidores reais `job-agent-ai`, `senha-freeroll-poker` e `alfredo-gomes-1995`. Projetos de descoberta órfãos ou de contas de teste pausados.
+- **Provedores.** 11 operacionais (DuckDuckGo recuperado via fallback lite), 14 elegíveis a custo zero, 11 bloqueados por política de cobrança não confirmada, 1 erro de autenticação externo (Exa/MCP bloqueia IPs Cloudflare), 1 erro temporário (You.com 429 de plano), 3 sem credencial. [Auditoria completa](./PROVIDER_AUDIT.md)
+- **Saldos externos.** Serper passou a ler `google.serper.dev/account` com `X-API-KEY`; Apify passou a ler o envelope `data` da API v2. Firecrawl confirma plano Free com 816/1.000 créditos (renova 10/01/2027); SocialCrawl confirma 86 créditos pré-pagos sem recarga.
+- **Motor de seleção.** Usage Monitor em modo `automatic` com `prioritizeProviders` e `reservePercent` 20: o ranking considera saldo externo confirmado, falhas, latência, cota consumida, créditos e rendimento por projeto. Fallback, circuit breaker, cooldowns, cache, deduplicação e reserva de cota com liberação em falha permanecem ativos.
+- **Cotas.** 20 pesquisas/dia por consumidor com headroom de 2 para descoberta automática e teto agregado de 200/dia; renovação automática à 00:00 UTC. Falhas de provedor não consomem a cota do consumidor.
+- **Testes.** 286 unitários + 8 de integração aprovados; typecheck, lint, build, pack e dry-run do Worker limpos.
+- **Evidências.** `C:/Users/7/Downloads/Evidencias/SEARCH-PROVIDERS/AUDITORIA-OPERACIONAL-FINAL/`.
+
+---
+
 ## Padronização visual final · 14 de dezembro de 2026 (BRT)
 
 - **Search Providers.** Worker `fbc70e0b-e9c2-4e3f-aedc-1a3e3d9c29ab` em produção no commit `d3c6b63`. O health check global passou a responder `healthy` (antes `degraded` por benchmark fixo): o estado global agora reflete capacidade real de busca, mantendo `capacity.reduced`, `temporarilyUnavailable` e `needsValidation` expostos no payload. [Health check](https://search-providers.ag7.workers.dev/api/health)

@@ -1,48 +1,64 @@
-# PROVIDER AUDIT — 2026-12-14 (produção real)
+# PROVIDER AUDIT — 2026-12-14 (produção real, auditoria final)
 
-Fonte: GET /api/admin/dashboard + testes controlados POST /api/search (consumer key).
+Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes controlados POST /api/providers/:provider/test e POST /api/search (sessão administrativa de produção).
 
 ## Inventário (27 provedores — confirmado)
 
-| Provedor | Status | Exec/Succ | Último erro | Classificação |
-|---|---|---|---|---|
-| brave | cost_blocked | 0/0 | — | custo zero não confirmado (política de cobrança da chave) |
-| tavily | cost_blocked | 7/0 | PAYGO zero sem confirmação | conta Researcher 998/1000 restantes, mas excedente não confirmado → restrito |
-| exa | auth_error | 16/6 | Authentication failed: 403 | chave rejeitada por api.exa.ai e MCP; último sucesso 2026-12-11. Requer nova credencial válida — não rotacionada automaticamente |
-| jina | cost_blocked | 0/0 | — | busca exige chave com cobrança verificada |
-| scraperapi | cost_blocked | 0/0 | — | saldo 4.875/5.000 mas plano não confirmado como gratuito |
-| scrapingbee | cost_blocked | 0/0 | — | 971/1000 restantes, créditos possivelmente de teste → restrito |
-| zenrows | cost_blocked | 0/0 | — | custo zero não confirmado |
-| apify | cost_blocked | 0/0 | — | custo zero não confirmado |
-| zyte | cost_blocked | 0/0 | — | custo zero não confirmado |
-| firecrawl | available | 45/44 | timeout isolado | verified-free |
-| contextdev | available | 14/11 | 429 com retry-after | verified-free, cooldown funciona |
-| linkup | cost_blocked | 0/0 | — | custo zero não confirmado |
-| searchapi | cost_blocked | 0/0 | — | custo zero não confirmado |
-| serper | cost_blocked | 0/0 | — | custo zero não confirmado |
-| youcom | temporary_error | 11/1 | Rate limited (429) | cooldown ativo até ~06:55 UTC; quota diária 1/100 mas API rejeita — provável limite de plano/free tier |
-| parallel | available | 231/228 | 429 transitório | verified-free, melhor desempenho |
-| crawl4ai | unconfigured | 0/0 | — | sem credencial |
-| duckduckgo | operational_error | 19/8 histórico | timeout 10s / Too many subrequests | correção: orçamento de subrequests (d6f4f81) + timeout 20s + fallback lite.duckdropgo.com (este commit) |
-| rss | available | 757/750 | 403 isolado python.org | verified-free |
-| atom | available | 19/18 | documento inválido | verified-free |
-| sitemap | available | 128/111 | timeout | verified-free |
-| langsearch | available | 9/9 | — | verified-free |
-| hasdata | unconfigured | 0/0 | — | sem credencial |
-| browserbase | unconfigured | 0/0 | — | sem credencial |
-| socialcrawl | available | 5/5 | — | verified-free |
-| apish | available | 6/6 | — | verified-free |
-| hackernews | available | 8/8 | — | verified-free |
+| Provedor | Categoria | Status | Auth | Cota diária/local | Limite externo | Saldo externo | Latência média | Sucessos/Tentativas | Classificação |
+|---|---|---|---|---|---|---|---|---|---|
+| brave | search | cost_blocked | Bearer | — | desconhecido | leitura 403 | — | 0/0 | custo zero não confirmado; endpoint de saldo recusa a chave |
+| tavily | search | cost_blocked | Bearer | 2/dia | 1.000/mês Researcher | 998 restantes, PAYGO não confirmado | 685ms | 0/9 | conta Researcher com excedente possível → restrito |
+| exa | search | auth_error | keyless (MCP) | — | franquia gratuita MCP | — | ~200ms | 6/19 | MCP `mcp.exa.ai` responde 403 a IPs Cloudflare; funciona fora do Worker. Bloqueio externo |
+| jina | search | cost_blocked | Bearer | — | desconhecido | leitura 404 | — | 0/0 | busca exige chave com cobrança verificada |
+| scraperapi | scraping | cost_blocked | query key | — | 5.000/mês | 4.875 restantes | — | 0/0 | saldo existe, plano gratuito não confirmado |
+| scrapingbee | scraping | cost_blocked | header | — | 1.000/mês | 971 restantes, renova 25/12 | — | 0/0 | créditos possivelmente de teste → restrito |
+| zenrows | scraping | cost_blocked | Bearer | — | desconhecido | leitura 404 | — | 0/0 | custo zero não confirmado |
+| apify | scraping | cost_blocked | Bearer+actor | — | USD/mês | parser corrigido (envelope `data`) | — | 0/0 | plano do Actor não confirmado |
+| zyte | scraping | cost_blocked | Basic | — | teste 30 dias | leitura 404 | — | 0/0 | franquia sem confirmação |
+| firecrawl | search | available | anônimo/Bearer | — | 1.000/mês | 816 restantes, renova 10/01/2027 | 2.631ms | 46/47 | verified-free, freePlan confirmado |
+| contextdev | search | available | anônimo | — | franquia por IP | — | 990ms | 13/16 | verified-free, 429 com cooldown funcionam |
+| linkup | search | cost_blocked | Bearer | — | desconhecido | leitura 404 | — | 0/0 | renovação de créditos não verificada |
+| searchapi | search | cost_blocked | Bearer | — | desconhecido | 99 créditos, renovação desconhecida | — | 0/0 | franquia mensal não comprovada |
+| serper | search | cost_blocked | X-API-KEY | — | créditos avulsos | endpoint `/account` corrigido | — | 0/0 | saldo legível; plano não confirmado |
+| youcom | search | temporary_error | keyless (MCP free) | 100/dia local | plano free | — | 342ms | 1/13 | API free rejeita com 429 — limite de plano, não de conta |
+| parallel | search | available | opcional | — | desconhecido | — | 552ms | 250/253 | verified-free, melhor desempenho |
+| crawl4ai | crawling | unconfigured | Bearer | — | — | — | — | 0/0 | sem credencial |
+| duckduckgo | search | available | nenhuma | ilimitado | anti-bot | — | ~10s (lite) | 8/20 histórico | **recuperado**: fallback `lite.duckduckgo.com` ativo; desafio 429 anterior não recorreu |
+| rss | discovery | available | nenhuma | ilimitado | — | — | 160ms | 750/757 | verified-free |
+| atom | discovery | available | nenhuma | ilimitado | — | — | 788ms | 19/20 | verified-free |
+| sitemap | discovery | available | nenhuma | ilimitado | — | — | 3.754ms | 114/131 | verified-free |
+| langsearch | search | available | Bearer | 33/dia | tokens | — | 2.405ms | 10/10 | verified-free |
+| hasdata | scraping | unconfigured | Bearer | — | — | — | — | 0/0 | sem credencial |
+| browserbase | search | unconfigured | Bearer | — | — | — | — | 0/0 | sem credencial |
+| socialcrawl | scraping | available | x-api-key | 5/dia | créditos pré-pagos | 86 créditos, freePlan confirmado | 1.505ms | 5/5 | verified-free |
+| apish | search | available | Bearer | 10/dia | créditos | saldo checado antes de cada busca | 4.504ms | 7/7 | verified-free |
+| hackernews | search | available | nenhuma | 100/dia | — | — | 316ms | 15/15 | verified-free, seleção individual |
 
-## Resumo
-- Operacionais (available): 10 — firecrawl, contextdev, parallel, rss, atom, sitemap, langsearch, socialcrawl, apish, hackernews
-- Cost blocked (custo zero não comprovado): 11
-- Auth error: 1 (exa — credencial inválida, não substituída)
-- Temporary error: 1 (youcom — rate limit com cooldown)
-- Unconfigured: 3 (crawl4ai, hasdata, browserbase)
-- Recuperação em andamento: duckduckgo (fallback lite implementado; re-teste após cooldown 06:27 UTC)
+## Resumo por classe
 
-## Ações de código
-- `src/core/subrequest-budget.ts` — orçamento de subrequests por execução (commit d6f4f81)
-- `src/adapters/duckduckgo-adapter.ts` — timeout 20s, maxRetries 1, fallback para lite.duckduckgo.com/lite/ com parser próprio
-- Cooldowns/circuit breaker já existentes confirmados em produção ("Aguarde até ..." nas respostas 503)
+- **Operacionais (available):** 11 — firecrawl, contextdev, parallel, duckduckgo (recuperado), rss, atom, sitemap, langsearch, socialcrawl, apish, hackernews
+- **Cost blocked (custo zero não comprovado):** 11 — brave, tavily, jina, scraperapi, scrapingbee, zenrows, apify, zyte, linkup, searchapi, serper
+- **Auth error:** 1 — exa (bloqueio externo do MCP a IPs Cloudflare; credencial local válida)
+- **Temporary error:** 1 — youcom (429 de plano no perfil gratuito)
+- **Unconfigured:** 3 — crawl4ai, hasdata, browserbase
+- **Elegíveis para custo zero:** 14 · **Saudáveis:** 11 · **web_search saudáveis:** 6/9
+
+## Ações desta auditoria
+
+- **DuckDuckGo recuperado** sem novo código: o fallback lite implementado em `d6f4f81`/`4394e820` passou a responder; re-teste controlado retornou 3 resultados (~10,8s).
+- **Serper**: endpoint de saldo corrigido de `google.serper.dev/usage` (403) para `google.serper.dev/account` com header `X-API-KEY` (Bearer era recusado). Parser aceita `balance`/`credits` e plano explícito.
+- **Apify**: parser de saldo corrigido para o envelope `data` da API v2 e campos `maxMonthlyUsageUsd`/`totalUsd`, com fallback aos nomes anteriores.
+- **Janela do Serper** classificada como `nonrenewing` no Usage Monitor (créditos avulsos não renovam).
+- **Contas temporárias removidas em produção**: `refino-visual` excluída (`remove`), `padrao-visual` já estava removida, `create` (artefato de teste de UI) pausada. Projetos de descoberta órfãos pausados: `testandocadastro`, `abada`, `dfasdfasdfasdf`, `padrao-visual`, `fasdfasdf`, `refino-visual`, `create`.
+- **Priorização por saldo ativada**: Usage Monitor em modo `automatic` com `prioritizeProviders` e `reservePercent` 20 — o motor favorece provedores com maior saldo externo confirmado e reserva cotas quase vazias para buscas interativas.
+
+## Limitações externas (não recuperáveis autonomamente)
+
+- **Exa**: `mcp.exa.ai` responde 403 a requisições originadas de IPs Cloudflare (validado: mesmo payload funciona localmente e via curl residencial). Recuperação automática via probe horário caso o bloqueio cesse.
+- **You.com**: perfil gratuito do MCP rejeita com 429 — limite do plano, não da implementação. Cooldown automático ativo.
+- **11 provedores cost_blocked**: saldos existem em vários, mas nenhum confirmou plano gratuito com excedente bloqueado. Exigem confirmação administrativa de cobrança na conta de cada provedor — não é possível verificar sem acesso aos dashboards.
+
+## Testes
+
+- 286 unitários + 8 integração aprovados; typecheck, lint, build e `wrangler deploy --dry-run` limpos.
+- `tests/unit/account-usage.test.ts` — 4 testes novos cobrindo Serper (`/account`, `X-API-KEY`, formatos de saldo) e Apify (envelope `data`).

@@ -7,6 +7,32 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **13 novos provedores de busca** (total: 21): ScraperAPI, ScrapingBee e Zenrows (Google SERP via scraping/proxy), Zyte Search, Firecrawl, Context.dev, Linkup, SearchAPI.io, Serper, You.com, Parallel e Crawl4AI (Search APIs), e Apify (actor platform configurável via `APIFY_ACTOR_ID`/`APIFY_ACTOR_INPUT`). Base comum `SearchApiAdapter` para as APIs REST; SCRAPERAPI/ScrapingBee/Zenrows seguem o padrão dos adapters existentes.
+- Chaves exclusivamente via variáveis de ambiente (`.env`, gitignored) — nenhuma credencial no código. `ConfigurationManager` carrega `.env` local e expõe `actorId`/`actorInput` no `ProviderConfig`.
+- `ProviderFactory` registra os 21 provedores; `validateConfig` exige chave nos provedores pagos (Jina e Context.dev seguem opcionais) e `actorId` no Apify.
+- **Auditoria operacional final dos 27 provedores**: inventário por categoria com autenticação, cotas, saldos externos, latência, taxa de sucesso e classificações (disponível, custo bloqueado, autenticação, temporário, sem configuração). DuckDuckGo recuperado em produção via fallback lite.
+- **Saldos externos corrigidos**: Serper lê `GET google.serper.dev/account` com `X-API-KEY` (o endpoint `/usage` com Bearer retornava 403) e aceita `balance`/`credits`; Apify lê o envelope `data` da API v2 com `maxMonthlyUsageUsd`/`totalUsd`. Janela do Serper classificada como `nonrenewing`.
+- **Priorização por saldo no motor**: Usage Monitor em modo `automatic` com `prioritizeProviders` e `reservePercent` 20 — o fallback ordena provedores pelo saldo externo confirmado, preservando reserva para buscas interativas.
+- **Limpeza de contas temporárias**: remoção de `refino-visual` e pausa de `create` e dos projetos de descoberta órfãos em produção.
+- `tests/unit/account-usage.test.ts` — cobertura dos formatos de saldo do Serper e do envelope do Apify.
+
+### Fixed
+
+- Painel admin: campo de busca de clientes ganha atributos anti-autofill (`data-lpignore`, `data-1p-ignore`) e é limpo ao entrar na aba, corrigindo filtro residual entre navegações.
+- ScrapingBee: removido `extra_params=num=...` (parâmetro não suportado causava HTTP 400).
+- Zyte: URLs relativas `/goto?...` agora são absolutizadas para `https://www.google.com/...`.
+
+### Validation
+
+- 286 testes unitários + 8 de integração; typecheck, lint, build, npm pack e `wrangler deploy --dry-run` aprovados.
+- Evidências em `Downloads/Evidencias/SEARCH-PROVIDERS/AUDITORIA-OPERACIONAL-FINAL/`.
+
+---
+
 ## [1.1.0] — 2026-12-13 — ETAPA 02 Plug & Play
 
 ### Added
@@ -35,26 +61,6 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ✅ Health check `degraded` (baseline operacional mantido: 10/14 elegíveis saudáveis)
 - ✅ Consumidores existentes sem regressão (Auto Job 70 pesquisas, Senha Freeroll Poker 59 pesquisas atribuídas)
 - ✅ Custo adicional: R$ 0,00
-
----
-
-## [Unreleased]
-
-### Added
-
-- **13 novos provedores de busca** (total: 21): ScraperAPI, ScrapingBee e Zenrows (Google SERP via scraping/proxy), Zyte Search, Firecrawl, Context.dev, Linkup, SearchAPI.io, Serper, You.com, Parallel e Crawl4AI (Search APIs), e Apify (actor platform configurável via `APIFY_ACTOR_ID`/`APIFY_ACTOR_INPUT`). Base comum `SearchApiAdapter` para as APIs REST; SCRAPERAPI/ScrapingBee/Zenrows seguem o padrão dos adapters existentes.
-- Chaves exclusivamente via variáveis de ambiente (`.env`, gitignored) — nenhuma credencial no código. `ConfigurationManager` carrega `.env` local e expõe `actorId`/`actorInput` no `ProviderConfig`.
-- `ProviderFactory` registra os 21 provedores; `validateConfig` exige chave nos provedores pagos (Jina e Context.dev seguem opcionais) e `actorId` no Apify.
-
-### Fixed
-
-- ScrapingBee: removido `extra_params=num=...` (parâmetro não suportado causava HTTP 400).
-- Zyte: URLs relativas `/goto?...` agora são absolutizadas para `https://www.google.com/...`.
-
-### Validation
-
-- Unitários: 221 testes; typecheck/build/lint OK.
-- Smoke real com chaves em `.env`: Tavily, Exa, Jina, ScraperAPI, ScrapingBee, Zenrows, Zyte, Firecrawl, Context.dev, SearchAPI.io, Serper, You.com, Parallel, Crawl4AI e DuckDuckGo retornando resultados. Brave (402 — saldo pré-pago insuficiente), Linkup (401 — chave não autorizada) e Apify (404 — requer actor ID de busca) dependem de conta/crédito do usuário.
 
 ---
 

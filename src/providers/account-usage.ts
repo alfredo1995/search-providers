@@ -29,10 +29,16 @@ const zenrows = z.object({
   }),
 });
 const apify = z.object({
-  user: z.object({
-    username: z.string(), plan: z.object({ name: z.string(), monthly_limit_usd: z.number().nullable() }),
-    usage: z.object({ total_usd: z.number().nonnegative() }).nullish(),
-  }),
+  data: z.object({
+    username: z.string().optional(),
+    plan: z.object({
+      name: z.string().optional(), description: z.string().optional(), id: z.string().optional(),
+      monthly_limit_usd: z.number().nullable().optional(), maxMonthlyUsageUsd: z.number().nullable().optional(),
+    }).passthrough().optional(),
+    usage: z.object({
+      total_usd: z.number().nonnegative().optional(), totalUsd: z.number().nonnegative().optional(),
+    }).passthrough().nullish(),
+  }).passthrough(),
 });
 const zyte = z.object({
   usage: z.object({
@@ -46,8 +52,9 @@ const linkup = z.object({
   }),
 });
 const serper = z.object({
-  credits: z.number().nonnegative(), plan: z.string(),
-});
+  balance: z.number().nonnegative().optional(), credits: z.number().nonnegative().optional(),
+  plan: z.string().optional(), rateLimit: z.number().optional(),
+}).passthrough();
 const youcom = z.object({
   usage: z.object({
     searches_used: z.number().nonnegative(), searches_limit: z.number().positive(), plan: z.string(),
@@ -66,7 +73,7 @@ const usageEndpoints = {
   apify: 'https://api.apify.com/v2/users/me',
   zyte: 'https://api.zyte.com/v1/account/stats',
   linkup: 'https://api.linkup.so/v1/usage',
-  serper: 'https://google.serper.dev/usage',
+  serper: 'https://google.serper.dev/account',
   youcom: 'https://api.you.com/v1/usage',
   socialcrawl: 'https://www.socialcrawl.dev/v1/credits/balance',
 };
@@ -83,6 +90,8 @@ export async function readAccountUsage(provider: AccountProvider, credential: st
     params.api_key = credential;
   } else if (provider === 'socialcrawl') {
     headers['x-api-key'] = credential;
+  } else if (provider === 'serper') {
+    headers['X-API-KEY'] = credential;
   } else if (provider === 'apify') {
     headers.Authorization = `Bearer ${credential}`;
   } else if (provider === 'zyte') {
@@ -158,11 +167,13 @@ export async function readAccountUsage(provider: AccountProvider, credential: st
     return { ...common, used: usage.credits_used, limit: usage.credits_limit, remaining: Math.max(0, usage.credits_limit - usage.credits_used), freePlan };
   }
   if (provider === 'apify') {
-    const user = apify.parse(data).user;
-    const freePlan = user.plan.name.toLowerCase().includes('free') && (user.plan.monthly_limit_usd === null || user.plan.monthly_limit_usd === 0);
-    const used = user.usage?.total_usd ?? 0;
-    const limit = user.plan.monthly_limit_usd ?? 0;
-    return { ...common, used, limit, remaining: limit > 0 ? Math.max(0, limit - used) : null, freePlan };
+    const user = apify.parse(data).data;
+    const planName = user.plan?.name ?? user.plan?.description ?? user.plan?.id;
+    const limit = user.plan?.monthly_limit_usd ?? user.plan?.maxMonthlyUsageUsd ?? null;
+    const freePlan = Boolean(planName?.toLowerCase().includes('free'));
+    const used = user.usage?.total_usd ?? user.usage?.totalUsd ?? 0;
+    return { ...common, used, limit, remaining: limit !== null && limit > 0 ? Math.max(0, limit - used) : null,
+      plan: planName, freePlan };
   }
   if (provider === 'zyte') {
     const usage = zyte.parse(data).usage;
@@ -176,8 +187,9 @@ export async function readAccountUsage(provider: AccountProvider, credential: st
   }
   if (provider === 'serper') {
     const usage = serper.parse(data);
-    const freePlan = usage.plan.toLowerCase().includes('free') && usage.credits > 0;
-    return { ...common, used: 0, limit: usage.credits, remaining: usage.credits, freePlan };
+    const remaining = usage.balance ?? usage.credits ?? null;
+    const freePlan = Boolean(usage.plan?.toLowerCase().includes('free') && remaining);
+    return { ...common, used: null, limit: null, remaining, plan: usage.plan, freePlan };
   }
   if (provider === 'youcom') {
     const usage = youcom.parse(data).usage;

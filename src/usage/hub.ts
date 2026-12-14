@@ -188,7 +188,7 @@ export async function createHubUsage(hub: SearchEngine, projectQuota: ProjectQuo
         { source: 'official', evidence: provider.documentation + ' · endpoint de saldo' + (throughBinding ? ' via Worker privado' : '') },
         { used: account.used, remaining: account.remaining, limit: account.limit && account.limit > 0 ? account.limit : undefined,
           resetAt: Number.isFinite(reset) ? new Date(reset).toISOString() : null,
-          window: id === 'firecrawl' ? 'month' : id === 'socialcrawl' ? 'nonrenewing' : 'unknown',
+          window: id === 'firecrawl' ? 'month' : id === 'socialcrawl' || id === 'serper' ? 'nonrenewing' : 'unknown',
           kind: account.used == null ? 'balance' : 'counter',
         })] : [];
       return { readings: [...counted, ...official], detail,

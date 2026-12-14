@@ -454,7 +454,9 @@
               <label class="provider-search">
                 <span class="visually-hidden">Buscar cliente</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
-                <input id="clientSearch" type="search" placeholder="Buscar cliente">
+                <input id="clientSearch" name="client-table-filter" type="search" placeholder="Buscar cliente"
+                  autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                  data-lpignore="true" data-1p-ignore="true" data-form-type="other">
               </label>
               <span id="clientCount" class="provider-count" role="status"></span>
               <button class="btn btn-primary btn-sm" id="newClientBtn" type="button">Cadastrar cliente</button>
