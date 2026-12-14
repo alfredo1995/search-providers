@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SEARCH PROVIDERS</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/styles.css?v=23">
-  <link rel="stylesheet" href="/usage.css?v=5">
+  <link rel="stylesheet" href="/styles.css?v=25">
+  <link rel="stylesheet" href="/usage.css?v=6">
   <script src="/theme.js"></script>
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
@@ -286,6 +286,16 @@
           <div class="card-header">
             <h2>Cotas por provedor</h2>
             <span class="chart-sub">Cotas internas do Hub e saldos externos quando disponíveis</span>
+          </div>
+          <div class="quota-toolbar">
+            <label for="quotaSort">Ordenar por
+              <select id="quotaSort">
+                <option value="name">Nome</option>
+                <option value="utilization">Utilização</option>
+                <option value="remaining">Saldo restante</option>
+                <option value="renewal">Próxima renovação</option>
+              </select>
+            </label>
           </div>
           <div class="quotas-grid" id="quotasGrid">
             <div class="loading">Carregando...</div>
@@ -569,7 +579,8 @@
     </div>
   </dialog>
 
+  <script src="/shared.js?v=2"></script>
   <script src="/usage.js?v=4"></script>
-  <script src="/app.js?v=24"></script>
+  <script src="/app.js?v=26"></script>
 </body>
 </html>

@@ -67,7 +67,9 @@ const pageInput = z.object({
 });
 const sourcePageInput = pageInput.extend({
   minScore: z.coerce.number().min(0).max(100).optional(),
-  sort: z.enum(['quality', 'recent', 'useful']).default('quality'),
+  sort: z.enum(['quality', 'recent', 'useful', 'discovered', 'checked']).default('quality'),
+  classification: z.string().max(32).optional(),
+  availability: z.string().max(32).optional(),
 });
 function page<T>(items: T[], { page, limit }: z.infer<typeof pageInput>) {
   return { items: items.slice((page - 1) * limit, page * limit), total: items.length, page, limit };
@@ -552,6 +554,21 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       lastDashboardSearch: dashboard?.timestamp, cost: resultCost.length ? resultCost.reduce((a, b) => a + b, 0) : null };
   });
   const personalKey = z.string().trim().min(8).max(2048).regex(/^\S+$/);
+  const customProvider = z.object({
+    label: z.string().trim().min(1).max(80).optional(),
+    baseUrl: z.string().trim().url().max(500),
+    integration: z.enum(['openai-compatible', 'rest', 'graphql', 'custom']).optional(),
+    authMethod: z.enum(['bearer', 'header', 'query', 'none']).optional(),
+    dailyLimit: z.number().int().min(1).max(1000000).optional(),
+    monthlyLimit: z.number().int().min(1).max(100000000).optional(),
+    notes: z.string().trim().max(500).optional(),
+  }).strict();
+  const validateCustomProvider = (custom: z.infer<typeof customProvider>) => {
+    let url: URL;
+    try { url = publicUrl(custom.baseUrl); }
+    catch { throw httpError('Endereço do provedor inválido ou não público', 422); }
+    if (url.protocol !== 'https:') throw httpError('O endpoint do provedor exige HTTPS', 422);
+  };
   const validatePersonal = (name: string, apiKey?: string) => {
     const mode = personalProviderMode(name);
     if (!mode || (mode === 'none' && apiKey)) throw httpError('Provedor indisponível nessa modalidade a custo zero', 422);
@@ -566,9 +583,12 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       ? { ...row, providerPreference: preference } : row) }));
     return { preference };
   });
-  async function saveAccountProvider(consumer: string, provider: string, { apiKey, enabled, remove }:
-    { apiKey?: string; enabled?: boolean; remove?: boolean }) {
-    const mode = validatePersonal(provider, apiKey);
+  async function saveAccountProvider(consumer: string, provider: string, { apiKey, enabled, remove, custom }:
+    { apiKey?: string; enabled?: boolean; remove?: boolean; custom?: z.infer<typeof customProvider> }) {
+    const stored = hub.managedSettings().consumers?.find(row => row.id === consumer)?.personalProviders?.[provider];
+    const effectiveCustom = custom ?? stored?.custom;
+    if (effectiveCustom) { if (custom) validateCustomProvider(custom); }
+    else validatePersonal(provider, apiKey);
     if (apiKey && !(await hub.personalProviderStatus(consumer)).canStoreKeys) {
       throw httpError('Armazenamento protegido de credenciais indisponível', 503);
     }
@@ -581,8 +601,11 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       } else {
         const existing = providers[provider];
         const encryptedKey = encrypted || existing?.encryptedKey;
-        if (mode === 'required' && !encryptedKey) throw httpError('Informe a chave do provedor', 422);
-        providers[provider] = { enabled: enabled ?? existing?.enabled ?? true, encryptedKey };
+        if (!effectiveCustom && personalProviderMode(provider) === 'required' && !encryptedKey) {
+          throw httpError('Informe a chave do provedor', 422);
+        }
+        providers[provider] = { enabled: enabled ?? existing?.enabled ?? true, encryptedKey,
+          ...(effectiveCustom ? { custom: effectiveCustom } : {}) };
       }
       return { ...row, personalProviders: providers };
     }) }));
@@ -592,7 +615,13 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     const provider = slug.parse(request.params.provider);
     const changes = z.object({
       apiKey: personalKey.optional(), enabled: z.boolean().optional(), remove: z.literal(true).optional(),
+      custom: customProvider.optional(),
     }).strict().parse(request.body);
+    const existingCustom = hub.managedSettings().consumers
+      ?.find(row => row.id === consumer)?.personalProviders?.[provider]?.custom;
+    if (!changes.custom && !existingCustom && !personalProviderMode(provider)) {
+      throw httpError('Provedor indisponível para esta conta', 422);
+    }
     await saveAccountProvider(consumer, provider, changes);
     return hub.personalProviderStatus(consumer);
   });
@@ -601,6 +630,11 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     const provider = slug.parse(request.params.provider);
     const { apiKey, sourceUrl } = z.object({ apiKey: personalKey.optional(), sourceUrl: z.string().url().max(2000).optional() })
       .strict().parse(request.body ?? {});
+    const stored = hub.managedSettings().consumers?.find(row => row.id === consumer)?.personalProviders?.[provider];
+    if (stored?.custom) {
+      return { success: false, status: 'unimplemented', count: 0, latencyMs: 0,
+        reason: 'Integração pendente: o provedor foi registrado, mas ainda não possui adaptador compatível.' };
+    }
     validatePersonal(provider, apiKey);
     if (!await reserveProjectUse(consumer)) throw httpError('Cota diária de pesquisas atingida', 429);
     try {
@@ -670,6 +704,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     const input = z.object({
       provider: slug, providerName: z.string().trim().min(1).max(80).optional(),
       apiKey: personalKey.optional(), sourceUrl: z.string().url().max(2000).optional(),
+      custom: customProvider.optional(),
     }).strict().parse(request.body);
     const { apiKey, sourceUrl } = input;
     const name = input.provider === 'other' ? input.providerName?.toLowerCase().replace(/[^a-z0-9]/g, '') : input.provider;
@@ -678,6 +713,15 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       reply.code(422);
       return { success: false, saved: false, status, message };
     };
+    if (!entry && input.provider === 'other' && name && input.custom) {
+      validateCustomProvider(input.custom);
+      if (apiKey && !(await hub.personalProviderStatus(consumer)).canStoreKeys) {
+        throw httpError('Armazenamento protegido de credenciais indisponível', 503);
+      }
+      await saveAccountProvider(consumer, name, { apiKey, enabled: true, custom: input.custom });
+      return { success: false, saved: true, pendingIntegration: true, provider: name,
+        status: 'unimplemented', message: 'Provedor registrado como pendente de integração: ainda não há adaptador compatível.' };
+    }
     if (entry?.requiresAdditionalConfiguration) {
       return rejected('configuration_required', 'O Apify exige um Actor configurado e uma franquia gratuita verificada pela administração.');
     }
@@ -732,13 +776,18 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     const scope = new Set(scopedProjects(request, query.project).map(row => row.id));
     const rows = discovery.sources(query.project).filter(row => scope.has(row.project) &&
       (!query.status || row.quality.classification === query.status || row.availability === query.status) &&
+      (!query.classification || row.quality.classification === query.classification) &&
+      (!query.availability || row.availability === query.availability) &&
+      (!query.provider || row.provider === query.provider) &&
       (query.minScore === undefined || row.quality.score >= query.minScore) &&
-      (!query.q || `${row.title} ${row.url}`.toLowerCase().includes(query.q.toLowerCase())));
+      (!query.q || `${row.title} ${row.url} ${row.domain ?? ''}`.toLowerCase().includes(query.q.toLowerCase())));
     return page(rows.sort((a, b) => {
       const byQuality = b.quality.score - a.quality.score;
       const byDate = b.lastSeen.localeCompare(a.lastSeen);
       if (query.sort === 'recent') return byDate || byQuality;
       if (query.sort === 'useful') return b.usefulResults - a.usefulResults || byQuality || byDate;
+      if (query.sort === 'discovered') return b.firstSeen.localeCompare(a.firstSeen) || byQuality || byDate;
+      if (query.sort === 'checked') return (b.lastChecked ?? '').localeCompare(a.lastChecked ?? '') || byDate || byQuality;
       return byQuality || byDate;
     }), query);
   };

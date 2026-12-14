@@ -202,13 +202,14 @@ export class SearchEngine {
       const runtime = this.personal.get(name);
       const observation = this.observations.get(name);
       const quota = runtime && await this.quotaManager.getQuotaStatus(name, runtime.config);
-      const status = !entry.enabled ? 'disabled' : !runtime ? 'unconfigured' : quota?.isExhausted ? 'quota_exhausted'
+      const status = entry.custom ? (entry.enabled ? 'unimplemented' : 'disabled')
+        : !entry.enabled ? 'disabled' : !runtime ? 'unconfigured' : quota?.isExhausted ? 'quota_exhausted'
         : observation?.error ? personalFailureStatus(observation.error)
           : (observation?.cooldownUntil ?? 0) > Date.now() || !this.providerManager.isCircuitAvailable(name) ? 'temporary_error'
             : !observation ? 'untested' : !observation.results ? 'empty'
               : Date.now() - Date.parse(observation.timestamp) <= validationAgeMs ? 'available' : 'stale';
       return { provider, enabled: entry.enabled, hasKey: Boolean(entry.encryptedKey), quota, status,
-        lastSeen: observation?.timestamp, lastError: observation?.error, available: status === 'available' };
+        custom: entry.custom, lastSeen: observation?.timestamp, lastError: observation?.error, available: status === 'available' };
     }));
     return { providers, preference: account?.providerPreference ?? 'automatic', canStoreKeys: this.credentials.available, modes: personalProviderModes };
   }
@@ -759,7 +760,8 @@ export class SearchEngine {
     } else if (!hasWebSearch) {
       status = eligibleProviders ? 'unhealthy' : 'unknown';
     } else {
-      status = capacityReduced || webSearchHealthy < 2 || temporarilyUnavailable > 0 ? 'degraded' : 'healthy';
+      const severeCapacityLoss = eligibleHealthy < 3;
+      status = severeCapacityLoss || webSearchHealthy < 2 ? 'degraded' : 'healthy';
     }
 
     return {

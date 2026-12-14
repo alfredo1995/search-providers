@@ -134,6 +134,7 @@ class AdminPanel {
   charts = {};
   dash = null;
   dashPeriod = 'today';
+  quotaSort = 'name';
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   async init() {
@@ -158,8 +159,7 @@ class AdminPanel {
       if (session.authenticated) {
         this.adminUser = session.username;
         text('userName', session.username === 'Administrador' ? 'Administrador' : session.username);
-        const tasks = [this.navigate(this.requestedView)];
-        if (!['settings', 'dashboard'].includes(aliases[this.requestedView] ?? this.requestedView)) tasks.push(this.loadSettings());
+        const tasks = [this.navigate(this.requestedView), this.loadSettings()];
         await Promise.allSettled(tasks);
       } else {
         this.redirectToLogin();
@@ -261,8 +261,8 @@ class AdminPanel {
       }
     };
     id('sidebarToggle').onclick = () => {
-      sidebar.classList.add('collapsed');
-      localStorage.setItem(collapsedKey, '1');
+      sidebar.classList.toggle('collapsed');
+      localStorage.setItem(collapsedKey, sidebar.classList.contains('collapsed') ? '1' : '0');
       updateNavigation();
     };
     id('navigationBackdrop').onclick = () => this.toggleNavigation(false, true);
@@ -342,6 +342,10 @@ class AdminPanel {
     };
     id('clientSearch').oninput = () => this.renderClients();
     id('providerSearch').oninput = id('providerStatus').onchange = () => this.renderProviders();
+    id('quotaSort').onchange = event => {
+      this.quotaSort = event.target.value;
+      if (this.providers.length) this.renderQuotas('quotasGrid', this.providers);
+    };
     id('providersTableBody').onclick = event => {
       const button = event.target.closest('button[data-provider]');
       if (button) void this.handle(() => this.manageProvider(button.dataset.provider, button.dataset.action));
@@ -447,6 +451,7 @@ class AdminPanel {
     if (userAction) id('pageTitle').focus({ preventScroll: true });
     id('pageError').hidden = true;
     id('viewLoading').hidden = true;
+    id('toastContainer').replaceChildren();
     if (!['dashboard', 'settings'].includes(view) && id('statusText').textContent === 'Consultando') {
       this.initialHealth ??= this.loadHealth();
     }
@@ -943,6 +948,35 @@ class AdminPanel {
       '</div></div>').join(''));
   }
 
+  quotaPeriods(row) {
+    return [row.quota?.daily, row.quota?.monthly, row.quota?.account]
+      .filter(period => period && period.limit != null);
+  }
+
+  quotaProfile(row) {
+    const periods = this.quotaPeriods(row);
+    const pcts = periods.map(period => 100 * (period.used ?? 0) / period.limit);
+    const ratios = periods.map(period => (period.remaining ?? period.limit - (period.used ?? 0)) / period.limit);
+    const resets = periods.map(period => period.resetAt).filter(Boolean).sort();
+    return {
+      known: periods.length > 0,
+      pct: pcts.length ? Math.max(...pcts) : null,
+      remainingRatio: ratios.length ? Math.min(...ratios) : null,
+      resetAt: resets[0],
+    };
+  }
+
+  quotaGroup(row) {
+    if (row.status === 'disabled' || row.enabled === false) return 6;
+    const info = this.quotaProfile(row);
+    if (row.status === 'quota_exhausted' || (info.pct != null && info.pct >= 100)) return 0;
+    if (info.pct != null && info.pct >= 90) return 1;
+    if (info.pct != null && info.pct >= 70) return 2;
+    if (row.status === 'auth_error') return 3;
+    if (info.known) return 4;
+    return 5;
+  }
+
   renderQuotas(target, providers) {
     const reading = (title, period) => {
       if (!period) return '';
@@ -955,7 +989,18 @@ class AdminPanel {
           '<small>' + percent + '% utilizado</small>') +
         '<small>Renovação ' + date(resetAt) + (checkedAt ? ' · consultada em ' + date(checkedAt) : '') + '</small></div>';
     };
-    html(target, providers.map(row => '<article class="quota-card"><div class="quota-header"><h3>' + esc(row.name) + '</h3>' + tag(row.status) + '</div>' +
+    const sortKey = this.quotaSort ?? 'name';
+    const profiles = new Map(providers.map(row => [row.name, this.quotaProfile(row)]));
+    const compare = (a, b) => {
+      const pa = profiles.get(a.name);
+      const pb = profiles.get(b.name);
+      if (sortKey === 'utilization') return (pb?.pct ?? -1) - (pa?.pct ?? -1) || a.name.localeCompare(b.name, 'pt-BR');
+      if (sortKey === 'remaining') return (pa?.remainingRatio ?? 2) - (pb?.remainingRatio ?? 2) || a.name.localeCompare(b.name, 'pt-BR');
+      if (sortKey === 'renewal') return String(pa?.resetAt ?? '9999').localeCompare(String(pb?.resetAt ?? '9999')) || a.name.localeCompare(b.name, 'pt-BR');
+      return a.name.localeCompare(b.name, 'pt-BR');
+    };
+    const ordered = [...providers].sort((a, b) => this.quotaGroup(a) - this.quotaGroup(b) || compare(a, b));
+    html(target, ordered.map(row => '<article class="quota-card"><div class="quota-header"><h3>' + esc(row.name) + '</h3>' + tag(row.status) + '</div>' +
       ([row.quota.daily, row.quota.monthly].some(period => period?.limit != null)
         ? reading('Cota local diária', row.quota.daily?.limit != null ? row.quota.daily : null) +
           reading('Cota local mensal', row.quota.monthly?.limit != null ? row.quota.monthly : null)
@@ -1085,7 +1130,7 @@ class AdminPanel {
         const host = domainOf(result.url);
         return '<article class="result-item"><div class="result-head"><h4>' + external(result.url, result.title) + '</h4>' +
           (host ? '<span class="result-domain">' + esc(host) + '</span>' : '') + '</div>' +
-          '<p class="result-snippet">' + esc(result.snippet) + '</p>' +
+          '<p class="result-snippet">' + esc(window.fshCleanSnippet(result.snippet, result.title)) + '</p>' +
           '<div class="result-meta"><span>' + esc(result.provider) + '</span><span>' + esc(result.source) + '</span></div></article>';
       }).join('') || '<p class="empty-state">Nenhum resultado para esta consulta.</p>');
     } catch (error) {
@@ -1380,7 +1425,8 @@ class AdminPanel {
       const stats = this.clientStats(row.id);
       const attrs = ' data-consumer="' + esc(row.id) + '"';
       return '<tr><td class="client-name-cell"><strong>' + esc(row.label) + '</strong>' +
-        '<small>' + esc(row.id) + (row.hasPassword ? ' · com senha' : '') + '</small></td>' +
+        '<small>' + esc(row.id) + (row.hasPassword ? ' · com senha' : '') +
+        (row.createdAt ? ' · desde ' + esc(shortDate(row.createdAt)) : '') + '</small></td>' +
         '<td>' + tag(row.paused ? 'disabled' : 'available') + '</td>' +
         '<td class="num">' + fmt(stats.searches ?? 0) + '</td>' +
         '<td class="num">' + fmt(stats.totalSources ?? 0) + '</td>' +

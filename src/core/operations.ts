@@ -56,9 +56,19 @@ export interface ProviderObservation {
 
 export type ProviderOverrides = Partial<Pick<ProviderConfig, 'enabled' | 'priority' | 'apiKey' | 'actorId' | 'dailyQuota' | 'monthlyQuota' | 'freeOnly'>>;
 export type ProviderPreference = 'automatic' | 'prefer_personal' | 'prefer_shared' | 'personal_only';
+export interface PersonalProviderCustom {
+  label?: string;
+  baseUrl: string;
+  integration?: string;
+  authMethod?: 'bearer' | 'header' | 'query' | 'none';
+  dailyLimit?: number;
+  monthlyLimit?: number;
+  notes?: string;
+}
 export interface PersonalProvider {
   encryptedKey?: string;
   enabled: boolean;
+  custom?: PersonalProviderCustom;
 }
 export interface ManagedSettings {
   apiKey?: string;

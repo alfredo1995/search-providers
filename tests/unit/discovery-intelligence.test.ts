@@ -25,7 +25,8 @@ describe('Evidências e agregados da descoberta', () => {
       });
     }
     const jobs = searchRollups(journal, 'jobs');
-    expect(jobs.daily).toEqual([{ date: '2026-12-11', searches: 5005, successful: 5005, results: 10010 }]);
+    expect(jobs.daily).toEqual([{ date: '2026-12-11', searches: 5005, successful: 5005, results: 10010,
+      empty: 0, errors: 0, fallbacks: 0, latencySum: 5005, latencyCount: 5005 }]);
     expect(jobs.weekly[0]).toMatchObject({ date: '2026-12-07', searches: 5005 });
     expect(jobs.monthly[0]).toMatchObject({ date: '2026-12', searches: 5005 });
     expect(searchRollups(journal, 'poker').daily[0]?.searches).toBe(95);
