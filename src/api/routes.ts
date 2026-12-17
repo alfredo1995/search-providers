@@ -303,7 +303,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     const accountRoute = path === '/api/account' || path.startsWith('/api/account/');
     const usagePath = path.startsWith('/api/usage/');
     const consumerRoute = request.method === 'POST' && ['/api/search', '/api/feedback', '/api/discovery/run'].includes(path)
-      || ['GET', 'HEAD'].includes(request.method) && ['/api/metrics', '/api/sources', '/api/discovery/status', '/api/providers'].includes(path)
+      || ['GET', 'HEAD'].includes(request.method) && ['/api/metrics', '/api/sources', '/api/discovery/status', '/api/providers', '/api/consumer/providers'].includes(path)
       || usagePath && consumerUsageRoute(path, request.method);
     const auth = request.headers.authorization;
     const provided = typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7) : undefined;

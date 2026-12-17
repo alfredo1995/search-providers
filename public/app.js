@@ -710,10 +710,10 @@ class AdminPanel {
     const cards = [
       ['Pesquisas realizadas', fmt(searches), delta(searches, prevSearches)],
       ['Novas fontes', fmt(newSources), delta(newSources, prevSources)],
-      ['Total de fontes', fmt(productivity?.totalSources), 'acumulado'],
-      ['Projetos', fmt(activeProjects), 'consumidores ativos'],
-      ['Provedores operacionais', operational + ' / ' + integrated.length, 'integrados'],
-      ['Cotas disponíveis', quotaValue, availableQuotasDetails?.map(d => d.name + ': ' + (d.available === 'ilimitada' ? 'ilimitada' : fmt(d.available))).join(' · ') || 'sem cotas livres'],
+      ['Total de fontes', fmt(productivity?.totalSources), ''],
+      ['Projetos', fmt(activeProjects), ''],
+      ['Provedores operacionais', operational + ' / ' + integrated.length, ''],
+      ['Cotas disponíveis', quotaValue, ''],
     ];
     html('dashKpis', cards.map(([name, value, note]) =>
       '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
