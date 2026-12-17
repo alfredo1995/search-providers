@@ -63,6 +63,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c2.8.4 5 2.6 5 5.5"/></svg>
           <span>Clientes</span>
         </a>
+        <a href="#accounts" class="nav-item" data-nav="accounts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+          <span>Contas de provedor</span>
+        </a>
         <a href="#history" class="nav-item" data-nav="historico">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           <span>Histórico</span>
@@ -492,6 +496,107 @@
       <section class="view usage-view" id="view-usage-billing" data-view="usage-billing"></section>
       <section class="view usage-view" id="view-usage-optimizer" data-view="usage-optimizer"></section>
 
+      <!-- View: Contas de provedor -->
+      <section class="view" id="view-accounts" data-view="accounts">
+        <div class="card">
+          <div class="card-header">
+            <h2>Contas de provedor</h2>
+            <span class="chart-sub">Chaves por conta, limite, visibilidade e custo zero</span>
+          </div>
+          <div class="account-summary" id="accountKpis"></div>
+          <form class="hub-form account-form" id="accountForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="accountProvider">Provedor</label>
+                <input id="accountProvider" list="accountProviderList" required placeholder="ex.: serpapi">
+                <datalist id="accountProviderList"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="accountName">Nome da conta</label>
+                <input id="accountName" required maxlength="120" placeholder="Ex.: Conta pessoal">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="accountOwnerId">Owner ID</label>
+                <input id="accountOwnerId" required maxlength="100" placeholder="alfredo-gomes-1995">
+              </div>
+              <div class="form-group">
+                <label for="accountOwnerName">Owner name</label>
+                <input id="accountOwnerName" required maxlength="120" placeholder="Alfredo">
+              </div>
+              <div class="form-group">
+                <label for="accountOwnerEmail">Owner email</label>
+                <input id="accountOwnerEmail" type="email" maxlength="254" placeholder="opcional">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="accountApiKey">API key</label>
+                <input id="accountApiKey" type="password" maxlength="2048" autocomplete="off" placeholder="Opcional para provedores sem chave">
+              </div>
+              <div class="form-group">
+                <label for="accountProjects">Projetos autorizados</label>
+                <input id="accountProjects" required placeholder="consumer-a, consumer-b">
+                <p class="help-text">Use nomes de consumidor ou projeto separados por vírgula.</p>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="accountPriority">Prioridade</label>
+                <input id="accountPriority" type="number" min="0" max="10000" value="100">
+              </div>
+              <div class="form-group">
+                <label for="accountRateLimit">Requisições por segundo</label>
+                <input id="accountRateLimit" type="number" min="1" max="10000" value="1">
+              </div>
+              <div class="form-group">
+                <label for="accountDailyLimit">Limite diário</label>
+                <input id="accountDailyLimit" type="number" min="1" max="1000000" placeholder="Padrão do provedor">
+              </div>
+              <div class="form-group">
+                <label for="accountMonthlyLimit">Limite mensal</label>
+                <input id="accountMonthlyLimit" type="number" min="1" max="100000000" placeholder="Padrão do provedor">
+              </div>
+            </div>
+            <div class="form-row">
+              <label class="form-check"><input type="radio" name="accountVisibility" value="PRIVATE" checked> Conta privada</label>
+              <label class="form-check"><input type="radio" name="accountVisibility" value="SHARED"> Compartilhada</label>
+              <label class="form-check"><input type="checkbox" id="accountSharing"> Autorizar compartilhamento</label>
+              <label class="form-check"><input type="checkbox" id="accountZeroCost"> Confirmei que a conta é gratuita e bloqueia cobrança/recarga</label>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">Criar conta</button>
+              <button class="btn btn-secondary" type="button" id="refreshAccounts">Atualizar</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2>Contas cadastradas</h2>
+            <span class="chart-sub" id="accountCount">0 contas</span>
+          </div>
+          <div class="table-container">
+            <table class="data-table" id="accountsTable">
+              <thead>
+                <tr>
+                  <th scope="col">Conta</th>
+                  <th scope="col">Provedor</th>
+                  <th scope="col">Owner</th>
+                  <th scope="col">Visibilidade</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Projetos</th>
+                  <th scope="col">Limites / ritmo</th>
+                  <th scope="col">Acesso</th>
+                  <th scope="col">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="accountsTableBody"><tr><td colspan="9" class="loading">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- View: Histórico -->
       <section class="view" id="view-history" data-view="history">
         <div class="card">
@@ -597,6 +702,6 @@
 
   <script src="/shared.js?v=2"></script>
   <script src="/usage.js?v=4"></script>
-  <script src="/app.js?v=27"></script>
+  <script src="/app.js?v=28"></script>
 </body>
 </html>

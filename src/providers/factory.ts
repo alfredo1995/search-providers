@@ -38,6 +38,18 @@ import { YepProvider } from '@/adapters/yep-adapter';
 import { ZenserpProvider } from '@/adapters/zenserp-adapter';
 import { ValyuProvider } from '@/adapters/valyu-adapter';
 import { OxylabsProvider } from '@/adapters/oxylabs-adapter';
+import { SerpApiSearchProvider } from '@/adapters/serpapi-adapter';
+import { BrightDataSearchProvider } from '@/adapters/brightdata-adapter';
+import { ScrapingAntSearchProvider } from '@/adapters/scrapingant-adapter';
+import { DecodoSearchProvider } from '@/adapters/decodo-adapter';
+import { DiffbotSearchProvider } from '@/adapters/diffbot-adapter';
+import { NimbleSearchProvider } from '@/adapters/nimble-adapter';
+import { ScrapflySearchProvider } from '@/adapters/scrapfly-adapter';
+import { BrowserlessSearchProvider } from '@/adapters/browserless-adapter';
+import { HyperbrowserSearchProvider } from '@/adapters/hyperbrowser-adapter';
+import { CrawlbaseSearchProvider } from '@/adapters/crawlbase-adapter';
+import { GeekflareSearchProvider } from '@/adapters/geekflare-adapter';
+import { SearXngSearchProvider } from '@/adapters/searxng-adapter';
 
 export class ProviderFactory {
   private static adapters: Map<string, () => ProviderAdapter> = new Map();
@@ -80,6 +92,18 @@ export class ProviderFactory {
     this.adapters.set('zenserp', () => new ZenserpProvider());
     this.adapters.set('valyu', () => new ValyuProvider());
     this.adapters.set('oxylabs', () => new OxylabsProvider());
+    this.adapters.set('serpapi', () => new SerpApiSearchProvider());
+    this.adapters.set('brightdata', () => new BrightDataSearchProvider());
+    this.adapters.set('scrapingant', () => new ScrapingAntSearchProvider());
+    this.adapters.set('decodo', () => new DecodoSearchProvider());
+    this.adapters.set('diffbot', () => new DiffbotSearchProvider());
+    this.adapters.set('nimble', () => new NimbleSearchProvider());
+    this.adapters.set('scrapfly', () => new ScrapflySearchProvider());
+    this.adapters.set('browserless', () => new BrowserlessSearchProvider());
+    this.adapters.set('hyperbrowser', () => new HyperbrowserSearchProvider());
+    this.adapters.set('crawlbase', () => new CrawlbaseSearchProvider());
+    this.adapters.set('geekflare', () => new GeekflareSearchProvider());
+    this.adapters.set('searxng', () => new SearXngSearchProvider());
   }
 
   static createProvider(name: string, config: ProviderConfig): SearchProvider {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ProviderConfig, SearchResponse } from '@/types';
+import type { ProviderConfig, ProviderQuotaStatus, SearchResponse } from '@/types';
 import type { StorageBackend } from '@/storage';
 
 export interface ProviderAttempt {
@@ -9,7 +9,9 @@ export interface ProviderAttempt {
   latencyMs?: number;
   usefulResults?: number;
   sourceError?: boolean;
-  credentialScope?: 'personal';
+  credentialScope?: 'personal' | 'account';
+  account?: string;
+  accountId?: string;
 }
 
 export interface SearchExecution {
@@ -18,7 +20,8 @@ export interface SearchExecution {
   query: string;
   requestedProvider: string;
   provider?: string;
-  credentialScope?: 'personal';
+  accountId?: string;
+  credentialScope?: 'personal' | 'account';
   consumer?: string;
   project?: string;
   channel?: 'external' | 'dashboard' | 'discovery';
@@ -70,6 +73,59 @@ export interface PersonalProvider {
   enabled: boolean;
   custom?: PersonalProviderCustom;
 }
+export type AccountVisibility = 'PRIVATE' | 'SHARED';
+export type AccountStatus = 'PENDING' | 'ACTIVE' | 'COST_BLOCKED' | 'SHARING_RESTRICTED' | 'REVOKED';
+export interface ProviderAccount {
+  id: string;
+  provider: string;
+  ownerId: string;
+  ownerName: string;
+  ownerEmail?: string;
+  accountName: string;
+  credentialEncrypted?: string;
+  credentialHint?: string;
+  enabled: boolean;
+  status: AccountStatus;
+  visibility: AccountVisibility;
+  priority: number;
+  rateLimit: number;
+  dailyLimit?: number;
+  monthlyLimit?: number;
+  allowedProjects: string[];
+  sharingAuthorized: boolean;
+  zeroCostConfirmed: boolean;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  lastUsedAt?: string;
+  lastError?: string;
+}
+export interface ProviderAccountInput {
+  provider: string;
+  ownerId: string;
+  ownerName: string;
+  ownerEmail?: string;
+  accountName: string;
+  apiKey?: string;
+  visibility?: AccountVisibility;
+  priority?: number;
+  rateLimit?: number;
+  dailyLimit?: number;
+  monthlyLimit?: number;
+  allowedProjects: string[];
+  sharingAuthorized?: boolean;
+  zeroCostConfirmed?: boolean;
+  metadata?: Record<string, unknown>;
+}
+export type PublicProviderAccount = Omit<ProviderAccount, 'credentialEncrypted'> & { hasCredential: boolean };
+export interface AccountRuntimeStatus {
+  account: PublicProviderAccount;
+  status: 'blocked' | 'available' | 'empty' | 'untested' | 'quota_exhausted';
+  issue?: string;
+  quota?: ProviderQuotaStatus;
+  observation?: ProviderObservation;
+  registered: boolean;
+}
 export interface ManagedSettings {
   apiKey?: string;
   adminApiKey?: string;
@@ -93,6 +149,7 @@ export interface ManagedSettings {
     providerPreference?: ProviderPreference;
     personalProviders?: Record<string, PersonalProvider>;
   }>;
+  providerAccounts?: ProviderAccount[];
   audit?: Array<{ at: string; actor: string; action: string; target: string; detail?: string }>;
 }
 

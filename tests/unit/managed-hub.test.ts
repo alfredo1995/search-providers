@@ -145,7 +145,7 @@ describe('HTTP e operação persistente do Hub', () => {
     const call = (payload: object) => server.inject({ method: 'POST', url: '/api/account/connect-provider', headers: { cookie }, payload });
     const catalog = await server.inject({ url: '/api/account/provider-catalog', headers: { cookie } });
     const entries = catalog.json().providers;
-    expect(entries).toHaveLength(37);
+    expect(entries).toHaveLength(53);
     expect(entries).toContainEqual(expect.objectContaining({ name: 'rss', mode: 'none', requiresSource: true }));
     expect((await call({ provider: 'rss' })).json()).toMatchObject({ success: false, saved: false, status: 'configuration_required' });
     expect((await call({ provider: 'apify' })).json()).toMatchObject({ success: false, saved: false, status: 'configuration_required' });
@@ -153,6 +153,46 @@ describe('HTTP e operação persistente do Hub', () => {
     expect((await call({ provider: 'other', providerName: 'Hacker News' })).json())
       .toMatchObject({ success: true, provider: 'hackernews', status: 'available', test: { count: 1 } });
     expect((await server.inject({ url: '/api/account', headers: { cookie } })).json().quota.used).toBe(1);
+  });
+
+  it('permite uma conta de provedor compartilhada e bloqueia acesso após revogação', async () => {
+    config.server = { ...config.server!, zeroCostOnly: true };
+    delete config.providers;
+    const original = ProviderFactory.createProvider.bind(ProviderFactory);
+    vi.spyOn(ProviderFactory, 'createProvider').mockImplementation((name, adapterConfig) => {
+      const adapter = original(name, adapterConfig);
+      if (name === 'hackernews') vi.spyOn(adapter, 'search').mockResolvedValue({
+        results: [{ id: 'account-result', title: 'TypeScript', url: 'https://example.org/account', provider: name, source: 'web' }],
+        provider: name, query: 'TypeScript', tookMs: 1, totalResults: 1, page: 1, perPage: 1, fromCache: false,
+      });
+      return adapter;
+    });
+    server = await createServer(config);
+    const admin = { authorization: 'Bearer administrator-test-key-32-chars-minimum' };
+    const created = await server.inject({ method: 'POST', url: '/api/admin/accounts', headers: admin, payload: {
+      provider: 'hackernews', ownerId: 'owner', ownerName: 'Owner', accountName: 'Owner Hacker News',
+      allowedProjects: ['account-consumer'], zeroCostConfirmed: true,
+    } });
+    expect(created.statusCode).toBe(200);
+    expect(created.json()).toMatchObject({ registered: true, account: expect.objectContaining({
+      provider: 'hackernews', visibility: 'PRIVATE', hasCredential: false,
+    }) });
+    expect(created.body).not.toContain('credentialEncrypted');
+    const { cookie } = await registerAccount('account-consumer');
+    const query = await server.inject({ method: 'POST', url: '/api/search', headers: { cookie },
+      payload: { query: 'TypeScript', options: { provider: 'hackernews', accountId: created.json().account.id } } });
+    expect(query.statusCode).toBe(200);
+    expect(query.json().execution).toMatchObject({ accountId: created.json().account.id, credentialScope: 'account' });
+    const other = await registerAccount('other-consumer');
+    const denied = await server.inject({ method: 'POST', url: '/api/search', headers: { cookie: other.cookie },
+      payload: { query: 'TypeScript', options: { provider: 'hackernews', accountId: created.json().account.id } } });
+    expect(denied.statusCode).toBe(503);
+    const revoked = await server.inject({ method: 'POST', url: `/api/admin/accounts/${created.json().account.id}/revoke`, headers: admin });
+    expect(revoked.statusCode).toBe(200);
+    expect(revoked.json().status).toBe('blocked');
+    const after = await server.inject({ method: 'POST', url: '/api/search', headers: { cookie },
+      payload: { query: 'TypeScript', options: { provider: 'hackernews', accountId: created.json().account.id } } });
+    expect(after.statusCode).toBe(503);
   });
 
   it('registra falhas de autenticação, transitoriedade e política de custo sem reportar sucesso ou revelar credenciais', async () => {

@@ -2,6 +2,9 @@
 
 Fonte: GET /api/admin/dashboard + POST /api/providers/:provider/account + testes controlados POST /api/providers/:provider/test e POST /api/search (sessão administrativa de produção).
 
+Catálogo atual: 53 entradas. Os 37 abaixo permanecem como inventário histórico; as 16 entradas novas e os
+adaptadores implementados estão em `PROVIDER_REGISTRATION_AUDIT.md`.
+
 ## Inventário (37 provedores — confirmado)
 
 | Provedor | Categoria | Status | Auth | Cota diária/local | Limite externo | Saldo externo | Latência média | Sucessos/Tentativas | Classificação |

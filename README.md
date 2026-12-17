@@ -85,6 +85,10 @@ Use `SEARCH_PROVIDERS_URL` e `SEARCH_PROVIDERS_API_KEY` (novas aplicações) ou 
 
 **Provedores** reúne o catálogo compartilhado e os provedores da conta (BYOK). Modalidades: sem credencial, com chave obrigatória, com chave opcional. Chaves próprias são cifradas com `BYOK_ENCRYPTION_KEY`. Configure um segredo aleatório ≥32 chars fora do Git em novas instalações. O seletor de preferência aplica-se também às pesquisas do motor de descoberta.
 
+### Contas de provedor (admin)
+
+O painel administrativo inclui **Contas de provedor** para múltiplas chaves por provedor, com owner, projetos autorizados, visibilidade `PRIVATE`/`SHARED`, prioridade, limite diário/mensal, ritmo de requisições e confirmação explícita de custo zero. Criação, edição e revogação usam `POST/PATCH /api/admin/accounts` e `POST /api/admin/accounts/:id/revoke`. Uma conta só é registrada quando está `ACTIVE`, confirmada para custo zero e com ao menos um projeto autorizado; a busca aceita `options.accountId` para forçar uma conta e isola o histórico e a cota por conta. Credenciais são cifradas com `BYOK_ENCRYPTION_KEY` e nunca retornadas em texto claro.
+
 ## Tecnologias e módulos
 
 | Camada | Tecnologias | Código e responsabilidade |

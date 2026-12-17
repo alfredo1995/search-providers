@@ -40,6 +40,22 @@ export const providerCatalog: Readonly<Record<string, Definition>> = {
   zenserp: ['search', 'required', 'https://app.zenserp.com/api'],
   valyu: ['search', 'required', 'https://docs.valyu.ai/api-reference/endpoint/search'],
   oxylabs: ['search', 'required', 'https://developers.oxylabs.io/products/web-scraper-api/'],
+  serpapi: ['search', 'required', 'https://serpapi.com/pricing'],
+  brightdata: ['scraping', 'required', 'https://docs.brightdata.com/general/account/billing-and-pricing/free-tier'],
+  scrapingant: ['scraping', 'required', 'https://scrapingant.com/documentation'],
+  decodo: ['scraping', 'required', 'https://decodo.com/web-data-api/search'],
+  diffbot: ['scraping', 'required', 'https://www.diffbot.com/docs'],
+  nimble: ['search', 'required', 'https://docs.nimbleway.com/nimble-sdk/getting-started/quickstart'],
+  scrapfly: ['scraping', 'required', 'https://scrapfly.io/docs/billing'],
+  browserless: ['crawling', 'required', 'https://docs.browserless.io/'],
+  hyperbrowser: ['crawling', 'required', 'https://hyperbrowser.ai/docs'],
+  crawlbase: ['crawling', 'required', 'https://crawlbase.com/docs/quick-start'],
+  geekflare: ['search', 'required', 'https://docs.geekflare.com/intro'],
+  searxng: ['search', 'optional', 'https://docs.searxng.org/dev/search_api'],
+  google: ['search', 'none', 'https://console.cloud.google.com/apis/library/customsearch'],
+  bing: ['search', 'none', 'https://www.bing.com/search'],
+  yahoo: ['search', 'none', 'https://search.yahoo.com/'],
+  ask: ['search', 'none', 'https://ask.com/'],
 };
 
 export function providerDefinition(name: string): Definition {

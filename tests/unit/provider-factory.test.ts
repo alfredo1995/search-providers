@@ -14,9 +14,9 @@ function makeConfig(name: string, overrides: Partial<ProviderConfig> = {}): Prov
 }
 
 describe('ProviderFactory', () => {
-  it('lists the 37 implemented providers', () => {
+  it('lists the 49 implemented providers', () => {
     const available = ProviderFactory.getAvailableProviders();
-    expect(available).toHaveLength(37);
+    expect(available).toHaveLength(49);
     expect(available).toEqual(expect.arrayContaining(['langsearch', 'hasdata', 'browserbase', 'socialcrawl', 'hackernews', 'spider', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu', 'oxylabs']));
     expect(available).toContain('apish');
     expect(available).toEqual(expect.arrayContaining([

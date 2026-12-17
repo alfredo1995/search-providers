@@ -1,5 +1,26 @@
 # Estado operacional do FREE SEARCH HUB
 
+## Etapa de multi-account e catálogo estendido · 17 de dezembro de 2026 (validado localmente, sem deploy)
+
+- **Catálogo estendido.** 16 entradas novas (`serpapi`, `brightdata`, `scrapingant`, `decodo`, `diffbot`, `nimble`,
+  `scrapfly`, `browserless`, `hyperbrowser`, `crawlbase`, `geekflare`, `searxng`, `google`, `bing`, `yahoo`, `ask`).
+  12 adaptadores foram adicionados; `google`, `bing`, `yahoo` e `ask` continuam sem adaptador.
+  [Auditoria de registro](./PROVIDER_REGISTRATION_AUDIT.md) · [Auditoria histórica](./PROVIDER_AUDIT.md).
+- **Multi-account de provedor.** Novos tipos `ProviderAccount`/`ProviderAccountInput`, cifra de conta separada por
+  owner/provedor em `ProviderCredentials`, endpoints administrativos `GET/POST/PATCH /api/admin/accounts` e
+  `POST /api/admin/accounts/:id/revoke`, e a aba **Contas de provedor** no painel admin.
+- **Busca por conta.** `options.accountId` força uma conta; contas `ACTIVE`, confirmadas para custo zero e com
+  projeto autorizado entram na ordenação antes dos compartilhados. Tentativas são mapeadas para o provedor base
+  com `credentialScope: 'account'` e `accountId` no histórico. Cotas locais por conta e limite de ritmo por
+  instância estão implementados; rate limit multi-instância ainda precisa de store compartilhado.
+- **Testes e verificação.** 309 testes unitários + 8 de integração aprovados; `tsc --noEmit` e ESLint limpos. Build
+  e `npm pack` com `dist` completos passaram. `npm run cloud -- deploy --dry-run` passou (Wrangler 4.171.0);
+  deploy real e validação em produção exigem credenciais Cloudflare/vigentes; não houve commit nem deploy.
+- **Impedimentos.** Credenciais de produção, acesso à base operacional e Cloudflare deploy não estão disponíveis.
+  Não foram criadas contas reais nem alterados credenciais existentes.
+
+---
+
 ## Otimização inteligente de capacidade · 14 de dezembro de 2026 (noite, BRT)
 
 - **Capacidade dinâmica.** Tetos diários dos provedores revisados conforme franquia gratuita confirmada: TinyFish e Keenable 200/dia, Scrape.do 33/dia, Valyu 40/dia. Novo teto mensal interno para Firecrawl, Scrape.do, Valyu (1.000/mês) e Keenable (100.000/mês). Créditos não renováveis e franquias não confirmadas mantêm tetos conservadores. [Auditoria](./PROVIDER_AUDIT.md)

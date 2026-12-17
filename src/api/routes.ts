@@ -42,6 +42,7 @@ const searchInput = z.object({
   provider: slug.optional(),
   options: z.object({
     provider: slug.optional(),
+    accountId: z.string().regex(/^acc-[a-z0-9]{8,32}$/).optional(),
     category: categories.optional(),
     bypassCache: z.boolean().optional(),
     sourceUrls: z.array(z.string().url().max(2000)).max(10).optional(),
@@ -832,6 +833,44 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
   }
 
   const cap = z.number().int().nonnegative().max(1000000000);
+  const accountIdParam = z.string().regex(/^acc-[a-z0-9]{8,32}$/);
+  const accountCreateInput = z.object({
+    provider: slug,
+    ownerId: z.string().trim().min(1).max(100),
+    ownerName: z.string().trim().min(1).max(120),
+    ownerEmail: z.string().email().max(254).optional(),
+    accountName: z.string().trim().min(1).max(120),
+    apiKey: z.string().trim().min(1).max(2048).optional(),
+    visibility: z.enum(['PRIVATE', 'SHARED']).default('PRIVATE'),
+    priority: z.number().int().min(0).max(10000).default(100),
+    rateLimit: z.number().int().min(1).max(10000).default(1),
+    dailyLimit: z.number().int().min(1).max(1000000).optional(),
+    monthlyLimit: z.number().int().min(1).max(100000000).optional(),
+    allowedProjects: z.array(slug).min(1).max(100),
+    sharingAuthorized: z.boolean().default(false),
+    zeroCostConfirmed: z.boolean().default(false),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+  }).strict();
+  const accountUpdateInput = z.object({
+    ownerId: z.string().trim().min(1).max(100).optional(),
+    ownerName: z.string().trim().min(1).max(120).optional(),
+    ownerEmail: z.string().email().max(254).nullish().transform(value => value ?? undefined),
+    accountName: z.string().trim().min(1).max(120).optional(),
+    apiKey: z.string().trim().min(1).max(2048).optional(),
+    clearCredential: z.boolean().optional(),
+    visibility: z.enum(['PRIVATE', 'SHARED']).optional(),
+    enabled: z.boolean().optional(),
+    status: z.enum(['PENDING', 'ACTIVE', 'COST_BLOCKED', 'SHARING_RESTRICTED', 'REVOKED']).optional(),
+    priority: z.number().int().min(0).max(10000).optional(),
+    rateLimit: z.number().int().min(1).max(10000).optional(),
+    dailyLimit: z.number().int().min(1).max(1000000).nullable().optional().transform(value => value ?? undefined),
+    monthlyLimit: z.number().int().min(1).max(100000000).nullable().optional().transform(value => value ?? undefined),
+    allowedProjects: z.array(slug).min(1).max(100).optional(),
+    sharingAuthorized: z.boolean().optional(),
+    zeroCostConfirmed: z.boolean().optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+  }).strict().refine(value => value.status !== 'ACTIVE' || value.zeroCostConfirmed === true,
+    'Ativar uma conta exige confirmação explícita de custo zero');
   const providerInput = z.object({
     apiKey: z.string().trim().max(2048).optional(), actorId: z.string().trim().max(256).optional(),
     priority: z.number().int().min(0).max(10000).optional(), dailyQuota: cap.optional(), monthlyQuota: cap.optional(),
@@ -905,6 +944,26 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
         : saved.audit };
     });
     return { success: true };
+  });
+  server.get('/api/admin/accounts', async () => ({ accounts: await hub.getAccountsStatus() }));
+  server.post('/api/admin/accounts', async request => {
+    const input = accountCreateInput.parse(request.body);
+    if (providerDefinition(input.provider)[1] === 'required' && !input.apiKey) {
+      throw httpError('Informe a chave do provedor', 422);
+    }
+    return hub.createAccount(input);
+  });
+  server.get('/api/admin/accounts/:id', async request => {
+    const id = accountIdParam.parse(request.params.id);
+    return hub.getAccountStatus(id) ?? httpError('Conta de provedor inexistente', 404);
+  });
+  server.patch('/api/admin/accounts/:id', async request => {
+    const id = accountIdParam.parse(request.params.id);
+    return hub.updateAccount(id, accountUpdateInput.parse(request.body));
+  });
+  server.post('/api/admin/accounts/:id/revoke', async request => {
+    const id = accountIdParam.parse(request.params.id);
+    return hub.revokeAccount(id);
   });
   server.put('/api/admin/consumers/:id/password', async request => {
     const id = slug.parse(request.params.id);
@@ -1018,8 +1077,16 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
         : 'unavailable';
       availability.set(group, (availability.get(group) ?? 0) + 1);
     }
+    const accounts = await hub.getAccountsStatus();
     return {
-      providers, metrics, health: await hub.healthCheck(providers), fallback,
+      providers, accounts,
+      accountSummary: {
+        total: accounts.length,
+        active: accounts.filter(row => row.status === 'available' || row.status === 'empty' || row.status === 'untested').length,
+        blocked: accounts.filter(row => row.status === 'blocked').length,
+        shared: accounts.filter(row => row.account.visibility === 'SHARED').length,
+      },
+      metrics, health: await hub.healthCheck(providers), fallback,
       analytics: {
         hours: [...hours.values()].map(row => ({ ...row,
           latencyMs: row.latencyCount ? Math.round(row.latencySum / row.latencyCount) : null })),

@@ -13,9 +13,10 @@ import { QuotaManager } from './quota-manager';
 import { DeduplicationEngine, ResultNormalizer } from './result-processor';
 import { recordSearch, reportingDay, searchRollups, type SearchRollups } from './search-rollups';
 import { ProviderCredentials, personalProviderMode, personalProviderModes } from './provider-credentials';
+import { RateLimiter, accountBlockedReason, accountPublic, newAccountId, normalizeAccountInput } from './multi-account';
 import {
   attachExecution, errorMessage, resultProof, SEARCH_HISTORY_KEY, SearchExecutionError, SETTINGS_KEY, SourceDocumentError, writeState,
-  type ManagedSettings, type PersonalProvider, type ProviderAttempt, type ProviderObservation, type SearchExecution,
+  type ManagedSettings, type PersonalProvider, type ProviderAccount, type ProviderAccountInput, type ProviderAttempt, type ProviderObservation, type SearchExecution, type AccountRuntimeStatus,
 } from './operations';
 
 const observationKey = (name: string) => `hub:observation:${name}`;
@@ -23,8 +24,8 @@ const searchJournalKey = 'hub:search-journal:v2';
 const integratedProviders = new Set(ProviderFactory.getAvailableProviders());
 const keylessProviders = new Set(['contextdev', 'exa', 'parallel', 'youcom']);
 const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish', 'browserbase', 'hasdata', 'crawl4ai', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu'];
-const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10, browserbase: 20, hasdata: 20, crawl4ai: 20, string: 10, keenable: 200, tinyfish: 200, valueserp: 5, scrapedo: 33, yep: 10, zenserp: 2, valyu: 40, oxylabs: 10 };
-const defaultMonthlyLimits: Readonly<Record<string, number>> = { firecrawl: 1000, scrapedo: 1000, keenable: 100000, valyu: 1000 };
+const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10, browserbase: 20, hasdata: 20, crawl4ai: 20, string: 10, keenable: 200, tinyfish: 200, valueserp: 5, scrapedo: 33, yep: 10, zenserp: 2, valyu: 40, oxylabs: 10, serpapi: 250, brightdata: 200, scrapingant: 200, decodo: 200, diffbot: 100, nimble: 100, scrapfly: 100, browserless: 100, hyperbrowser: 100, crawlbase: 200, geekflare: 250, searxng: 100, google: 100, bing: 100, yahoo: 100, ask: 100 };
+const defaultMonthlyLimits: Readonly<Record<string, number>> = { firecrawl: 1000, scrapedo: 1000, keenable: 100000, valyu: 1000, serpapi: 250, brightdata: 5000, scrapingant: 10000, decodo: 10000, diffbot: 10000, nimble: 5000, scrapfly: 1000, browserless: 1000, hyperbrowser: 5000, crawlbase: 5000, geekflare: 500 };
 const uncappedDailyReference = 100;
 const validationAgeMs = 48 * 3600000;
 const probeState = 'hub:provider-probe';
@@ -79,6 +80,9 @@ export class SearchEngine {
   private observations = new Map<string, ProviderObservation>();
   private configured = new Set<string>();
   private accountUsage = new Map<string, Awaited<ReturnType<typeof readAccountUsage>>>();
+  private accounts = new Map<string, ProviderAccount>();
+  private accountRuntimes = new Map<string, { account: ProviderAccount; provider: string; config: ProviderConfig }>();
+  private readonly rateLimiter = new RateLimiter();
   private readonly credentials = new ProviderCredentials();
   private readonly personal = new Map<string, { provider: string; config: ProviderConfig; entry: PersonalProvider }>();
   private runningProbe?: Promise<void>;
@@ -127,6 +131,7 @@ export class SearchEngine {
       await this.register(name);
     }
     for (const consumer of this.settings.consumers ?? []) await this.registerPersonalProviders(consumer);
+    for (const account of this.settings.providerAccounts ?? []) await this.registerAccount(account);
   }
 
   private async registerPersonalProviders(consumer: NonNullable<ManagedSettings['consumers']>[number], previous?: typeof consumer) {
@@ -182,6 +187,214 @@ export class SearchEngine {
       && ['auth_error', 'quota_exhausted', 'cost_blocked'].includes(personalFailureStatus(observation.error))) {
       return 'Credencial, cota ou política de cobrança temporariamente indisponível';
     }
+  }
+
+  private accountWrapper(account: ProviderAccount, provider: string) {
+    return `account:${account.id}:${provider}`;
+  }
+
+  private accountReference(name: string) {
+    if (!name.startsWith('account:')) return;
+    const parts = name.split(':');
+    if (parts.length !== 3) return;
+    const [, id, provider] = parts;
+    const account = this.settings.providerAccounts?.find(row => row.id === id);
+    if (!account || account.provider !== provider) return;
+    return { account, provider, name };
+  }
+
+  private accountConfig(account: ProviderAccount): ProviderConfig {
+    const base = this.providerConfig(account.provider);
+    const config = {
+      ...base, name: this.accountWrapper(account, account.provider),
+      apiKey: account.credentialEncrypted
+        ? this.credentials.decryptAccount(account.ownerId, account.provider, account.credentialEncrypted)
+        : undefined,
+      priority: account.priority, maxRetries: 0,
+      dailyQuota: account.dailyLimit ?? defaultDailyLimits[account.provider],
+      monthlyQuota: account.monthlyLimit ?? defaultMonthlyLimits[account.provider],
+      ...(this.config.server.zeroCostOnly ? { verifyFreeAccount: true } : {}),
+    };
+    return config;
+  }
+
+  private async registerAccount(account: ProviderAccount): Promise<boolean> {
+    const name = this.accountWrapper(account, account.provider);
+    this.providerManager.unregister(name);
+    this.accountRuntimes.delete(name);
+    this.observations.delete(name);
+    await this.storage.delete(observationKey(name));
+    if (!account.enabled || account.status !== 'ACTIVE' || !account.zeroCostConfirmed || !account.allowedProjects.length) return false;
+    let config: ProviderConfig;
+    let adapter: ReturnType<typeof ProviderFactory.createProvider>;
+    try {
+      config = this.accountConfig(account);
+      adapter = ProviderFactory.createProvider(account.provider, config);
+      if (!adapter.validateConfig()) return false;
+    } catch (error) {
+      this.logger.warn({ accountId: account.id, provider: account.provider, error: errorMessage(error) }, 'Account provider unavailable');
+      return false;
+    }
+    try {
+      await adapter.initialize(config);
+      await this.quotaManager.initializeProvider(config);
+      this.accountRuntimes.set(name, { account, provider: account.provider, config });
+      this.accounts.set(account.id, account);
+      this.providerManager.register(adapter, name);
+      return true;
+    } catch (error) {
+      this.providerManager.unregister(name);
+      this.accountRuntimes.delete(name);
+      this.logger.warn({ accountId: account.id, provider: account.provider, error: errorMessage(error) }, 'Account provider unavailable');
+      return false;
+    }
+  }
+
+  private async unregisterAccount(id: string): Promise<void> {
+    const runtime = [...this.accountRuntimes.values()].find(row => row.account.id === id);
+    const account = runtime?.account ?? this.settings.providerAccounts?.find(row => row.id === id);
+    if (!account) return;
+    const name = this.accountWrapper(account, account.provider);
+    this.providerManager.unregister(name);
+    this.accountRuntimes.delete(name);
+    this.observations.delete(name);
+    await this.storage.delete(observationKey(name));
+  }
+
+  private accountAccessIssue(account: ProviderAccount, consumerId?: string, projectId?: string) {
+    if (!integratedProviders.has(account.provider)) return 'Provedor sem adaptador';
+    if (!Object.hasOwn(this.config.providers, account.provider)) return 'Provedor não suportado';
+    if (account.status !== 'ACTIVE' || !account.enabled || !account.zeroCostConfirmed) return 'Conta aguardando confirmação de custo zero';
+    if (account.visibility === 'SHARED' && !account.sharingAuthorized) return 'Compartilhamento restrito';
+    if (providerDefinition(account.provider)[1] === 'required' && !account.credentialEncrypted) return 'Credencial ausente';
+    const allowed = account.allowedProjects.some(project => project === consumerId || (projectId && project === projectId));
+    if (!allowed) return consumerId ? 'Conta não autorizada para este projeto' : 'Conta sem projeto autorizado';
+    return accountBlockedReason(account, consumerId);
+  }
+
+  private async accountOrder(consumerId: string, query: SearchQuery, projectId?: string): Promise<string[]> {
+    if (!consumerId) return [];
+    const wanted = query.options?.accountId;
+    const provider = query.options?.provider;
+    const accounts = (this.settings.providerAccounts ?? [])
+      .filter(account => {
+        if (wanted && account.id !== wanted) return false;
+        if (provider && account.provider !== provider) return false;
+        return !this.accountAccessIssue(account, consumerId, projectId)
+          && this.accountRuntimes.has(this.accountWrapper(account, account.provider));
+      })
+      .map(account => ({ account, name: this.accountWrapper(account, account.provider) }))
+      .sort((a, b) => a.account.priority - b.account.priority
+        || a.account.provider.localeCompare(b.account.provider) || a.account.id.localeCompare(b.account.id))
+      .map(row => row.name);
+    return accounts;
+  }
+
+  async getAccountStatus(id: string): Promise<AccountRuntimeStatus | undefined> {
+    const account = this.settings.providerAccounts?.find(row => row.id === id);
+    if (!account) return undefined;
+    const name = this.accountWrapper(account, account.provider);
+    const runtime = this.accountRuntimes.get(name);
+    const quota = runtime ? await this.quotaManager.getQuotaStatus(name, runtime.config) : undefined;
+    const observation = runtime ? this.observations.get(name) : undefined;
+    const issue = this.accountAccessIssue(account, account.allowedProjects[0]);
+    const status: AccountRuntimeStatus['status'] = issue ? 'blocked' : quota?.isExhausted ? 'quota_exhausted'
+      : observation?.error ? personalFailureStatus(observation.error) as AccountRuntimeStatus['status']
+        : observation ? (observation.success ? 'available' : 'empty') : 'untested';
+    return { account: accountPublic(account), status, issue, quota, observation, registered: Boolean(runtime) };
+  }
+
+  async getAccountsStatus(): Promise<AccountRuntimeStatus[]> {
+    await this.initialize();
+    const statuses = await Promise.all((this.settings.providerAccounts ?? []).map(account => this.getAccountStatus(account.id)));
+    return statuses.filter((row): row is AccountRuntimeStatus => row !== undefined);
+  }
+
+  async createAccount(raw: ProviderAccountInput) {
+    await this.initialize();
+    const now = new Date().toISOString();
+    const input = normalizeAccountInput(raw);
+    const account: ProviderAccount = {
+      id: newAccountId(),
+      provider: input.provider,
+      ownerId: input.ownerId,
+      ownerName: input.ownerName,
+      ownerEmail: input.ownerEmail,
+      accountName: input.accountName,
+      credentialEncrypted: raw.apiKey
+        ? this.credentials.encryptAccount(input.ownerId, input.provider, raw.apiKey)
+        : undefined,
+      credentialHint: raw.apiKey ? `••••${raw.apiKey.slice(-4)}` : undefined,
+      enabled: true,
+      status: input.zeroCostConfirmed ? 'ACTIVE' : 'PENDING',
+      visibility: input.visibility ?? 'PRIVATE',
+      sharingAuthorized: input.sharingAuthorized ?? false,
+      zeroCostConfirmed: Boolean(input.zeroCostConfirmed),
+      priority: input.priority ?? 100,
+      rateLimit: input.rateLimit ?? 1,
+      dailyLimit: input.dailyLimit,
+      monthlyLimit: input.monthlyLimit,
+      allowedProjects: input.allowedProjects,
+      metadata: input.metadata,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.updateSettings(settings => ({
+      ...settings,
+      providerAccounts: [...(settings.providerAccounts ?? []), account],
+      audit: [...(settings.audit ?? []), { at: now, actor: 'admin', action: 'account.create', target: account.id,
+        detail: `${account.provider} · ${account.accountName}` }].slice(-200),
+    }));
+    return this.getAccountStatus(account.id);
+  }
+
+  async updateAccount(id: string, patch: Partial<ProviderAccount> & { apiKey?: string; clearCredential?: boolean }) {
+    await this.initialize();
+    const now = new Date().toISOString();
+    const current = this.settings.providerAccounts?.find(row => row.id === id);
+    if (!current) throw new Error('Conta de provedor inexistente');
+    const ownerChanged = patch.ownerId && patch.ownerId.trim().toLowerCase() !== current.ownerId;
+    const providerChanged = patch.provider && patch.provider !== current.provider;
+    if ((ownerChanged || providerChanged) && !patch.apiKey && !patch.clearCredential) {
+      throw new Error('Informe a chave ao alterar owner ou provedor');
+    }
+    await this.updateSettings(settings => {
+      const accounts = [...(settings.providerAccounts ?? [])];
+      const index = accounts.findIndex(row => row.id === id);
+      if (index < 0) throw new Error('Conta de provedor inexistente');
+      const existing = accounts[index]!;
+      const changes: Partial<ProviderAccount> = { ...patch } as Partial<ProviderAccount>;
+      delete (changes as Partial<ProviderAccount> & { apiKey?: string }).apiKey;
+      delete (changes as Partial<ProviderAccount> & { clearCredential?: boolean }).clearCredential;
+      if (changes.dailyLimit === null) changes.dailyLimit = undefined;
+      if (changes.monthlyLimit === null) changes.monthlyLimit = undefined;
+      const credentialEncrypted = patch.clearCredential ? undefined
+        : patch.apiKey ? this.credentials.encryptAccount(existing.ownerId, existing.provider, patch.apiKey)
+          : existing.credentialEncrypted;
+      const credentialHint = patch.clearCredential ? undefined
+        : patch.apiKey ? `••••${patch.apiKey.slice(-4)}` : existing.credentialHint;
+      const updated: ProviderAccount = {
+        ...existing, ...changes, credentialEncrypted, credentialHint, updatedAt: now,
+      };
+      accounts[index] = updated;
+      return { ...settings, providerAccounts: accounts, audit: [...(settings.audit ?? []), { at: now, actor: 'admin',
+        action: 'account.update', target: id, detail: patch.status ?? patch.enabled === false ? 'alteração de conta' : 'dados da conta' }].slice(-200) };
+    });
+    return this.getAccountStatus(id);
+  }
+
+  async revokeAccount(id: string) {
+    await this.initialize();
+    const now = new Date().toISOString();
+    await this.updateSettings(settings => {
+      const accounts = [...(settings.providerAccounts ?? [])];
+      if (!accounts.some(row => row.id === id)) throw new Error('Conta de provedor inexistente');
+      return { ...settings, providerAccounts: accounts.map(row => row.id === id ? {
+        ...row, status: 'REVOKED' as const, enabled: false, updatedAt: now,
+      } : row), audit: [...(settings.audit ?? []), { at: now, actor: 'admin', action: 'account.revoke',
+        target: id, detail: 'conta revogada' }].slice(-200) };
+    });
+    return this.getAccountStatus(id);
   }
 
   private async personalOrder(consumer: string, names: string[], query: SearchQuery) {
@@ -313,7 +526,9 @@ export class SearchEngine {
     return verifiedProviders.includes(config.name);
   }
 
-  private blocked(name: string, query: SearchQuery): string | undefined {
+  private blocked(name: string, query: SearchQuery, consumerId?: string, projectId?: string): string | undefined {
+    const account = this.accountReference(name);
+    if (account) return this.accountAccessIssue(account.account, consumerId, projectId);
     if (!Object.hasOwn(this.config.providers, name)) return 'Provedor inexistente';
     const config = this.providerConfig(name);
     if (!config.enabled) return 'Desabilitado';
@@ -416,6 +631,7 @@ export class SearchEngine {
       options?.safeSearch ?? true, options?.timeRange, options?.recencyDays,
       [...(options?.includeDomains ?? [])].sort(), [...(options?.excludeDomains ?? [])].sort(),
     ];
+    if (options?.accountId) values.push(options.accountId);
     if (options?.category && options.category !== 'search') values.push(options.category);
     return 'cache:search:v2:' + createHash('sha256').update(JSON.stringify(values)).digest('hex');
   }
@@ -431,13 +647,15 @@ export class SearchEngine {
       channel: attribution?.project ? 'discovery' : undefined,
       ...attribution,
     };
-    const account = attribution?.consumer && this.settings.consumers?.find(row => row.id === attribution.consumer);
+    const consumerId = attribution?.consumer ?? '';
+    const account = consumerId ? this.settings.consumers?.find(row => row.id === consumerId) : undefined;
     const preference = account ? account.providerPreference : undefined;
     const personalNames = account ? Object.keys(account.personalProviders ?? {})
       .filter(provider => account.personalProviders?.[provider]?.enabled && (!selected || selected === provider))
       .map(provider => personalName(account.id, provider)) : [];
+    const accountNames = account ? await this.accountOrder(account.id, query, attribution?.project) : [];
     const cache = this.config.cache.enabled && preference !== 'personal_only' && personalNames.length === 0
-      && !selected && !options?.bypassCache && !options?.sourceUrls?.length;
+      && !accountNames.length && !selected && !options?.bypassCache && !options?.sourceUrls?.length;
     const key = this.cacheKey(query);
     let response: SearchResponse;
     try {
@@ -446,18 +664,23 @@ export class SearchEngine {
         response = { ...cached, query: original, fromCache: true };
         execution.beforeDeduplication = cached.execution?.beforeDeduplication ?? cached.results.length;
       } else {
-        const shared = selected ? [selected] : this.managed ? (await this.fallbackPlan(query, discoveryYield)).candidates : this.fallbackOrder();
+        const plan = this.managed ? await this.fallbackPlan(query, discoveryYield) : undefined;
+        const baseShared = selected ? [selected] : plan?.candidates ?? this.fallbackOrder();
+        const shared = options?.accountId ? accountNames
+          : [...accountNames, ...baseShared.filter(name => !accountNames.includes(name))];
         const personal = account && personalNames.length ? await this.personalOrder(account.id, personalNames, query) : [];
-        const maxFallbacks = selected && !personal.length ? 1 : this.config.fallback.maxFallbacks;
-        const firstShared = shared.find(name => !this.blocked(name, query) && this.providerManager.isCircuitAvailable(name));
+        const maxFallbacks = options?.accountId ? 1 : selected && !personal.length ? 1 : this.config.fallback.maxFallbacks;
+        const firstShared = shared.find(name => !this.blocked(name, query, account?.id, attribution?.project)
+          && this.providerManager.isCircuitAvailable(name));
         const sharedLatency = firstShared && this.observations.get(firstShared)?.averageLatencyMs;
         const firstPersonal = personal[0] && this.observations.get(personal[0]);
         const personalFirst = preference === 'prefer_personal' || (preference !== 'prefer_shared'
           && (!firstShared || Boolean(firstPersonal && firstPersonal.success && firstPersonal.averageLatencyMs <= (sharedLatency || 1500))));
         const preferred = personalFirst ? personal : shared;
         const alternate = personalFirst ? shared : personal;
-        const order = preference === 'personal_only' ? personal : personal.length
-          ? [...preferred.slice(0, Math.max(1, maxFallbacks - 1)), ...alternate, ...preferred.slice(Math.max(1, maxFallbacks - 1))] : shared;
+        const order = options?.accountId ? accountNames
+          : preference === 'personal_only' ? personal : personal.length
+            ? [...preferred.slice(0, Math.max(1, maxFallbacks - 1)), ...alternate, ...preferred.slice(Math.max(1, maxFallbacks - 1))] : shared;
         const observed = new Map<string, { raw: number; useful: number; usage?: SearchResponse['usage'] }>();
         const outcome = await subrequestBudget.run({ count: 0, limit: SUBREQUEST_BUDGET_LIMIT }, () =>
           this.providerManager.executeWithFallback(
@@ -483,21 +706,33 @@ export class SearchEngine {
           order,
           maxFallbacks,
           execution.attempts,
-          name => name.startsWith('personal:') ? this.personalBlocked(name, query) : this.blocked(name, query),
+          name => name.startsWith('personal:') ? this.personalBlocked(name, query)
+            : this.blocked(name, query, account?.id, attribution?.project),
           Boolean(this.config.server.zeroCostOnly),
           attempt => this.observe(attempt, observed.get(attempt.provider)?.useful ?? 0),
           results => this.managed && (!selected || personal.length > 0) && results.length === 0,
           async name => {
             const own = this.personal.get(name);
-            return !own || Boolean(own.config.apiKey) || this.quotaManager.reserve(this.providerConfig(own.provider), true);
+            if (own) return Boolean(own.config.apiKey) || this.quotaManager.reserve(this.providerConfig(own.provider), true);
+            const account = this.accountReference(name);
+            if (account) {
+              await this.rateLimiter.acquire(`${account.account.id}:${account.provider}`, account.account.rateLimit);
+              return true;
+            }
+            return true;
           },
         ));
         execution.beforeDeduplication = observed.get(outcome.provider)?.raw ?? 0;
         execution.usage = observed.get(outcome.provider)?.usage;
         const own = this.personal.get(outcome.provider);
+        const chosen = this.accountReference(outcome.provider);
         if (own) execution.credentialScope = 'personal';
+        if (chosen) {
+          execution.accountId = chosen.account.id;
+          execution.credentialScope = 'account';
+        } else if (options?.accountId) execution.accountId = options.accountId;
         response = {
-          results: outcome.result, provider: own?.provider ?? outcome.provider, query: original, tookMs: 0,
+          results: outcome.result, provider: own?.provider ?? chosen?.provider ?? outcome.provider, query: original, tookMs: 0,
           totalResults: outcome.result.length, page: 1, perPage: options?.maxResults ?? 10, fromCache: false, usage: execution.usage,
         };
       }
@@ -531,8 +766,15 @@ export class SearchEngine {
 
   private async finish(execution: SearchExecution, start: number): Promise<void> {
     execution.latencyMs = Date.now() - start;
-    execution.attempts = execution.attempts.map(attempt => attempt.provider.startsWith('personal:')
-      ? { ...attempt, provider: attempt.provider.split(':').at(-1)!, credentialScope: 'personal' } : attempt);
+    execution.attempts = execution.attempts.map(attempt => {
+      if (attempt.provider.startsWith('personal:')) {
+        return { ...attempt, provider: attempt.provider.split(':').at(-1)!, credentialScope: 'personal' };
+      }
+      const account = this.accountReference(attempt.provider);
+      if (account) return { ...attempt, provider: account.provider, accountId: account.account.id,
+        account: account.account.id, credentialScope: 'account' };
+      return attempt;
+    });
     execution.fallbacks = Math.max(0, execution.attempts.filter(row => row.status !== 'skipped').length - 1);
     if (!this.managed && !this.config.metrics.enabled) return;
     this.history = this.recentHistory([...this.history, execution]);
@@ -651,6 +893,12 @@ export class SearchEngine {
           if (consumer.personalProviders !== previous?.personalProviders || consumer.paused !== previous?.paused) {
             await this.registerPersonalProviders(consumer, previous);
           }
+        }
+      }
+      if (before.providerAccounts !== after.providerAccounts || before.providers !== after.providers) {
+        for (const account of after.providerAccounts ?? []) await this.registerAccount(account);
+        for (const account of before.providerAccounts ?? []) {
+          if (!(after.providerAccounts ?? []).some(row => row.id === account.id)) await this.unregisterAccount(account.id);
         }
       }
       if (before.providers !== after.providers || before.fallbackOrder !== after.fallbackOrder) await this.clearCache();

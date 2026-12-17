@@ -28,6 +28,14 @@ export class ProviderCredentials {
     return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
   }
 
+  encryptAccount(ownerId: string, provider: string, value: string) {
+    return this.encrypt(ownerId, `account:${provider}`, value);
+  }
+
+  decryptAccount(ownerId: string, provider: string, value: string) {
+    return this.decrypt(ownerId, `account:${provider}`, value);
+  }
+
   decrypt(consumer: string, provider: string, value: string) {
     if (!this.key) throw new Error('Proteção de credenciais indisponível');
     const buffer = Buffer.from(value, 'base64url');

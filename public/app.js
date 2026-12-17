@@ -14,7 +14,7 @@ const label = {
   available: 'Disponível', disabled: 'Desabilitado', unconfigured: 'Não configurado', untested: 'Não testado',
   temporary_error: 'Temporariamente indisponível', quota_exhausted: 'Cota esgotada', circuit_open: 'Circuit breaker aberto',
   auth_error: 'Erro de autenticação', operational_error: 'Erro operacional', cost_blocked: 'Custo zero não confirmado',
-  unimplemented: 'Sem adaptador', stale: 'Verificação vencida', unavailable: 'Indisponível', unchecked: 'Aguardando verificação',
+  blocked: 'Bloqueada', shared: 'Compartilhada', private: 'Privada', unimplemented: 'Sem adaptador', stale: 'Verificação vencida', unavailable: 'Indisponível', unchecked: 'Aguardando verificação',
   excellent: 'Excelente', relevant: 'Relevante', potential: 'Potencial', low: 'Baixa relevância', unproductive: 'Improdutiva',
   search: 'Pesquisa web', scraping: 'Scraping', crawling: 'Crawling', discovery: 'Descoberta',
   required: 'Chave obrigatória', optional: 'Chave opcional', none: 'Sem chave',
@@ -64,7 +64,7 @@ const titles = {
   discovery: 'Projetos de descoberta', runs: 'Execuções', clientes: 'Clientes',
   'usage-overview': 'Consumo', 'usage-services': 'Serviços', 'usage-history': 'Histórico de consumo',
   'usage-alerts': 'Alertas', 'usage-billing': 'Custos e planos', 'usage-optimizer': 'Otimização',
-  'usage-projects': 'Projetos de consumo', history: 'Histórico', logs: 'Logs', settings: 'Configurações',
+  'usage-projects': 'Projetos de consumo', accounts: 'Contas de provedor', history: 'Histórico', logs: 'Logs', settings: 'Configurações',
 };
 const tabsFor = {
   fontes: [['#sources', 'Fontes'], ['#discovery', 'Projetos'], ['#runs', 'Execuções']],
@@ -127,6 +127,7 @@ class AdminPanel {
   projects = [];
   clients = [];
   clientProjects = [];
+  accounts = [];
   fallbackOrder = [];
   fallbackChanged = false;
   filters = { history: { page: 1 }, logs: { page: 1 }, sources: { page: 1 }, runs: { page: 1 } };
@@ -344,6 +345,40 @@ class AdminPanel {
     const clientSearchInput = id('clientSearch');
     clientSearchInput.oninput = clientSearchInput.onsearch = clientSearchInput.onchange =
       () => this.renderClients();
+    id('accountForm').onsubmit = event => { event.preventDefault(); void this.handle(() => this.createAccount()); };
+    id('refreshAccounts').onclick = () => void this.handle(() => this.loadAccounts());
+    id('accountsTableBody').onclick = event => {
+      const editButton = event.target.closest('button[data-edit]');
+      if (editButton) {
+        const account = this.accounts.find(row => row.account.id === editButton.dataset.edit);
+        if (!account) return;
+        const projects = window.prompt('Projetos autorizados (separados por vírgula)', account.account.allowedProjects.join(', '));
+        if (projects === null) return;
+        const priority = window.prompt('Prioridade', String(account.account.priority));
+        if (priority === null) return;
+        const rateLimit = window.prompt('Requisições por segundo', String(account.account.rateLimit));
+        if (rateLimit === null) return;
+        void this.handle(async () => {
+          await this.api('/admin/accounts/' + encodeURIComponent(account.account.id), { method: 'PATCH', body: {
+            allowedProjects: list(projects, ',').map(project => project.toLowerCase()),
+            priority: Number(priority) || account.account.priority,
+            rateLimit: Number(rateLimit) || account.account.rateLimit,
+          } });
+          await this.loadAccounts();
+          this.toast('Conta atualizada');
+        });
+        return;
+      }
+      const button = event.target.closest('button[data-revoke]');
+      if (!button) return;
+      const account = this.accounts.find(row => row.account.id === button.dataset.revoke);
+      if (!account || !window.confirm('Revogar a conta ' + (account.account.accountName ?? account.account.id) + '?')) return;
+      void this.handle(async () => {
+        await this.api('/admin/accounts/' + encodeURIComponent(account.account.id) + '/revoke', { method: 'POST' });
+        await this.loadAccounts();
+        this.toast('Conta revogada');
+      });
+    };
     id('providerSearch').oninput = id('providerStatus').onchange = () => this.renderProviders();
     id('quotaSort').onchange = id('quotaStatus').onchange = event => {
       if (event.target.id === 'quotaSort') this.quotaSort = event.target.value;
@@ -551,6 +586,7 @@ class AdminPanel {
       id('clientSearch').value = '';
       return this.loadClients();
     }
+    if (view === 'accounts') return this.loadAccounts();
   }
 
   /* ---------- Charts ---------- */
@@ -1481,6 +1517,74 @@ class AdminPanel {
     };
     id('modalOverlay').showModal();
     id('modalClose').focus();
+  }
+
+  /* ---------- Accounts ---------- */
+
+  async loadAccounts() {
+    const [data, providers] = await Promise.all([
+      this.api('/admin/accounts'),
+      this.api('/providers').catch(() => ({ providers: [] })),
+    ]);
+    this.accounts = data.accounts ?? [];
+    id('accountProviderList').innerHTML = (providers.providers ?? [])
+      .map(row => '<option value="' + esc(row.name) + '"></option>').join('');
+    this.renderAccounts();
+  }
+
+  renderAccounts() {
+    const active = this.accounts.filter(row => row.status !== 'blocked').length;
+    const shared = this.accounts.filter(row => row.account.visibility === 'SHARED').length;
+    html('accountKpis', [
+      ['Contas', this.accounts.length, 'cadastradas'],
+      ['Disponíveis', active, 'sem bloqueio de custo'],
+      ['Bloqueadas', this.accounts.length - active, 'revogadas ou pendentes'],
+      ['Compartilhadas', shared, 'visibilidade SHARED'],
+    ].map(([name, value, note]) =>
+      '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
+        '<span class="metric-label">' + esc(name) + '</span><span class="metric-note">' + esc(note) + '</span></div></div>').join(''));
+    text('accountCount', this.accounts.length + (this.accounts.length === 1 ? ' conta' : ' contas'));
+    html('accountsTableBody', this.accounts.map(row => {
+      const account = row.account;
+      const limits = [account.dailyLimit != null ? fmt(account.dailyLimit) + '/dia' : null,
+        account.monthlyLimit != null ? fmt(account.monthlyLimit) + '/mês' : null].filter(Boolean).join(' · ') || 'Padrão';
+      const status = row.status === 'blocked' ? tag('blocked') : tag(row.status);
+      return '<tr><td><strong>' + esc(account.accountName) + '</strong><small>' + esc(account.id) + '</small></td>' +
+        '<td>' + esc(account.provider) + '</td>' +
+        '<td>' + esc(account.ownerName) + (account.ownerEmail ? '<small>' + esc(account.ownerEmail) + '</small>' : '') + '</td>' +
+        '<td>' + (account.visibility === 'SHARED' ? tag('shared') : tag('private')) + '</td>' +
+        '<td>' + status + '<small>' + esc(account.credentialHint ?? (account.hasCredential ? 'credencial salva' : 'sem chave')) + '</small></td>' +
+        '<td>' + esc(account.allowedProjects.join(', ') || '—') + '</td>' +
+        '<td>' + esc(limits) + '<br><small>prioridade ' + fmt(account.priority) + ' · ' + fmt(account.rateLimit) + '/s</small></td>' +
+        '<td>' + (row.registered ? 'registrada' : 'não registrada') + '</td>' +
+        '<td>' + action('Editar', 'data-edit="' + esc(account.id) + '"') + ' ' + (row.status === 'blocked' ? '' : action('Revogar', 'data-revoke="' + esc(account.id) + '"')) + '</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="empty-state">Nenhuma conta de provedor.</td></tr>');
+  }
+
+  async createAccount() {
+    const body = {
+      provider: value('accountProvider'),
+      ownerId: value('accountOwnerId'),
+      ownerName: value('accountOwnerName'),
+      ownerEmail: value('accountOwnerEmail') || undefined,
+      accountName: value('accountName'),
+      apiKey: value('accountApiKey') || undefined,
+      visibility: document.querySelector('input[name="accountVisibility"]:checked')?.value ?? 'PRIVATE',
+      priority: Number(value('accountPriority')) || 100,
+      rateLimit: Number(value('accountRateLimit')) || 1,
+      dailyLimit: value('accountDailyLimit') ? Number(value('accountDailyLimit')) : undefined,
+      monthlyLimit: value('accountMonthlyLimit') ? Number(value('accountMonthlyLimit')) : undefined,
+      allowedProjects: list(value('accountProjects'), ',').map(project => project.toLowerCase()),
+      sharingAuthorized: id('accountSharing').checked,
+      zeroCostConfirmed: id('accountZeroCost').checked,
+    };
+    if (!body.apiKey) delete body.apiKey;
+    await this.api('/admin/accounts', { method: 'POST', body });
+    id('accountForm').reset();
+    id('accountPriority').value = '100';
+    id('accountRateLimit').value = '1';
+    await this.loadAccounts();
+    this.toast('Conta de provedor criada');
   }
 
   /* ---------- Settings ---------- */

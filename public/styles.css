@@ -1232,3 +1232,13 @@ select.form-group-select, .form-group select, .hub-filters select, .search-optio
 .dashboard-history { margin: 4px 0 14px; }
 .hub-filters-compact { margin-bottom: 10px; }
 .hub-filters-compact .form-group, .hub-filters-compact label { margin-bottom: 0; }
+
+/* ---------- Contas de provedor (admin) ---------- */
+
+.account-summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;
+  margin: 12px 0 16px;
+}
+.account-form { margin-top: 16px; }
+.account-form .form-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+#accountsTableBody small { display: block; color: var(--text-secondary); font-size: 11px; margin-top: 2px; }

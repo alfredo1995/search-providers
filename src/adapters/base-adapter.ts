@@ -23,7 +23,7 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
   protected readonly logger: ReturnType<typeof getLogger>;
   protected client: AxiosInstance;
   protected config: ProviderConfig;
-  private readonly defaultBaseUrl: string;
+  protected readonly defaultBaseUrl: string;
 
   constructor(providerName: string, baseUrl: string, defaultHeaders: Record<string, string> = {}) {
     this.providerName = providerName;
