@@ -1,0 +1,171 @@
+{
+  "version": "1.0",
+  "project": "search-providers",
+  "description": "Search Providers - Search and Discovery Platform",
+  "agent": {
+    "default": "software-engineer",
+    "permissions": {
+      "edit": true,
+      "bash": true,
+      "read": true,
+      "write": true,
+      "glob": true,
+      "grep": true,
+      "task": true,
+      "webfetch": true,
+      "websearch": true
+    }
+  },
+  "commands": {
+    "audit-env": {
+      "description": "Audit environment variables and credentials",
+      "script": "npm run audit:env"
+    },
+    "validate-mcps": {
+      "description": "Validate all MCP servers",
+      "script": "npm run validate:mcps"
+    },
+    "sync-global-config": {
+      "description": "Sync global Kilo configuration",
+      "script": "npm run sync:global-config"
+    },
+    "test-autonomy": {
+      "description": "Test autonomous execution capabilities",
+      "script": "npm run test:autonomy"
+    },
+    "backup-config": {
+      "description": "Backup Kilo configuration",
+      "script": "npm run backup:config"
+    },
+    "audit-credentials": {
+      "description": "Audit all credentials and access",
+      "script": "npm run audit:credentials"
+    }
+  },
+  "models": {
+    "primary": "Nemotron 3 Ultra Free",
+    "fallbacks": [
+      "Nemotron 3 Ultra Free",
+      "Claude 3.5 Sonnet",
+      "GPT-4o",
+      "Gemini 1.5 Pro",
+      "Llama 3.1 405B",
+      "Qwen 2.5 72B"
+    ]
+  },
+  "mcp": {
+    "servers": [
+      {
+        "name": "playwright",
+        "command": "npx",
+        "args": ["@playwright/mcp@latest"],
+        "description": "Browser automation"
+      },
+      {
+        "name": "chrome-devtools",
+        "command": "npx",
+        "args": ["@chrome-devtools/mcp@latest"],
+        "description": "Chrome DevTools integration"
+      },
+      {
+        "name": "context7",
+        "command": "npx",
+        "args": ["@context7/mcp@latest"],
+        "description": "Library documentation lookup"
+      },
+      {
+        "name": "github",
+        "command": "npx",
+        "args": ["@github/mcp@latest"],
+        "description": "GitHub API access"
+      },
+      {
+        "name": "filesystem",
+        "command": "npx",
+        "args": ["@modelcontextprotocol/server-filesystem@latest", "C:\\Users\\7\\Documents\\GitHub\\search-providers"],
+        "description": "File system access"
+      },
+      {
+        "name": "sqlite",
+        "command": "npx",
+        "args": ["@modelcontextprotocol/server-sqlite@latest", "data/free-search-hub.db"],
+        "description": "SQLite database access"
+      },
+      {
+        "name": "fetch",
+        "command": "npx",
+        "args": ["@modelcontextprotocol/server-fetch@latest"],
+        "description": "HTTP fetch capabilities"
+      },
+      {
+        "name": "memory",
+        "command": "npx",
+        "args": ["@modelcontextprotocol/server-memory@latest"],
+        "description": "Persistent memory"
+      },
+      {
+        "name": "brave-search",
+        "command": "npx",
+        "args": ["@modelcontextprotocol/server-brave-search@latest"],
+        "description": "Brave Search API"
+      },
+      {
+        "name": "postgres",
+        "command": "npx",
+        "args": ["@modelcontextprotocol/server-postgres@latest"],
+        "description": "PostgreSQL database access"
+      }
+    ]
+  },
+  "validation": {
+    "testCommands": [
+      "npm.cmd test",
+      "npm.cmd run test:integration",
+      "npm.cmd run typecheck",
+      "npm.cmd run lint",
+      "npm.cmd pack",
+      "npm.cmd run cloud -- deploy --dry-run"
+    ],
+    "requiredCredentials": [
+      "ADMIN_API_KEY",
+      "SESSION_SECRET",
+      "ADMIN_USERNAME",
+      "ADMIN_PASSWORD"
+    ],
+    "optionalCredentials": [
+      "BRAVE_API_KEY",
+      "TAVILY_API_KEY",
+      "EXA_API_KEY",
+      "JINA_API_KEY",
+      "SCRAPERAPI_API_KEY",
+      "SCRAPINGBEE_API_KEY",
+      "ZENROWS_API_KEY",
+      "APIFY_API_TOKEN",
+      "APIFY_ACTOR_ID",
+      "ZYTE_API_KEY",
+      "FIRECRAWL_API_KEY",
+      "CONTEXTDEV_API_KEY",
+      "LINKUP_API_KEY",
+      "SEARCHAPI_API_KEY",
+      "SERPER_API_KEY",
+      "YOUCOM_API_KEY",
+      "PARALLEL_API_KEY",
+      "CRAWL4AI_API_KEY",
+      "LANGSEARCH_API_KEY",
+      "HASDATA_API_KEY",
+      "BROWSERBASE_API_KEY",
+      "SOCIALCRAWL_API_KEY",
+      "APISH_API_KEY",
+      "SPIDER_API_KEY",
+      "STRING_API_KEY",
+      "KEENABLE_API_KEY",
+      "TINYFISH_API_KEY",
+      "VALUESERP_API_KEY",
+      "SCRAPEDO_API_KEY",
+      "YEP_API_KEY",
+      "ZENSERP_API_KEY",
+      "VALYU_API_KEY",
+      "OXYLABS_API_KEY"
+    ]
+  }
+}

@@ -23,7 +23,7 @@ const observationKey = (name: string) => `hub:observation:${name}`;
 const searchJournalKey = 'hub:search-journal:v2';
 const integratedProviders = new Set(ProviderFactory.getAvailableProviders());
 const keylessProviders = new Set(['contextdev', 'exa', 'parallel', 'youcom']);
-const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish', 'browserbase', 'hasdata', 'crawl4ai', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu'];
+const verifiedProviders = ['firecrawl', 'tavily', 'langsearch', 'socialcrawl', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews', 'contextdev', 'parallel', 'youcom', 'apish', 'browserbase', 'hasdata', 'crawl4ai', 'string', 'keenable', 'tinyfish', 'valueserp', 'scrapedo', 'yep', 'zenserp', 'valyu', 'searxng'];
 const defaultDailyLimits: Readonly<Record<string, number>> = { youcom: 100, langsearch: 33, socialcrawl: 5, hackernews: 100, apish: 10, browserbase: 20, hasdata: 20, crawl4ai: 20, string: 10, keenable: 200, tinyfish: 200, valueserp: 5, scrapedo: 33, yep: 10, zenserp: 2, valyu: 40, oxylabs: 10, serpapi: 250, brightdata: 200, scrapingant: 200, decodo: 200, diffbot: 100, nimble: 100, scrapfly: 100, browserless: 100, hyperbrowser: 100, crawlbase: 200, geekflare: 250, searxng: 100, google: 100, bing: 100, yahoo: 100, ask: 100 };
 const defaultMonthlyLimits: Readonly<Record<string, number>> = { firecrawl: 1000, scrapedo: 1000, keenable: 100000, valyu: 1000, serpapi: 250, brightdata: 5000, scrapingant: 10000, decodo: 10000, diffbot: 10000, nimble: 5000, scrapfly: 1000, browserless: 1000, hyperbrowser: 5000, crawlbase: 5000, geekflare: 500 };
 const uncappedDailyReference = 100;
@@ -1010,7 +1010,7 @@ export class SearchEngine {
     const temporarilyUnavailable = inventory.filter(item => ['temporary_error', 'circuit_open', 'quota_exhausted'].includes(item.status)).length;
     const needsValidation = inventory.filter(item => item.eligible && !item.validatedRecently).length;
     const missingCredentials = inventory.filter(item => item.integrated && item.authentication === 'required' && !item.hasCredential).length;
-    const reference = { eligibleProviders: 13, healthyProviders: 11, webSearchHealthy: 7 };
+    const reference = { eligibleProviders: 25, healthyProviders: 4, webSearchHealthy: 2 };
     const capacityReduced = this.managed && (eligibleProviders < reference.eligibleProviders
       || inventoryHealthy < reference.healthyProviders || webSearchHealthy < reference.webSearchHealthy);
 

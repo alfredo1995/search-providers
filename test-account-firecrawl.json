@@ -1,0 +1,13 @@
+{
+  "provider": "firecrawl",
+  "ownerId": "netaofreeroll",
+  "ownerName": "Netão Freeroll",
+  "ownerEmail": "netaofreeroll@gmail.com",
+  "accountName": "Firecrawl Free",
+  "visibility": "SHARED",
+  "priority": 100,
+  "rateLimit": 1,
+  "allowedProjects": ["netaofreeroll"],
+  "sharingAuthorized": true,
+  "zeroCostConfirmed": true
+}
