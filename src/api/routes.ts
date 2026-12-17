@@ -781,10 +781,10 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     // Meus provedores: accounts where ownerId === consumerId
     const myAccounts = accounts.filter(row => row.account.ownerId === consumerId);
     
-    // Provedores compartilhados: SHARED accounts from neto-freeroll that allow this consumer
+    // Provedores compartilhados: SHARED accounts from netaofreeroll that allow this consumer
     const sharedAccounts = accounts.filter(row => 
       row.account.visibility === 'SHARED' && 
-      row.account.ownerId === 'netao-freeroll' && 
+      row.account.ownerId === 'netaofreeroll' && 
       row.account.sharingAuthorized &&
       row.account.allowedProjects.includes(consumerId)
     );

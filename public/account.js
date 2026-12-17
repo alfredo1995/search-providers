@@ -70,7 +70,7 @@ function status(message) {
 
 async function api(path, body, method = 'GET') {
   const response = await fetch(path, {
-    method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : {},
+    method, cache: 'no-store', credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
   if (response.status === 401) {
@@ -927,8 +927,11 @@ function renderDefinitions(target, rows) {
 }
 
 async function loadAccount() {
-  const account = await api('/api/account');
-  accountData = account;
+  try {
+    status('Carregando conta…');
+    const account = await api('/api/account');
+    status('');
+    accountData = account;
   id('accountTitle').textContent = account.label;
   id('accountId').textContent = account.id;
   id('accountSearches').textContent = account.metrics.totalSearches;
@@ -1193,4 +1196,14 @@ id('accountRun').onclick = async () => {
   }
 };
 
-void loadAccount().catch(error => status(error.message));
+function initAccount() {
+  void loadAccount().catch(error => {
+    if (error.message.includes('401') || error.message.includes('Entre na sua conta')) {
+      location.assign('/login');
+    } else {
+      status('Erro ao carregar: ' + error.message);
+    }
+  });
+}
+
+initAccount();

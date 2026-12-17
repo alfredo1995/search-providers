@@ -702,7 +702,12 @@ class AdminPanel {
     const latencyCount = rows.reduce((t, r) => t + (r.latencyCount ?? r.searches ?? 0), 0);
     const avgLatency = latencyCount ? Math.round(latencySum / latencyCount) : null;
     const integrated = providers.filter(row => row.integrated);
-    const operational = integrated.filter(row => row.status === 'available').length;
+    const statusGroups = {};
+    for (const row of providers) {
+      const group = this.statusGroup(row.status);
+      statusGroups[group] = (statusGroups[group] ?? 0) + 1;
+    }
+    const operational = statusGroups['Operacional'] ?? 0;
     const delta = (current, previous) => previous > 0
       ? '<small class="kpi-delta ' + (current >= previous ? 'up' : 'down') + '">' +
         (current >= previous ? '▲' : '▼') + ' ' + Math.abs(Math.round(100 * (current - previous) / previous)) + '% vs período anterior</small>' : '';
@@ -712,7 +717,7 @@ class AdminPanel {
       ['Novas fontes', fmt(newSources), delta(newSources, prevSources)],
       ['Total de fontes', fmt(productivity?.totalSources), ''],
       ['Projetos', fmt(activeProjects), ''],
-      ['Provedores operacionais', operational + ' / ' + integrated.length, ''],
+      ['Provedores operacionais', operational + ' / ' + providers.length, ''],
       ['Cotas disponíveis', quotaValue, ''],
     ];
     html('dashKpis', cards.map(([name, value, note]) =>
@@ -774,20 +779,21 @@ class AdminPanel {
     this.renderDistChart('chartResults', 'chartResultsDist', resultItems, totalResults);
     text('chartResultsSub', totalResults + ' pesquisas · ' + this.sum(rows, 'cached') + ' em cache');
 
-    const availability = this.dash.analytics.availability;
-    const groups = [
-      ['available', 'Operacionais', theme.success],
-      ['disabled', 'Desativados', theme.muted],
-      ['unconfigured', 'Não configurados', theme.muted],
-      ['untested', 'Não testados', theme.muted],
-      ['unchecked', 'Aguardando verificação', theme.warning],
-      ['unavailable', 'Indisponíveis', theme.danger],
-      ['restricted', 'Restritos', theme.warning],
-    ].filter(([key]) => availability[key]);
-    const availabilityTotal = groups.reduce((sum, [key]) => sum + availability[key], 0);
+    const statusGroups = {};
+    for (const row of this.dash.providers) {
+      const group = this.statusGroup(row.status);
+      statusGroups[group] = (statusGroups[group] ?? 0) + 1;
+    }
+    const groupOrder = ['Operacional', 'Indisponível', 'Desativado', 'Restrito', 'Não configurado'];
+    const groups = groupOrder.filter(key => statusGroups[key]).map(key => [key, statusGroups[key], 
+      key === 'Operacional' ? theme.success :
+      key === 'Indisponível' ? theme.danger :
+      key === 'Desativado' ? theme.muted :
+      key === 'Restrito' ? theme.warning : theme.muted]);
+    const availabilityTotal = groups.reduce((sum, [, count]) => sum + count, 0);
     this.renderDistChart('chartAvailability', 'chartAvailabilityDist',
-      groups.map(([key, name, color]) => [name, availability[key], color]), availabilityTotal);
-    text('chartAvailabilitySub', Object.values(availability).reduce((a, b) => a + b, 0) + ' provedores');
+      groups.map(([name, count, color]) => [name, count, color]), availabilityTotal);
+    text('chartAvailabilitySub', availabilityTotal + ' provedores');
 
     const top = this.dash.analytics.providers.slice(0, 8);
     this.makeChart('chartProviderUsage', {
