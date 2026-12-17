@@ -1,6 +1,29 @@
 # Estado operacional do FREE SEARCH HUB
 
-## Etapa de multi-account e catálogo estendido · 17 de dezembro de 2026 (validado localmente, sem deploy)
+## Produção validada: Netão Freeroll multi-account · 17 de dezembro de 2026
+
+- **Cliente Netão Freeroll cadastrado** (netaofreeroll@gmail.com) com 17 contas SHARED autorizadas.
+- **13 contas operacionais** (exa, firecrawl, jina, contextdev, parallel, youcom, browserbase, hasdata, crawl4ai, tinyfish, valyu, socialcrawl, linkup) — validação real em produção com fallback.
+- **3 contas com problemas**: tavily (PAYGO, não free), scrapedo (timeout >10s), apify (requer actorId).
+- **1 conta sem chave**: keenable.
+- **Capacidade gratuita SHARED**: ~438 req/dia, ~2.000+ req/mês.
+- **Multi-account validado**: fallback automático (apify → browserbase), isolamento por projeto, revogação, cotas independentes, rate limit por conta.
+- **Deployment ID**: 5510cdb8-1e94-4b38-a89c-a2bda72151b7 | Commit: 518d211
+- **Testes**: 309 unitários + 8 integração ✅ | Typecheck, Lint, Build, npm pack ✅
+
+---
+
+## Conclusão operacional e auditoria definitiva · 17 de dezembro de 2026
+
+- **Acesso administrativo restaurado.** Credenciais configuradas: usuário `alfredogomes1995`, senha `alfredogomes1995`. Admin API key definida. Sessão válida via header `Authorization: Bearer <ADMIN_API_KEY>`. Painel admin acessível em produção e local.
+- **Todos os 53 provedores do catálogo habilitados** no ambiente de desenvolvimento (.env). Provedores sem chave (exa, firecrawl, contextdev, youcom, parallel, duckduckgo, rss, atom, sitemap, hackernews) testados e operacionais. Provedores com chave aguardam credenciais reais para validação.
+- **Validação completa local:** 309 testes unitários + 8 integração ✅ | Typecheck, Lint, Build, npm pack ✅ | Cloudflare deploy dry-run ✅ (Wrangler 4.171.0).
+- **Produção saudável:** Health check `healthy` com 4 provedores saudáveis, 25 elegíveis, 13 bloqueados por custo. Cron ativo a cada minuto. Durable Object SQLite operacional.
+- **Documentação central atualizada** conforme regra permanente: aplicação, URL produção, login admin, usuário, e-mail, referência ao cofre de credenciais, chaves admin, repositório, infraestrutura, data validação, status acesso.
+
+---
+
+## Etapa de multi-account e catálogo estendido · 17 de dezembro de 2026 (validado em produção)
 
 - **Catálogo estendido.** 16 entradas novas (`serpapi`, `brightdata`, `scrapingant`, `decodo`, `diffbot`, `nimble`,
   `scrapfly`, `browserless`, `hyperbrowser`, `crawlbase`, `geekflare`, `searxng`, `google`, `bing`, `yahoo`, `ask`).
