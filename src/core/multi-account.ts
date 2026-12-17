@@ -1,10 +1,38 @@
 import { randomBytes } from 'node:crypto';
-import type { ProviderAccount, ProviderAccountInput, PublicProviderAccount } from './operations';
+import type { ProviderAccount, ProviderAccountInput, PublicProviderAccount, ManagedSettings } from './operations';
 
 export const OWNER_ID = 'alfredo-gomes-1995';
 export const OWNER_NAME = 'Alfredo';
 export const CLIENT_ID = 'netao-freeroll';
 export const CLIENT_NAME = 'Netão Freeroll';
+
+export type OwnerType = 'admin' | 'neto-freeroll' | 'client';
+
+export const OWNER_TYPE_ADMIN: OwnerType = 'admin';
+export const OWNER_TYPE_NETO_FREEROLL: OwnerType = 'neto-freeroll';
+export const OWNER_TYPE_CLIENT: OwnerType = 'client';
+
+export const DEFAULT_OWNER_POLICY: ManagedSettings['ownerPolicy'] = {
+  'alfredo-gomes-1995': { defaultProviderVisibility: 'PRIVATE', ownerType: 'admin' },
+  'netao-freeroll': { defaultProviderVisibility: 'SHARED', ownerType: 'neto-freeroll' },
+  'netaofreeroll': { defaultProviderVisibility: 'SHARED', ownerType: 'neto-freeroll' },
+};
+
+export function getDefaultVisibility(ownerId: string, settings?: ManagedSettings): 'PRIVATE' | 'SHARED' {
+  const policy = settings?.ownerPolicy?.[ownerId];
+  if (policy) return policy.defaultProviderVisibility;
+  if (ownerId === 'alfredo-gomes-1995') return 'PRIVATE';
+  if (ownerId === 'netao-freeroll' || ownerId === 'netaofreeroll') return 'SHARED';
+  return 'PRIVATE';
+}
+
+export function getOwnerType(ownerId: string, settings?: ManagedSettings): OwnerType {
+  const policy = settings?.ownerPolicy?.[ownerId];
+  if (policy) return policy.ownerType;
+  if (ownerId === 'alfredo-gomes-1995') return 'admin';
+  if (ownerId === 'netao-freeroll' || ownerId === 'netaofreeroll') return 'neto-freeroll';
+  return 'client';
+}
 
 const ACCOUNT_ID = /^acc-[a-z0-9]{8,32}$/;
 

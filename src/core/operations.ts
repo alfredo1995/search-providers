@@ -148,7 +148,9 @@ export interface ManagedSettings {
     dailySearchLimit?: number;
     providerPreference?: ProviderPreference;
     personalProviders?: Record<string, PersonalProvider>;
+    ownerType?: 'admin' | 'neto-freeroll' | 'client';
   }>;
+  ownerPolicy?: Record<string, { defaultProviderVisibility: 'PRIVATE' | 'SHARED'; ownerType: 'admin' | 'neto-freeroll' | 'client' }>;
   providerAccounts?: ProviderAccount[];
   audit?: Array<{ at: string; actor: string; action: string; target: string; detail?: string }>;
 }

@@ -359,87 +359,25 @@ id('testPersonalProvider').onclick = async event => {
   finally { button.disabled = false; }
 };
 
-/* ---------- Conectar API Key (mesma lógica centralizada) ---------- */
-
-const connectSelect = id('connectProvider');
-
-function renderConnectProviders() {
-  const previous = connectSelect.value;
-  const options = providerCatalog.filter(row => row.mode !== 'unsupported')
-    .map(row => new Option(providerLabel(row.name), row.name));
-  connectSelect.replaceChildren(new Option('Selecione um provedor', ''), ...options, new Option('Outro provedor', 'other'));
-  if (previous && (previous === 'other' || providerCatalog.some(row => row.name === previous))) connectSelect.value = previous;
-  id('connectProjectName').textContent = accountProject?.label ?? accountData?.label ?? '—';
-  configureProviderFields('connect');
-}
-
-connectSelect.onchange = () => {
-  id('connectApiKey').value = '';
-  id('connectSourceUrl').value = '';
-  configureProviderFields('connect');
-};
-id('toggleConnectKey').onclick = event => {
-  const input = id('connectApiKey');
-  const revealed = input.type === 'password';
-  input.type = revealed ? 'text' : 'password';
-  event.target.textContent = revealed ? 'Mostrar' : 'Ocultar';
-  event.target.setAttribute('aria-pressed', String(revealed));
-};
-
-async function loadConnectProviders() {
-  try {
-    const catalog = await api('/api/account/provider-catalog');
-    providerCatalog = catalog.providers ?? [];
-    catalogModes = Object.fromEntries(providerCatalog.map(row => [row.name, row.mode]));
-    renderConnectProviders();
-  } catch (error) { status(error.message); }
-}
-
-id('connectProviderForm').onsubmit = async event => {
-  event.preventDefault();
-  const button = id('connectProviderBtn');
-  const output = id('connectProviderResult');
-  button.disabled = true;
-  output.textContent = 'Salvando provedor…';
-  try {
-    const data = await saveProviderEntry('connect', output);
-    id('connectApiKey').value = '';
-    await loadProviders();
-    await loadAccount();
-  } catch (error) { output.textContent = error.message; }
-  finally { button.disabled = false; }
-};
-
-id('testConnectProvider').onclick = async event => {
-  const button = event.target;
-  const output = id('connectProviderResult');
-  button.disabled = true;
-  output.textContent = 'Testando conexão…';
-  try {
-    const result = await testProviderEntry('connect');
-    output.textContent = result.success ? `Conexão validada: ${result.count} resultados em ${result.latencyMs} ms.`
-      : result.reason ?? 'Conexão recebida sem resultados úteis.';
-  } catch (error) { output.textContent = error.message; }
-  finally { button.disabled = false; }
-};
-
 async function loadProviders() {
   const summary = id('accountProvidersSummary');
   const list = id('accountSharedProviders');
   list.replaceChildren();
   try {
-    const [data, own] = await Promise.all([api('/api/account/shared-providers'), api('/api/account/providers')]);
-    const providers = data.providers ?? [];
-    sharedProviders = providers;
-    summary.textContent = providers.length
-      ? `${providers.length} provedores compartilhados disponíveis`
+    const data = await api('/api/consumer/providers');
+    const myProviders = data.myProviders ?? [];
+    const sharedProvidersData = data.sharedProviders ?? [];
+    sharedProviders = sharedProvidersData;
+    
+    summary.textContent = sharedProvidersData.length
+      ? `${sharedProvidersData.length} provedores compartilhados disponíveis`
       : 'Nenhum provedor compartilhado disponível no momento.';
-    for (const provider of providers) {
+    for (const provider of sharedProvidersData) {
       const item = document.createElement('li');
       const label = document.createElement('span');
       label.textContent = providerLabel(provider.name);
       const badge = document.createElement('span');
-      badge.className = 'badge ' + (provider.healthy ? 'success' : 'warning');
+      badge.className = 'badge ' + (provider.status === 'available' ? 'success' : 'warning');
       badge.textContent = providerStatus[provider.status] ?? provider.status;
       if (provider.quota?.limit !== undefined) {
         const quotaInfo = document.createElement('small');
@@ -449,6 +387,14 @@ async function loadProviders() {
       } else {
         item.append(label, badge);
       }
+      list.append(item);
+    }
+    renderPersonalProviders(myProviders);
+    renderSearchProviders();
+  } catch {
+    summary.textContent = 'Não foi possível carregar os provedores da sua conta.';
+  }
+}
       list.append(item);
     }
     renderPersonalProviders(own);
@@ -1027,7 +973,7 @@ async function loadAccount() {
   id('accountInfoStatus').textContent = !project ? 'Sem projeto de descoberta' : project.paused ? 'Descoberta pausada' : 'Descoberta ativa';
   id('accountRun').disabled = !project || project.paused;
   id('connectProjectName').textContent = account.label;
-  await Promise.all([loadProviders(), loadConnectProviders(), loadAllSourcesForCharts()]);
+  await Promise.all([loadProviders(), loadAllSourcesForCharts()]);
   renderHistory();
   fillSourcesFilters();
   fillHistoryProviderOptions();

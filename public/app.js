@@ -56,11 +56,11 @@ const navKeyFor = {
   'usage-overview': 'consumo', 'usage-services': 'consumo', 'usage-history': 'consumo',
   'usage-alerts': 'consumo', 'usage-billing': 'consumo', 'usage-optimizer': 'consumo',
   'usage-projects': 'clientes', 'usage-renewals': 'quotas',
-  discovery: 'fontes', sources: 'fontes', runs: 'historico', logs: 'historico', history: 'historico',
+  discovery: 'fontes', sources: 'fontes', runs: 'fontes', logs: 'fontes', history: 'fontes',
 };
 const titles = {
   dashboard: 'Dashboard', search: 'Pesquisar', providers: 'Provedores', quotas: 'Cotas',
-  'usage-renewals': 'Renovação de cotas', fallback: 'Fallback', sources: 'Fontes',
+  'usage-renewals': 'Renovação de cotas', sources: 'Fontes',
   discovery: 'Projetos de descoberta', runs: 'Execuções', clientes: 'Clientes',
   'usage-overview': 'Consumo', 'usage-services': 'Serviços', 'usage-history': 'Histórico de consumo',
   'usage-alerts': 'Alertas', 'usage-billing': 'Custos e planos', 'usage-optimizer': 'Otimização',
@@ -71,7 +71,6 @@ const tabsFor = {
   consumo: [['#usage-overview', 'Visão geral'], ['#usage-services', 'Serviços'], ['#usage-history', 'Histórico'],
     ['#usage-alerts', 'Alertas'], ['#usage-billing', 'Custos e planos'], ['#usage-optimizer', 'Otimização']],
   clientes: [['#clientes', 'Clientes'], ['#usage-projects', 'Projetos']],
-  historico: [['#history', 'Pesquisas'], ['#runs', 'Execuções'], ['#logs', 'Logs']],
   quotas: [['#quotas', 'Cotas'], ['#usage-renewals', 'Renovações']],
 };
 
@@ -687,7 +686,7 @@ class AdminPanel {
 
   renderDashboard() {
     if (!this.dash) return;
-    const { providers, metrics, productivity, lastScheduledRun, analytics } = this.dash;
+    const { providers, metrics, productivity, lastScheduledRun, analytics, activeProjects, availableQuotas, availableQuotasDetails } = this.dash;
     const rows = this.dashRows();
     const prev = this.dashPreviousRows();
     const searches = this.sum(rows, 'searches');
@@ -707,14 +706,14 @@ class AdminPanel {
     const delta = (current, previous) => previous > 0
       ? '<small class="kpi-delta ' + (current >= previous ? 'up' : 'down') + '">' +
         (current >= previous ? '▲' : '▼') + ' ' + Math.abs(Math.round(100 * (current - previous) / previous)) + '% vs período anterior</small>' : '';
+    const quotaValue = availableQuotas === Infinity ? 'ilimitada' : (availableQuotas > 0 ? fmt(availableQuotas) : '0');
     const cards = [
       ['Pesquisas realizadas', fmt(searches), delta(searches, prevSearches)],
       ['Novas fontes', fmt(newSources), delta(newSources, prevSources)],
       ['Total de fontes', fmt(productivity?.totalSources), 'acumulado'],
-      ['Taxa de sucesso', searches ? pct(success / searches) : '—',
-        searches ? empty + ' sem resultados · ' + errors + ' com erro' : ''],
+      ['Projetos', fmt(activeProjects), 'consumidores ativos'],
       ['Provedores operacionais', operational + ' / ' + integrated.length, 'integrados'],
-      ['Latência média', avgLatency == null ? '—' : fmt(avgLatency) + ' ms', cached + ' em cache · ' + fallbacks + ' fallbacks'],
+      ['Cotas disponíveis', quotaValue, availableQuotasDetails?.map(d => d.name + ': ' + (d.available === 'ilimitada' ? 'ilimitada' : fmt(d.available))).join(' · ') || 'sem cotas livres'],
     ];
     html('dashKpis', cards.map(([name, value, note]) =>
       '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
@@ -1546,12 +1545,13 @@ class AdminPanel {
     text('accountCount', this.accounts.length + (this.accounts.length === 1 ? ' conta' : ' contas'));
     html('accountsTableBody', this.accounts.map(row => {
       const account = row.account;
+      const ownerTypeLabel = account.ownerType === 'admin' ? 'Administrador' : account.ownerType === 'neto-freeroll' ? 'Netão Freeroll' : 'Cliente';
       const limits = [account.dailyLimit != null ? fmt(account.dailyLimit) + '/dia' : null,
         account.monthlyLimit != null ? fmt(account.monthlyLimit) + '/mês' : null].filter(Boolean).join(' · ') || 'Padrão';
       const status = row.status === 'blocked' ? tag('blocked') : tag(row.status);
       return '<tr><td><strong>' + esc(account.accountName) + '</strong><small>' + esc(account.id) + '</small></td>' +
         '<td>' + esc(account.provider) + '</td>' +
-        '<td>' + esc(account.ownerName) + (account.ownerEmail ? '<small>' + esc(account.ownerEmail) + '</small>' : '') + '</td>' +
+        '<td>' + esc(account.ownerName) + ' <small>(' + ownerTypeLabel + ')</small>' + (account.ownerEmail ? '<small>' + esc(account.ownerEmail) + '</small>' : '') + '</td>' +
         '<td>' + (account.visibility === 'SHARED' ? tag('shared') : tag('private')) + '</td>' +
         '<td>' + status + '<small>' + esc(account.credentialHint ?? (account.hasCredential ? 'credencial salva' : 'sem chave')) + '</small></td>' +
         '<td>' + esc(account.allowedProjects.join(', ') || '—') + '</td>' +

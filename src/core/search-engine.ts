@@ -13,7 +13,7 @@ import { QuotaManager } from './quota-manager';
 import { DeduplicationEngine, ResultNormalizer } from './result-processor';
 import { recordSearch, reportingDay, searchRollups, type SearchRollups } from './search-rollups';
 import { ProviderCredentials, personalProviderMode, personalProviderModes } from './provider-credentials';
-import { RateLimiter, accountBlockedReason, accountPublic, newAccountId, normalizeAccountInput } from './multi-account';
+import { RateLimiter, accountBlockedReason, accountPublic, newAccountId, normalizeAccountInput, getDefaultVisibility } from './multi-account';
 import {
   attachExecution, errorMessage, resultProof, SEARCH_HISTORY_KEY, SearchExecutionError, SETTINGS_KEY, SourceDocumentError, writeState,
   type ManagedSettings, type PersonalProvider, type ProviderAccount, type ProviderAccountInput, type ProviderAttempt, type ProviderObservation, type SearchExecution, type AccountRuntimeStatus,
@@ -267,8 +267,16 @@ export class SearchEngine {
     if (account.status !== 'ACTIVE' || !account.enabled || !account.zeroCostConfirmed) return 'Conta aguardando confirmação de custo zero';
     if (account.visibility === 'SHARED' && !account.sharingAuthorized) return 'Compartilhamento restrito';
     if (providerDefinition(account.provider)[1] === 'required' && !account.credentialEncrypted) return 'Credencial ausente';
-    const allowed = account.allowedProjects.some(project => project === consumerId || (projectId && project === projectId));
-    if (!allowed) return consumerId ? 'Conta não autorizada para este projeto' : 'Conta sem projeto autorizado';
+
+    // Check if consumer is authorized via allowedProjects
+    const isAuthorized = consumerId && account.allowedProjects.some(project => project === consumerId || (projectId && project === projectId));
+    const isAdmin = consumerId === 'alfredo-gomes-1995';
+    const isOwner = consumerId && account.ownerId === consumerId;
+
+    if (!isAuthorized && !isAdmin && !isOwner) {
+      return consumerId ? 'Conta não autorizada para este projeto' : 'Conta sem projeto autorizado';
+    }
+
     return accountBlockedReason(account, consumerId);
   }
 
@@ -314,6 +322,7 @@ export class SearchEngine {
     await this.initialize();
     const now = new Date().toISOString();
     const input = normalizeAccountInput(raw);
+    const defaultVisibility = getDefaultVisibility(input.ownerId, this.managedSettings());
     const account: ProviderAccount = {
       id: newAccountId(),
       provider: input.provider,
@@ -327,8 +336,8 @@ export class SearchEngine {
       credentialHint: raw.apiKey ? `••••${raw.apiKey.slice(-4)}` : undefined,
       enabled: true,
       status: input.zeroCostConfirmed ? 'ACTIVE' : 'PENDING',
-      visibility: input.visibility ?? 'PRIVATE',
-      sharingAuthorized: input.sharingAuthorized ?? false,
+      visibility: input.visibility ?? defaultVisibility,
+      sharingAuthorized: input.sharingAuthorized ?? (defaultVisibility === 'SHARED'),
       zeroCostConfirmed: Boolean(input.zeroCostConfirmed),
       priority: input.priority ?? 100,
       rateLimit: input.rateLimit ?? 1,
@@ -343,7 +352,7 @@ export class SearchEngine {
       ...settings,
       providerAccounts: [...(settings.providerAccounts ?? []), account],
       audit: [...(settings.audit ?? []), { at: now, actor: 'admin', action: 'account.create', target: account.id,
-        detail: `${account.provider} · ${account.accountName}` }].slice(-200),
+        detail: `${account.provider} · ${account.accountName} · ${account.visibility}` }].slice(-200),
     }));
     return this.getAccountStatus(account.id);
   }

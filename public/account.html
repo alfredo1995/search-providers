@@ -48,10 +48,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
         <span>Provedores</span>
       </a>
-      <a href="#api-key" class="nav-item" data-nav="connect">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-        <span>API Key</span>
-      </a>
       <a href="#minha-conta" class="nav-item" data-nav="account">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         <span>Minha conta</span>
@@ -343,34 +339,6 @@
         <div class="card-body account-section">
           <p id="accountProvidersSummary">Carregando os provedores disponíveis para sua conta…</p>
           <ul class="account-providers" id="accountSharedProviders"></ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="view" id="view-connect">
-      <div class="card">
-        <div class="card-header"><h2>API Key</h2></div>
-        <div class="card-body account-section">
-          <p class="help-text">Conecte provedores externos à sua conta. As chaves são armazenadas de forma protegida e cada teste consome uma pesquisa da sua cota diária.</p>
-          <form id="connectProviderForm" class="account-section">
-            <div class="form-group"><label>Projeto</label><p class="help-text" id="connectProjectName">—</p></div>
-            <div class="form-group"><label for="connectProvider">Provedor</label><select id="connectProvider" required></select></div>
-            <div class="custom-provider-fields" id="connectCustomFields" hidden>
-              <div class="form-group"><label for="connectCustomName">Nome do provedor</label><input id="connectCustomName" maxlength="80" placeholder="ex.: Minha API de busca"></div>
-            </div>
-            <div class="form-group" id="connectKeyField"><label for="connectApiKey">API Key</label>
-              <div class="input-with-toggle">
-                <input id="connectApiKey" type="password" autocomplete="new-password" maxlength="2048" placeholder="Cole sua chave de acesso">
-                <button class="btn btn-secondary btn-sm" type="button" id="toggleConnectKey">Mostrar</button>
-              </div>
-            </div>
-            <div class="form-group" id="connectSourceField" hidden><label for="connectSourceUrl">URL pública da fonte</label><input id="connectSourceUrl" type="url" maxlength="2000"></div>
-            <div class="hub-actions">
-              <button class="btn btn-secondary" type="button" id="testConnectProvider">Testar conexão</button>
-              <button class="btn btn-primary" type="submit" id="connectProviderBtn">Salvar provedor</button>
-            </div>
-            <p id="connectProviderResult" role="status"></p>
-          </form>
         </div>
       </div>
     </section>

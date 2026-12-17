@@ -9,6 +9,7 @@ import { publicUrl } from '@/utils/public-fetch';
 import { discoveryProductivity } from '@/discovery/productivity';
 import { resolveAppConfig } from '@/config';
 import { getLogger } from '@/utils/logger';
+import { getOwnerType } from '@/core/multi-account';
 import type { AppConfig } from '@/types';
 import { supportedAccountUsage } from '@/providers/account-usage';
 import { providerDefinition } from '@/providers/catalog';
@@ -240,6 +241,10 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       ...(!key() ? { apiKey: randomBytes(32).toString('base64url') } : {}),
       ...(!admin() ? { adminApiKey: randomBytes(32).toString('base64url') } : {}),
     }));
+  }
+  const envAdminKey = app.server.adminApiKey;
+  if (envAdminKey && hub.managedSettings().adminApiKey !== envAdminKey) {
+    await hub.updateSettings(saved => ({ ...saved, adminApiKey: envAdminKey }));
   }
   const accounts = createAccountControls(hub.storageBackend());
   const consumerById = (id: string) => hub.managedSettings().consumers?.find(row => row.id === id);
@@ -765,6 +770,63 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
   server.get('/api/providers/quotas', async () => ({
     quotas: (await hub.getProvidersStatus()).map(row => ({ name: row.name, ...row.quota })),
   }));
+  server.get('/api/consumer/providers', async request => {
+    if (!request.consumer) throw httpError('Use a chave ou a sessão do consumidor', 403);
+    const consumerId = request.consumer;
+    const accounts = await hub.getAccountsStatus();
+    const providers = await hub.getProvidersStatus();
+    const settings = hub.managedSettings();
+    const consumer = settings.consumers?.find(c => c.id === consumerId);
+    
+    // Meus provedores: accounts where ownerId === consumerId
+    const myAccounts = accounts.filter(row => row.account.ownerId === consumerId);
+    
+    // Provedores compartilhados: SHARED accounts from neto-freeroll that allow this consumer
+    const sharedAccounts = accounts.filter(row => 
+      row.account.visibility === 'SHARED' && 
+      row.account.ownerId === 'netao-freeroll' && 
+      row.account.sharingAuthorized &&
+      row.account.allowedProjects.includes(consumerId)
+    );
+    
+    // Also include keyless providers as shared
+    const keylessProviders = ['contextdev', 'exa', 'parallel', 'youcom', 'duckduckgo', 'rss', 'atom', 'sitemap', 'hackernews'];
+    const sharedProviderNames = new Set(sharedAccounts.map(a => a.account.provider));
+    for (const name of keylessProviders) {
+      const provider = providers.find(p => p.name === name);
+      if (provider && provider.eligible) sharedProviderNames.add(name);
+    }
+    
+    const formatAccount = (row: typeof accounts[0]) => ({
+      name: row.account.provider,
+      accountName: row.account.accountName,
+      accountId: row.account.id,
+      status: row.status,
+      visibility: row.account.visibility,
+      ownerId: row.account.ownerId,
+      ownerName: row.account.ownerName,
+      capabilities: providerDefinition(row.account.provider)[2] ?? [],
+      quota: row.quota,
+      hasCredential: row.account.hasCredential,
+    });
+    
+    return {
+      myProviders: myAccounts.map(formatAccount),
+      sharedProviders: Array.from(sharedProviderNames).map(name => {
+        const account = [...myAccounts, ...sharedAccounts].find(a => a.account.provider === name);
+        const provider = providers.find(p => p.name === name);
+        return {
+          name,
+          status: account?.status ?? provider?.status ?? 'unconfigured',
+          capabilities: providerDefinition(name)[2] ?? [],
+          quota: account?.quota ?? provider?.quota,
+          hasCredential: account?.account.hasCredential ?? false,
+          isKeyless: keylessProviders.includes(name),
+        };
+      }),
+      consumer: consumer ? { id: consumer.id, label: consumer.label, providerPreference: consumer.providerPreference } : null,
+    };
+  });
   server.get('/api/metrics', async request => {
     const metrics = await hub.getMetrics(request.consumer);
     const feedback = discovery.feedback(request.consumer);
@@ -945,7 +1007,21 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     });
     return { success: true };
   });
-  server.get('/api/admin/accounts', async () => ({ accounts: await hub.getAccountsStatus() }));
+  server.get('/api/admin/accounts', async () => {
+    const accounts = await hub.getAccountsStatus();
+    const settings = hub.managedSettings();
+    const ownerPolicy = settings.ownerPolicy ?? {};
+    return { 
+      accounts: accounts.map(row => ({
+        ...row,
+        account: {
+          ...row.account,
+          ownerType: row.account.ownerId ? getOwnerType(row.account.ownerId, settings) : 'unknown',
+        }
+      })),
+      ownerPolicy 
+    };
+  });
   server.post('/api/admin/accounts', async request => {
     const input = accountCreateInput.parse(request.body);
     if (providerDefinition(input.provider)[1] === 'required' && !input.apiKey) {
@@ -1078,8 +1154,47 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       availability.set(group, (availability.get(group) ?? 0) + 1);
     }
     const accounts = await hub.getAccountsStatus();
+    
+    // Calculate active projects (consumers with dailySearchLimit or password, not paused)
+    const consumers = hub.managedSettings().consumers ?? [];
+    const activeProjects = consumers.filter(c => !c.paused && (c.dailySearchLimit || c.password)).length;
+    
+    // Calculate available free quotas from eligible providers
+    let availableQuotas = 0;
+    const availableQuotasDetails = [];
+    for (const provider of providers) {
+      if (!provider.integrated) continue;
+      if (provider.status === 'available' || provider.status === 'untested' || provider.status === 'unchecked') {
+        const daily = provider.quota?.daily;
+        const monthly = provider.quota?.monthly;
+        let providerAvailable = 0;
+        let detail = '';
+        if (daily?.limit != null && daily.remaining != null) {
+          providerAvailable += daily.remaining;
+          detail += `diária: ${daily.remaining}/${daily.limit}`;
+        }
+        if (monthly?.limit != null && monthly.remaining != null) {
+          providerAvailable += monthly.remaining;
+          detail += (detail ? ' · ' : '') + `mensal: ${monthly.remaining}/${monthly.limit}`;
+        }
+        if (daily?.limit == null && monthly?.limit == null) {
+          providerAvailable = Infinity;
+          detail = 'ilimitada';
+        }
+        if (providerAvailable > 0 && providerAvailable !== Infinity) {
+          availableQuotas += providerAvailable;
+          availableQuotasDetails.push({ name: provider.name, available: providerAvailable, detail });
+        } else if (providerAvailable === Infinity) {
+          availableQuotasDetails.push({ name: provider.name, available: 'ilimitada', detail });
+        }
+      }
+    }
+    
     return {
       providers, accounts,
+      activeProjects,
+      availableQuotas,
+      availableQuotasDetails,
       accountSummary: {
         total: accounts.length,
         active: accounts.filter(row => row.status === 'available' || row.status === 'empty' || row.status === 'untested').length,
