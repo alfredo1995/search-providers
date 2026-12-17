@@ -1,1 +1,4 @@
-{"query":"teste","options":{"maxResults":5}}
+{
+  "query": "teste",
+  "options": {}
+}

@@ -36,7 +36,7 @@ export function createUsageNotifier(credentials: UsageCredentials, post = postPu
       alertTelegramChat && /^-?\d{1,20}$/.test(alertTelegramChat)) {
     destinations.telegram = alert => post('https://api.telegram.org/bot' + alertTelegramToken + '/sendMessage', {
       chat_id: alertTelegramChat,
-      text: ['Free Search Hub', alert.service, alert.project, alert.metric, alert.kind, alert.detail, alert.at]
+      text: ['Search Providers', alert.service, alert.project, alert.metric, alert.kind, alert.detail, alert.at]
         .filter(Boolean).join(' · '),
       link_preview_options: { is_disabled: true },
     }, { timeoutMs: 3500 });

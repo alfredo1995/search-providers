@@ -174,7 +174,7 @@ O SEARCH PROVIDERS agora é uma plataforma **Plug & Play** completa: onboarding 
 
 ## Recuperação definitiva de provedores · 12 de dezembro de 2026
 
-O Free Search Hub completou a **recuperação máxima possível de provedores** dentro da política de custo zero. Três provedores elegíveis mas não testados foram validados em produção e passaram a operacionais.
+O Search Providers completou a **recuperação máxima possível de provedores** dentro da política de custo zero. Três provedores elegíveis mas não testados foram validados em produção e passaram a operacionais.
 
 **Commit:** [`4be3b38`](https://github.com/alfredo1995/search-providers/commit/4be3b38)  
 **Worker:** `d9b067ed-6ea2-43c9-a61b-dd6ff8d1e639`  
@@ -235,7 +235,7 @@ O painel em manutenção recebeu tipografia Inter servida pelo próprio Hub e aj
 
 ## Entrega final · 12 de dezembro de 2026
 
-O Free Search Hub está **finalizado e em manutenção** como orquestrador de provedores gratuitos de pesquisa. A revisão de produção [`18f5b24`](https://github.com/alfredo1995/search-providers/commit/18f5b24) permanece no Worker `5edd2fe6-4edc-4850-8822-9105c382a3e3`. [Painel](https://search-providers.ag7.workers.dev/admin) · [Health check](https://search-providers.ag7.workers.dev/api/health)
+O Search Providers está **finalizado e em manutenção** como orquestrador de provedores gratuitos de pesquisa. A revisão de produção [`18f5b24`](https://github.com/alfredo1995/search-providers/commit/18f5b24) permanece no Worker `5edd2fe6-4edc-4850-8822-9105c382a3e3`. [Painel](https://search-providers.ag7.workers.dev/admin) · [Health check](https://search-providers.ag7.workers.dev/api/health)
 
 - **Pesquisa.** Às 13:30 BRT, oito dos 27 provedores cadastrados estavam disponíveis. Uma consulta em produção retornou três URLs distintas via Parallel. A repetição veio do cache, sem nova tentativa. O histórico registrou Tavily com erro seguido de Parallel com cinco resultados.
 - **Discovery.** O Cron registrou cinco ciclos consecutivos. A execução automatizada de `nodejs-monitoramento` às 13:28 BRT encontrou quatro resultados já conhecidos. Às 06:55 BRT, o projeto de vagas gerou uma consulta por regras determinísticas, adicionou seis fontes e verificou seis. A leitura de produção encontrou 301 fontes persistidas. O mecanismo de geração automatizada do Hub é determinístico.
