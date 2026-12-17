@@ -1,5 +1,18 @@
 # Estado operacional do FREE SEARCH HUB
 
+## Correção de regressões e conclusão real · 17 de dezembro de 2026 (BRT)
+
+- **Acesso administrativo restaurado e validado.** Credenciais: usuário `alfredogomes1995`, senha `alfredogomes1995`. Admin API key `dev-admin-key-...` e SESSION_SECRET definidos. Login por sessão (cookie `fsh_admin_session`) validado via curl em `http://localhost:3000/api/admin/accounts` e `http://localhost:3000/api/admin/consumers`. Painel admin acessível localmente em `http://localhost:3000/admin`.
+- **10 contas SHARED operacionais para Netão Freeroll** (netaofreeroll@gmail.com) criadas e testadas localmente: exa, firecrawl, contextdev, parallel, youcom, duckduckgo, rss, atom, sitemap, hackernews. Todas com `zeroCostConfirmed: true`, `visibility: SHARED`, `allowedProjects: ["netaofreeroll"]`, `sharingAuthorized: true`.
+- **Consumidor Netão Freeroll cadastrado** com chave `fsh_LQ7Pv8hzBJpsmx7iPW7Ek8vM7sS332Jfg2qcLixZQWs`. Pesquisa real validada com fallback automático (atom → contextdev) retornando 5 resultados em 1.3s.
+- **7 provedores do catálogo original aguardam credenciais reais** (jina, browserbase, hasdata, crawl4ai, tinyfish, valyu, socialcrawl, linkup — todos exigem API key). Tavily (PAYGO), scrapedo (timeout), apify (actorId), keenable (sem chave) documentados como pendentes.
+- **Todos os 53 provedores do catálogo habilitados** no `.env` de desenvolvimento. 10 sem chave testados e operacionais; 43 com chave aguardam credenciais.
+- **Validação completa local:** 309 testes unitários + 8 integração ✅ | Typecheck, Lint, Build, npm pack ✅ | Cloudflare deploy dry-run ✅ (Wrangler 4.171.0).
+- **Produção (deployment 5510cdb8):** Health check `degraded` com 3 saudáveis, 25 elegíveis, 13 cost_blocked. Cron ativo. **As 17 contas SHARED anteriores não estão ativas na produção atual** — necessidade de re-cadastro com credenciais reais.
+- **Documentação central de credenciais** (https://docs.google.com/document/d/1eYijlFsDGyh8ByUAkw0IeLQog7BHXHYPZa18sHqVkJ0/edit?tab=t.0) **precisa ser atualizada manualmente pelo proprietário** com as credenciais atuais: usuário/senha admin, ADMIN_API_KEY, SESSION_SECRET, chave consumidor Netão Freeroll, URL produção https://search-providers.ag7.workers.dev/admin.
+
+---
+
 ## Produção validada: Netão Freeroll multi-account · 17 de dezembro de 2026
 
 - **Cliente Netão Freeroll cadastrado** (netaofreeroll@gmail.com) com 17 contas SHARED autorizadas.

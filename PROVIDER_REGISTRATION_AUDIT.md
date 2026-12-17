@@ -3,48 +3,70 @@
 **Cliente:** Netão Freeroll (netaofreeroll@gmail.com)  
 **Status:** SHARED (compartilhado autorizado)  
 **Projeto autorizado:** netaofreeroll  
-**Deployment ID:** 5510cdb8-1e94-4b38-a89c-a2bda72151b7  
+**Deployment ID (anterior):** 5510cdb8-1e94-4b38-a89c-a2bda72151b7  
 **Produção:** https://search-providers.ag7.workers.dev  
-**Commit:** 518d211 (feat: multi-account architecture with 12 new providers)
+**Commit (anterior):** 518d211 (feat: multi-account architecture with 12 new providers)  
+**Commit (atual):** 0f2505a (docs: atualização de estado operacional) + correções locais não commitadas
 
 ---
 
-## Contas Registradas (17 total)
+## Contas SHARED Criadas Localmente (10 operacionais — keyless)
 
-| # | Provedor | Account ID | Status Produção | Cota Diária | Cota Mensal | Latência Média | Observação |
-|---|---|---|---|---|---|---|---|
-| 1 | **tavily** | acc-acdf691aad8e | ❌ PAYGO | — | — | — | Rejeitado: plano PAYGO detectado, não free |
-| 2 | **exa** | acc-39ddc57ba2ed | ✅ OPERACIONAL | — | — | 567 ms | Free tier confirmado |
-| 3 | **firecrawl** | acc-d8e0de9a7ed4 | ✅ OPERACIONAL | — | 1.000 | 1.255 ms | Free tier confirmado |
-| 4 | **jina** | acc-5a66bbe69c5d | ✅ OPERACIONAL | — | — | 3.804 ms | Free tier confirmado |
-| 5 | **contextdev** | acc-3ba9ccf11669 | ✅ OPERACIONAL | — | — | 1.164 ms | Free tier confirmado |
-| 6 | **parallel** | acc-ce51aade8503 | ✅ OPERACIONAL | — | — | 585 ms | Free tier confirmado |
-| 7 | **youcom** | acc-7fe4afc1bb35 | ✅ OPERACIONAL | 100 | — | 1.729 ms | Free tier confirmado |
-| 8 | **browserbase** | acc-c719e7c8f3f3 | ✅ OPERACIONAL | 20 | — | 915 ms | Free tier confirmado |
-| 9 | **hasdata** | acc-66477750beee | ✅ OPERACIONAL | 20 | — | 2.043 ms | Free tier confirmado |
-| 10 | **crawl4ai** | acc-762550d221b4 | ✅ OPERACIONAL | 20 | — | 2.559 ms | Free tier confirmado |
-| 11 | **tinyfish** | acc-92952b289ba8 | ✅ OPERACIONAL | 200 | — | 1.686 ms | Free tier confirmado |
-| 12 | **scrapedo** | acc-3d543b96c042 | ⚠️ TIMEOUT | 33 | 1.000 | >10s | Timeout na API (10s) |
-| 13 | **valyu** | acc-a83d162a8e4a | ✅ OPERACIONAL | 40 | 1.000 | 392 ms | Free tier confirmado |
-| 14 | **socialcrawl** | acc-d3dcfc12c05f | ✅ OPERACIONAL | 5 | — | 1.623 ms | Free tier confirmado |
-| 15 | **apify** | acc-7545633babf8 | ❌ 404 | — | — | — | Requer actorId configurado |
-| 16 | **linkup** | acc-b2ce78cc78d7 | ✅ OPERACIONAL | — | — | 1.006 ms | Free tier confirmado |
-| 17 | **keenable** | — | ❌ SEM CHAVE | — | — | — | Chave não fornecida |
+| # | Provedor | Account ID | Status Local | Cota Diária | Cota Mensal | Observação |
+|---|---|---|---|---|---|---|
+| 1 | **exa** | acc-f43daf9f2f11 | ✅ OPERACIONAL | — | — | Keyless, optional auth |
+| 2 | **firecrawl** | acc-e8cfb14f72ae | ✅ OPERACIONAL | — | 1.000 | Keyless, optional auth |
+| 3 | **contextdev** | acc-49a7a53fbf1d | ✅ OPERACIONAL | — | — | Keyless, optional auth |
+| 4 | **parallel** | acc-1619860e5e46 | ✅ OPERACIONAL | — | — | Keyless, optional auth |
+| 5 | **youcom** | acc-2619bb955b92 | ✅ OPERACIONAL | 100 | — | Keyless, optional auth |
+| 6 | **duckduckgo** | acc-0c33701cf4d0 | ✅ OPERACIONAL | — | — | Keyless, none auth |
+| 7 | **rss** | acc-be8fe4adbf73 | ✅ OPERACIONAL | — | — | Keyless, none auth |
+| 8 | **atom** | acc-388b02e79d1a | ✅ OPERACIONAL | — | — | Keyless, none auth |
+| 9 | **sitemap** | acc-66a7047529ab | ✅ OPERACIONAL | — | — | Keyless, none auth |
+| 10 | **hackernews** | acc-b1569c71442d | ✅ OPERACIONAL | 100 | — | Keyless, none auth |
 
 ---
 
-## Resumo Operacional
+## Contas Anteriores (Deployment 5510cdb8) — Não Ativas na Produção Atual
 
-| Métrica | Valor |
+| # | Provedor | Status Original | Status Atual | Ação Necessária |
+|---|---|---|---|---|
+| 1 | **tavily** | ❌ PAYGO | Rejeitado | Verificar plano Researcher (free) ou manter cost_blocked |
+| 2 | **jina** | ✅ OPERACIONAL | Requer API key | Cadastrar com credencial real |
+| 3 | **browserbase** | ✅ OPERACIONAL | Requer API key | Cadastrar com credencial real |
+| 4 | **hasdata** | ✅ OPERACIONAL | Requer API key | Cadastrar com credencial real |
+| 5 | **crawl4ai** | ✅ OPERACIONAL | Requer API key | Cadastrar com credencial real |
+| 6 | **tinyfish** | ✅ OPERACIONAL | Requer API key | Cadastrar com credencial real |
+| 7 | **scrapedo** | ⚠️ TIMEOUT | Timeout | Investigar latência ou aumentar timeout |
+| 8 | **valyu** | ✅ OPERACIONAL | Requer API key | Cadastrar com credencial real |
+| 9 | **socialcrawl** | ✅ OPERACIONAL | Requer API key | Cadastrar com credencial real |
+| 10 | **apify** | ❌ 404 | Requer actorId | Configurar actorId + API key |
+| 11 | **linkup** | ✅ OPERACIONAL | Requer API key | Cadastrar com credencial real |
+| 12 | **keenable** | ❌ SEM CHAVE | Sem chave | Obter API key do cliente |
+
+---
+
+## Consumidor Cadastrado Localmente
+
+| Campo | Valor |
 |---|---|
-| **Total contas criadas** | 17 |
-| **Contas operacionais** | 13 (76%) |
-| **Contas com problemas** | 3 (tavily PAYGO, scrapedo timeout, apify 404) |
-| **Contas sem chave** | 1 (keenable) |
-| **Provedores SHARED integrados** | 13 |
-| **Capacidade gratuita diária (SHARED)** | ~438 req/dia (soma cotas confirmadas) |
-| **Capacidade gratuita mensal (SHARED)** | ~2.000+ req/mês (estimado) |
-| **Custo operacional real** | R$ 0 |
+| **ID** | netaofreeroll |
+| **Label** | Netão Freeroll |
+| **API Key** | fsh_LQ7Pv8hzBJpsmx7iPW7Ek8vM7sS332Jfg2qcLixZQWs |
+| **Criado em** | 2026-12-17T06:52:03.715Z |
+
+---
+
+## Validação de Pesquisa Real (Local)
+
+- **Consulta:** "teste"
+- **Fallback executado:** atom (vazio) → contextdev (5 resultados)
+- **Latência total:** ~1.3s
+- **Provedor final:** contextdev
+- **Account ID usado:** acc-49a7a53fbf1d
+- **Credential Scope:** account
+- **Canal:** external
+- **Consumer:** netaofreeroll
 
 ---
 
