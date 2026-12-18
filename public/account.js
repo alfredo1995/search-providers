@@ -364,20 +364,19 @@ async function loadProviders() {
   const list = id('accountSharedProviders');
   list.replaceChildren();
   try {
-    const data = await api('/api/consumer/providers');
-    const myProviders = data.myProviders ?? [];
-    const sharedProvidersData = data.sharedProviders ?? [];
-    sharedProviders = sharedProvidersData;
+    const [data, own] = await Promise.all([api('/api/account/shared-providers'), api('/api/account/providers')]);
+    const providers = data.providers ?? [];
+    sharedProviders = providers;
     
-    summary.textContent = sharedProvidersData.length
-      ? `${sharedProvidersData.length} provedores compartilhados disponíveis`
+    summary.textContent = providers.length
+      ? `${providers.length} provedores compartilhados disponíveis`
       : 'Nenhum provedor compartilhado disponível no momento.';
-    for (const provider of sharedProvidersData) {
+    for (const provider of providers) {
       const item = document.createElement('li');
       const label = document.createElement('span');
       label.textContent = providerLabel(provider.name);
       const badge = document.createElement('span');
-      badge.className = 'badge ' + (provider.status === 'available' ? 'success' : 'warning');
+      badge.className = 'badge ' + (provider.healthy ? 'success' : 'warning');
       badge.textContent = providerStatus[provider.status] ?? provider.status;
       if (provider.quota?.limit !== undefined) {
         const quotaInfo = document.createElement('small');
@@ -389,7 +388,7 @@ async function loadProviders() {
       }
       list.append(item);
     }
-    renderPersonalProviders(myProviders);
+    renderPersonalProviders(own);
     renderSearchProviders();
   } catch {
     summary.textContent = 'Não foi possível carregar os provedores da sua conta.';
@@ -967,7 +966,6 @@ async function loadAccount() {
     id('accountInfoAccountStatus').textContent = 'Ativa';
     id('accountInfoStatus').textContent = !project ? 'Sem projeto de descoberta' : project.paused ? 'Descoberta pausada' : 'Descoberta ativa';
     id('accountRun').disabled = !project || project.paused;
-    id('connectProjectName').textContent = account.label;
     await Promise.all([loadProviders(), loadAllSourcesForCharts()]);
     renderHistory();
     fillSourcesFilters();

@@ -114,6 +114,7 @@
     "better-sqlite3": "^9.6.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/better-sqlite3": "^7.6.11",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.5.4",
@@ -124,6 +125,7 @@
     "chart.js": "^4.6.3",
     "eslint": "^9.9.1",
     "msw": "^2.3.5",
+    "playwright": "^1.66.1",
     "tsc-alias": "^1.9.12",
     "tsx": "^4.19.0",
     "typedoc": "^0.26.7",
