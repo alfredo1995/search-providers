@@ -306,6 +306,63 @@ class AdminPanel {
       id('modalOverlay').showModal();
       id('consumerName').focus();
     };
+    id('addProviderBtn').onclick = () => {
+      text('modalTitle', 'Adicionar provedor');
+      text('modalConfirm', 'Criar conta');
+      html('modalBody', '<form class="hub-form account-form" id="modalAccountForm">' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label for="modalAccountProvider">Provedor</label><input id="modalAccountProvider" list="modalAccountProviderList" required placeholder="ex.: serpapi"><datalist id="modalAccountProviderList"></datalist></div>' +
+        '<div class="form-group"><label for="modalAccountName">Nome da conta</label><input id="modalAccountName" required maxlength="120" placeholder="Ex.: Conta pessoal"></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label for="modalAccountOwnerId">Owner ID</label><input id="modalAccountOwnerId" required maxlength="100" placeholder="alfredo-gomes-1995"></div>' +
+        '<div class="form-group"><label for="modalAccountOwnerName">Owner name</label><input id="modalAccountOwnerName" required maxlength="120" placeholder="Alfredo"></div>' +
+        '<div class="form-group"><label for="modalAccountOwnerEmail">Owner email</label><input id="modalAccountOwnerEmail" type="email" maxlength="254" placeholder="opcional"></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label for="modalAccountApiKey">API key</label><input id="modalAccountApiKey" type="password" maxlength="2048" autocomplete="off" placeholder="Opcional para provedores sem chave"></div>' +
+        '<div class="form-group"><label for="modalAccountProjects">Projetos autorizados</label><input id="modalAccountProjects" required placeholder="consumer-a, consumer-b"><p class="help-text">Use nomes de consumidor ou projeto separados por vírgula.</p></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label for="modalAccountPriority">Prioridade</label><input id="modalAccountPriority" type="number" min="0" max="10000" value="100"></div>' +
+        '<div class="form-group"><label for="modalAccountRateLimit">Requisições por segundo</label><input id="modalAccountRateLimit" type="number" min="1" max="10000" value="1"></div>' +
+        '<div class="form-group"><label for="modalAccountDailyLimit">Limite diário</label><input id="modalAccountDailyLimit" type="number" min="1" max="1000000" placeholder="Padrão do provedor"></div>' +
+        '<div class="form-group"><label for="modalAccountMonthlyLimit">Limite mensal</label><input id="modalAccountMonthlyLimit" type="number" min="1" max="100000000" placeholder="Padrão do provedor"></div>' +
+        '</div>' +
+        '<div class="form-row">' +
+        '<label class="form-check"><input type="radio" name="modalAccountVisibility" value="PRIVATE" checked> Conta privada</label>' +
+        '<label class="form-check"><input type="radio" name="modalAccountVisibility" value="SHARED"> Compartilhada</label>' +
+        '<label class="form-check"><input type="checkbox" id="modalAccountSharing"> Autorizar compartilhamento</label>' +
+        '<label class="form-check"><input type="checkbox" id="modalAccountZeroCost"> Confirmei que a conta é gratuita e bloqueia cobrança/recarga</label>' +
+        '</div>' +
+        '</form>');
+      const providerList = id('modalAccountProviderList');
+      providerList.innerHTML = (this.providers ?? []).map(row => '<option value="' + esc(row.name) + '"></option>').join('');
+      this.dialogAction = async () => {
+        const body = {
+          provider: value('modalAccountProvider'),
+          ownerId: value('modalAccountOwnerId'),
+          ownerName: value('modalAccountOwnerName'),
+          ownerEmail: value('modalAccountOwnerEmail') || undefined,
+          accountName: value('modalAccountName'),
+          apiKey: value('modalAccountApiKey') || undefined,
+          visibility: document.querySelector('input[name="modalAccountVisibility"]:checked')?.value ?? 'PRIVATE',
+          priority: Number(value('modalAccountPriority')) || 100,
+          rateLimit: Number(value('modalAccountRateLimit')) || 1,
+          dailyLimit: value('modalAccountDailyLimit') ? Number(value('modalAccountDailyLimit')) : undefined,
+          monthlyLimit: value('modalAccountMonthlyLimit') ? Number(value('modalAccountMonthlyLimit')) : undefined,
+          allowedProjects: list(value('modalAccountProjects'), ',').map(project => project.toLowerCase()),
+          sharingAuthorized: id('modalAccountSharing').checked,
+          zeroCostConfirmed: id('modalAccountZeroCost').checked,
+        };
+        if (!body.apiKey) delete body.apiKey;
+        await this.api('/admin/accounts', { method: 'POST', body });
+        this.toast('Conta de provedor criada');
+        await this.loadAccounts();
+      };
+      id('modalOverlay').showModal();
+      id('modalAccountProvider').focus();
+    };
     id('copyConsumerNewKey').onclick = () => this.handle(async () => {
       await navigator.clipboard.writeText(id('consumerNewKey').value);
       this.toast('Chave copiada');
@@ -344,9 +401,12 @@ class AdminPanel {
     const clientSearchInput = id('clientSearch');
     clientSearchInput.oninput = clientSearchInput.onsearch = clientSearchInput.onchange =
       () => this.renderClients();
-    id('accountForm').onsubmit = event => { event.preventDefault(); void this.handle(() => this.createAccount()); };
-    id('refreshAccounts').onclick = () => void this.handle(() => this.loadAccounts());
-    id('accountsTableBody').onclick = event => {
+    const accountForm = id('accountForm');
+    if (accountForm) accountForm.onsubmit = event => { event.preventDefault(); void this.handle(() => this.createAccount()); };
+    const refreshAccounts = id('refreshAccounts');
+    if (refreshAccounts) refreshAccounts.onclick = () => void this.handle(() => this.loadAccounts());
+    const accountsTableBody = id('accountsTableBody');
+    if (accountsTableBody) {
       const editButton = event.target.closest('button[data-edit]');
       if (editButton) {
         const account = this.accounts.find(row => row.account.id === editButton.dataset.edit);
@@ -378,6 +438,7 @@ class AdminPanel {
         this.toast('Conta revogada');
       });
     };
+    }
     id('providerSearch').oninput = id('providerStatus').onchange = () => this.renderProviders();
     id('quotaSort').onchange = id('quotaStatus').onchange = event => {
       if (event.target.id === 'quotaSort') this.quotaSort = event.target.value;
@@ -1527,6 +1588,7 @@ class AdminPanel {
   /* ---------- Accounts ---------- */
 
   async loadAccounts() {
+    if (!id('accountProviderList')) return;
     const [data, providers] = await Promise.all([
       this.api('/admin/accounts'),
       this.api('/providers').catch(() => ({ providers: [] })),
@@ -1538,6 +1600,7 @@ class AdminPanel {
   }
 
   renderAccounts() {
+    if (!id('accountKpis')) return;
     const active = this.accounts.filter(row => row.status !== 'blocked').length;
     const shared = this.accounts.filter(row => row.account.visibility === 'SHARED').length;
     html('accountKpis', [
