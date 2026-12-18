@@ -924,69 +924,76 @@ async function loadAccount() {
     const account = await api('/api/account');
     status('');
     accountData = account;
-  id('accountTitle').textContent = account.label;
-  id('accountId').textContent = account.id;
-  id('accountSearches').textContent = account.metrics.totalSearches;
-  id('accountProducts').textContent = account.metrics.successfulSearches;
-  id('accountQuota').textContent = account.quota.remaining;
-  id('accountProviders').textContent = account.sharedAvailable;
-  const quotaReset = account.quota.resetAt ? new Date(account.quota.resetAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
-  id('accountQuotaReset').textContent = account.quota.limit == null
-    ? `Sem limite diário · ${account.quota.used ?? 0} utilizadas`
-    : (account.quota.remaining > 0 ? `Renova em ${quotaReset}` : `Cota esgotada · Renova em ${quotaReset}`);
-  renderQuota(account.quota);
-  const project = account.project;
-  accountProject = project;
-  const { metrics, history: searches = [], sources } = account;
-  allSearches = searches;
-  const today = todayKey();
-  const todaySearches = metrics.aggregates?.daily?.find(row => row.date === today)?.searches ?? 0;
-  const successRate = metrics.totalSearches ? Math.round(metrics.successfulSearches / metrics.totalSearches * 100) + '%' : '—';
-  renderDefinitions(id('accountActivity'), [
-    ['Pesquisas hoje', todaySearches], ['Sem resultados', metrics.emptySearches], ['Falhas', metrics.failedSearches],
-    ['Taxa com resultados', successRate], ['Provedores utilizados', Object.keys(metrics.providerBreakdown ?? {}).map(providerLabel).join(', ') || 'Sem registro'],
-    ['Provedores compartilhados operacionais', account.sharedAvailable], ['Provedores próprios ativos', account.personalActive],
-    ['Fontes descobertas', sources?.total ?? 0], ['Fontes válidas', sources?.valid ?? 0], ['Última pesquisa', dateOrEmpty(searches[0]?.timestamp)],
-    ['Última descoberta', dateOrEmpty(sources?.lastDiscovery)], ['Próxima descoberta', project?.nextRun ? localDate(project.nextRun) : 'Manual ou pausada'],
-    ['Latência média', metrics.totalSearches ? Math.round(metrics.averageLatencyMs) + ' ms' : '—'],
-    ['Fallbacks', metrics.fallbacks], ['Custo registrado', account.cost ?? 'Sem valor informado'],
-  ]);
-  if (account.hasKey) {
-    id('accountApiKey').textContent = account.keyHint ?? 'fsh_••••••••';
-    id('accountKeyCreated').textContent = dateOrEmpty(account.keyCreatedAt);
-    id('accountKeyLastUsed').textContent = dateOrEmpty(account.external?.at);
-  } else {
-    id('accountApiKey').textContent = 'Chave não gerada';
-    id('accountKeyCreated').textContent = '—';
-    id('accountKeyLastUsed').textContent = '—';
+    id('accountTitle').textContent = account.label;
+    id('accountId').textContent = account.id;
+    id('accountSearches').textContent = account.metrics.totalSearches;
+    id('accountProducts').textContent = account.metrics.successfulSearches;
+    id('accountQuota').textContent = account.quota.remaining;
+    id('accountProviders').textContent = account.sharedAvailable;
+    const quotaReset = account.quota.resetAt ? new Date(account.quota.resetAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
+    id('accountQuotaReset').textContent = account.quota.limit == null
+      ? `Sem limite diário · ${account.quota.used ?? 0} utilizadas`
+      : (account.quota.remaining > 0 ? `Renova em ${quotaReset}` : `Cota esgotada · Renova em ${quotaReset}`);
+    renderQuota(account.quota);
+    const project = account.project;
+    accountProject = project;
+    const { metrics, history: searches = [], sources } = account;
+    allSearches = searches;
+    const today = todayKey();
+    const todaySearches = metrics.aggregates?.daily?.find(row => row.date === today)?.searches ?? 0;
+    const successRate = metrics.totalSearches ? Math.round(metrics.successfulSearches / metrics.totalSearches * 100) + '%' : '—';
+    renderDefinitions(id('accountActivity'), [
+      ['Pesquisas hoje', todaySearches], ['Sem resultados', metrics.emptySearches], ['Falhas', metrics.failedSearches],
+      ['Taxa com resultados', successRate], ['Provedores utilizados', Object.keys(metrics.providerBreakdown ?? {}).map(providerLabel).join(', ') || 'Sem registro'],
+      ['Provedores compartilhados operacionais', account.sharedAvailable], ['Provedores próprios ativos', account.personalActive],
+      ['Fontes descobertas', sources?.total ?? 0], ['Fontes válidas', sources?.valid ?? 0], ['Última pesquisa', dateOrEmpty(searches[0]?.timestamp)],
+      ['Última descoberta', dateOrEmpty(sources?.lastDiscovery)], ['Próxima descoberta', project?.nextRun ? localDate(project.nextRun) : 'Manual ou pausada'],
+      ['Latência média', metrics.totalSearches ? Math.round(metrics.averageLatencyMs) + ' ms' : '—'],
+      ['Fallbacks', metrics.fallbacks], ['Custo registrado', account.cost ?? 'Sem valor informado'],
+    ]);
+    if (account.hasKey) {
+      id('accountApiKey').textContent = account.keyHint ?? 'fsh_••••••••';
+      id('accountKeyCreated').textContent = dateOrEmpty(account.keyCreatedAt);
+      id('accountKeyLastUsed').textContent = dateOrEmpty(account.external?.at);
+    } else {
+      id('accountApiKey').textContent = 'Chave não gerada';
+      id('accountKeyCreated').textContent = '—';
+      id('accountKeyLastUsed').textContent = '—';
+    }
+    updateKeyHeader(account);
+    renderIssuedKey(account.id);
+    id('accountInfoName').textContent = account.label;
+    id('accountInfoId').textContent = account.id;
+    id('accountInfoAccountStatus').textContent = 'Ativa';
+    id('accountInfoStatus').textContent = !project ? 'Sem projeto de descoberta' : project.paused ? 'Descoberta pausada' : 'Descoberta ativa';
+    id('accountRun').disabled = !project || project.paused;
+    id('connectProjectName').textContent = account.label;
+    await Promise.all([loadProviders(), loadAllSourcesForCharts()]);
+    renderHistory();
+    fillSourcesFilters();
+    fillHistoryProviderOptions();
+    renderDashboardCharts(account);
+    void loadSources();
+    if (!project) return;
+    for (const field of lists) projectForm.elements[field].value = project[field]?.join(', ') ?? '';
+    for (const dimension of Object.keys(dimensions)) {
+      projectForm.elements['weight-' + dimension].value = project.qualityWeights?.[dimension] ?? '';
+    }
+    for (const field of ['sourceTypes', 'topic', 'intervalMinutes', 'monitorMinutes', 'minQuality', 'maxResults', 'webhookUrl']) {
+      projectForm.elements[field].value = field === 'sourceTypes' ? project[field]?.join(', ') ?? '' : project[field] ?? '';
+    }
+    const [seed] = project.seeds;
+    projectForm.elements.seed.value = seed ? seed.type + ' ' + seed.url : '';
+    projectForm.elements.adaptiveSchedule.checked = Boolean(project.adaptiveSchedule);
+    projectForm.elements.paused.checked = Boolean(project.paused);
+    id('projectSchedule').textContent = project.nextRun ? 'Próxima execução ' + localDate(project.nextRun) : 'Execução manual ou pausada';
+  } catch (error) {
+    if (error.message.includes('401') || error.message.includes('Entre na sua conta')) {
+      location.assign('/login');
+    } else {
+      status('Erro ao carregar: ' + error.message);
+    }
   }
-  updateKeyHeader(account);
-  renderIssuedKey(account.id);
-  id('accountInfoName').textContent = account.label;
-  id('accountInfoId').textContent = account.id;
-  id('accountInfoAccountStatus').textContent = 'Ativa';
-  id('accountInfoStatus').textContent = !project ? 'Sem projeto de descoberta' : project.paused ? 'Descoberta pausada' : 'Descoberta ativa';
-  id('accountRun').disabled = !project || project.paused;
-  id('connectProjectName').textContent = account.label;
-  await Promise.all([loadProviders(), loadAllSourcesForCharts()]);
-  renderHistory();
-  fillSourcesFilters();
-  fillHistoryProviderOptions();
-  renderDashboardCharts(account);
-  void loadSources();
-  if (!project) return;
-  for (const field of lists) projectForm.elements[field].value = project[field]?.join(', ') ?? '';
-  for (const dimension of Object.keys(dimensions)) {
-    projectForm.elements['weight-' + dimension].value = project.qualityWeights?.[dimension] ?? '';
-  }
-  for (const field of ['sourceTypes', 'topic', 'intervalMinutes', 'monitorMinutes', 'minQuality', 'maxResults', 'webhookUrl']) {
-    projectForm.elements[field].value = field === 'sourceTypes' ? project[field]?.join(', ') ?? '' : project[field] ?? '';
-  }
-  const [seed] = project.seeds;
-  projectForm.elements.seed.value = seed ? seed.type + ' ' + seed.url : '';
-  projectForm.elements.adaptiveSchedule.checked = Boolean(project.adaptiveSchedule);
-  projectForm.elements.paused.checked = Boolean(project.paused);
-  id('projectSchedule').textContent = project.nextRun ? 'Próxima execução ' + localDate(project.nextRun) : 'Execução manual ou pausada';
 }
 
 async function loadAllSourcesForCharts() {
