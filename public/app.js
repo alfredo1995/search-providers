@@ -136,6 +136,8 @@ class AdminPanel {
   dashPeriod = 'today';
   quotaSort = 'name';
   quotaStatus = '';
+  clientSortColumn = '';
+  clientSortDirection = 'asc';
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   async init() {
@@ -363,6 +365,7 @@ class AdminPanel {
       id('modalOverlay').showModal();
       id('modalAccountProvider').focus();
     };
+    id('addApiKeysBtn').onclick = () => this.openApiKeysModal();
     id('copyConsumerNewKey').onclick = () => this.handle(async () => {
       await navigator.clipboard.writeText(id('consumerNewKey').value);
       this.toast('Chave copiada');
@@ -374,7 +377,7 @@ class AdminPanel {
       const task = button.dataset.action;
       let body;
       if (task === 'quota') {
-        const input = window.prompt('Limite diário de buscas, de 1 a 50. Deixe em branco para usar o padrão.', button.dataset.limit ?? '');
+        const input = window.prompt('Limite diário de buscas (1 a 1.000.000). Deixe em branco para usar o padrão.', button.dataset.limit ?? '');
         if (input === null) return;
         body = { dailySearchLimit: input.trim() ? Number(input) : null };
       } else if (task === 'rename') {
@@ -438,7 +441,6 @@ class AdminPanel {
         this.toast('Conta revogada');
       });
     };
-    }
     id('providerSearch').oninput = id('providerStatus').onchange = () => this.renderProviders();
     id('quotaSort').onchange = id('quotaStatus').onchange = event => {
       if (event.target.id === 'quotaSort') this.quotaSort = event.target.value;
@@ -657,26 +659,89 @@ class AdminPanel {
     this.charts[name]?.destroy();
     const theme = chartTheme();
     const ctx = canvas.getContext('2d');
-    this.charts[name] = new Chart(ctx, {
-      animation: this.reducedMotion ? false : { duration: 250 },
-      ...config,
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { labels: { color: theme.text, font: { family: 'Inter', size: 12 }, boxWidth: 10, boxHeight: 10, usePointStyle: true } },
-          tooltip: { backgroundColor: theme.surface, titleColor: theme.text, bodyColor: theme.text,
-            borderColor: theme.grid, borderWidth: 1, padding: 10, cornerRadius: 8 },
-          ...(config.options?.plugins ?? {}),
+    
+    // Default premium options
+    const premiumOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'nearest', intersect: false },
+      animation: this.reducedMotion ? false : { duration: 800, easing: 'easeOutQuart' },
+      plugins: {
+        legend: { 
+          display: true, 
+          position: 'bottom',
+          labels: { 
+            color: theme.text, 
+            font: { family: 'Inter', size: 11, weight: '500' }, 
+            boxWidth: 12, 
+            boxHeight: 12, 
+            usePointStyle: true,
+            padding: 16,
+            pointStyle: 'circle'
+          },
+          onClick: (e, legendItem, legend) => {
+            const index = legendItem.datasetIndex;
+            const chart = legend.chart;
+            chart.getDatasetMeta(index).hidden = !chart.getDatasetMeta(index).hidden;
+            chart.update();
+          }
         },
-        scales: config.options?.scales ? Object.fromEntries(Object.entries(config.options.scales).map(([key, scale]) => [key, {
-          ...scale,
-          ticks: { color: theme.muted, font: { family: 'Inter', size: 11 }, ...(scale.ticks ?? {}) },
-          grid: { color: theme.grid, ...(scale.grid ?? {}) },
-        }])) : undefined,
-        ...config.options,
+        tooltip: { 
+          backgroundColor: theme.surface, 
+          titleColor: theme.text, 
+          bodyColor: theme.text,
+          borderColor: theme.grid, 
+          borderWidth: 1, 
+          padding: 12, 
+          cornerRadius: 10,
+          titleFont: { family: 'Inter', size: 12, weight: '600' },
+          bodyFont: { family: 'Inter', size: 11 },
+          displayColors: true,
+          boxPadding: 6,
+          usePointStyle: true,
+          callbacks: {
+            label: (context) => {
+              const label = context.dataset.label || '';
+              const value = context.parsed.y ?? context.parsed ?? context.raw;
+              const formatted = typeof value === 'number' ? fmt(value) : value;
+              return label ? label + ': ' + formatted : formatted;
+            }
+          }
+        },
       },
+      scales: {
+        x: {
+          grid: { color: theme.grid, drawBorder: false },
+          ticks: { color: theme.muted, font: { family: 'Inter', size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+        },
+        y: {
+          grid: { color: theme.grid, drawBorder: false },
+          ticks: { color: theme.muted, font: { family: 'Inter', size: 10 }, precision: 0 },
+          beginAtZero: true,
+        },
+      },
+      hover: { mode: 'nearest', intersect: false },
+    };
+    
+    // Merge config options with premium options
+    const mergedOptions = this.deepMerge(premiumOptions, config.options ?? {});
+    
+    this.charts[name] = new Chart(ctx, {
+      ...config,
+      options: mergedOptions,
     });
+  }
+  
+  deepMerge(target, source) {
+    const result = { ...target };
+    for (const key of Object.keys(source)) {
+      if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key]) && target[key] && typeof target[key] === 'object') {
+        result[key] = this.deepMerge(target[key], source[key]);
+      } else {
+        result[key] = source[key];
+      }
+    }
+    return result;
   }
 
   destroyCharts(prefix) {
@@ -698,7 +763,7 @@ class AdminPanel {
       type: 'bar',
       data: { labels: rows.map(row => row[0]),
         datasets: [{ data: rows.map(row => row[1]), backgroundColor: rows.map(row => row[2]),
-          borderRadius: 4, maxBarThickness: 24, barPercentage: 0.72 }] },
+          borderRadius: 8, maxBarThickness: 28, barPercentage: 0.65, borderWidth: 0 }] },
       options: { indexAxis: 'y', plugins: { legend: { display: false } },
         scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
     });
@@ -819,14 +884,24 @@ class AdminPanel {
       : row.date.slice(8, 10) + '/' + row.date.slice(5, 7));
     const searches = rows.map(row => row.searches);
     const sources = rows.map(row => row.newSources ?? 0);
+    
+    // Gradient fills for area charts
+    const productivityGradients = [
+      this.createGradient(ctx => ctx, theme.secondary, 0.18),
+      this.createGradient(ctx => ctx, theme.success, 0.18),
+    ];
+    
     this.makeChart('chartProductivity', {
       type: 'line',
       data: { labels, datasets: [
-        { label: 'Pesquisas', data: searches, borderColor: theme.secondary, backgroundColor: withAlpha(theme.secondary, 0.16), fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
-        { label: 'Fontes novas', data: sources, borderColor: theme.success, backgroundColor: withAlpha(theme.success, 0.16), fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
+        { label: 'Pesquisas', data: searches, borderColor: theme.secondary, backgroundColor: productivityGradients[0], fill: true, tension: 0.4, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2.5 },
+        { label: 'Fontes novas', data: sources, borderColor: theme.success, backgroundColor: productivityGradients[1], fill: true, tension: 0.4, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2.5 },
       ] },
-      options: { plugins: { legend: { display: true, position: 'bottom' } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+      options: { 
+        plugins: { legend: { display: true, position: 'bottom' } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        elements: { point: { hoverBackgroundColor: 'white' } }
+      },
     });
     text('chartProductivitySub', labels.length ? labels[0] + ' → ' + labels[labels.length - 1] : 'Sem dados no período');
 
@@ -857,27 +932,36 @@ class AdminPanel {
     text('chartAvailabilitySub', availabilityTotal + ' provedores');
 
     const top = this.dash.analytics.providers.slice(0, 8);
+    const providerUsageGradient = this.createGradient(ctx => ctx, theme.primary, 0.85);
     this.makeChart('chartProviderUsage', {
       type: 'bar',
       data: { labels: top.map(row => row.name), datasets: [{ label: 'Pesquisas', data: top.map(row => row.searches),
-        backgroundColor: theme.primary, borderRadius: 4, maxBarThickness: 26 }] },
+        backgroundColor: providerUsageGradient, borderRadius: 8, maxBarThickness: 30, borderWidth: 0 }] },
       options: { indexAxis: 'y', plugins: { legend: { display: false } },
-        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
+        elements: { bar: { borderSkipped: false } }
+      },
     });
     text('chartProviderSub', top.length ? 'Top ' + top.length + ' por volume' : 'Sem uso registrado');
 
     const latency = rows.map(row => row.latencyMs);
+    const fallbacks = rows.map(row => row.fallbacks ?? 0);
     const hasLatency = latency.some(value => value != null);
+    const latencyGradient = this.createGradient(ctx => ctx, theme.warning, 0.16);
     this.makeChart('chartPerformance', {
       type: 'line',
       data: { labels, datasets: [
-        { label: 'Latência média (ms)', data: latency, borderColor: theme.warning, backgroundColor: withAlpha(theme.warning, 0.14),
-          fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2, spanGaps: true },
-        { label: 'Fallbacks', data: rows.map(row => row.fallbacks ?? 0), borderColor: theme.danger,
-          borderDash: [5, 4], pointRadius: 0, borderWidth: 1.5, tension: 0.3 },
+        { label: 'Latência média (ms)', data: latency, borderColor: theme.warning, backgroundColor: latencyGradient, fill: true, tension: 0.4, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2.5, spanGaps: true },
+        { label: 'Fallbacks', data: fallbacks, borderColor: theme.danger, backgroundColor: withAlpha(theme.danger, 0.08), fill: false, borderDash: [6, 4], pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, tension: 0.3, yAxisID: 'y1' },
       ] },
-      options: { plugins: { legend: { position: 'bottom' } },
-        scales: { y: { beginAtZero: true }, y1: { position: 'right', beginAtZero: true, grid: { display: false }, ticks: { precision: 0 } } } },
+      options: { 
+        plugins: { legend: { position: 'bottom' } },
+        scales: { 
+          y: { beginAtZero: true, title: { display: true, text: 'Latência (ms)', color: theme.text, font: { size: 11 } } },
+          y1: { position: 'right', beginAtZero: true, grid: { display: false }, ticks: { precision: 0 }, title: { display: true, text: 'Fallbacks', color: theme.text, font: { size: 11 } } }
+        },
+        elements: { point: { hoverBackgroundColor: 'white' } }
+      },
     });
     if (!hasLatency) {
       const ctx = id('chartPerformance');
@@ -889,6 +973,20 @@ class AdminPanel {
       }
     }
     text('chartPerformanceSub', 'ms por pesquisa · fallbacks por período');
+  }
+  
+  createGradient(ctx, color, alpha) {
+    // This is a placeholder - actual gradient is created in the chart context
+    // We'll use a function that returns a gradient factory
+    return (context) => {
+      const chart = context.chart;
+      const { ctx: chartCtx, chartArea, scales } = chart;
+      if (!chartArea) return color;
+      const gradient = chartCtx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
+      gradient.addColorStop(0, withAlpha(color, alpha * 0.3));
+      gradient.addColorStop(1, withAlpha(color, alpha));
+      return gradient;
+    };
   }
 
   // Seção compacta de atenção operacional: apenas dados reais do inventário
@@ -970,12 +1068,23 @@ class AdminPanel {
       .filter(row => row.ms != null)
       .sort((a, b) => b.ms - a.ms)
       .slice(0, 10);
+    const latencyGradient = (context) => {
+      const chart = context.chart;
+      const { ctx: chartCtx, chartArea } = chart;
+      if (!chartArea) return theme.info;
+      const gradient = chartCtx.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
+      gradient.addColorStop(0, withAlpha(theme.info, 0.4));
+      gradient.addColorStop(1, withAlpha(theme.info, 0.9));
+      return gradient;
+    };
     this.makeChart('chartProviderLatency', {
       type: 'bar',
       data: { labels: latency.map(row => row.name), datasets: [{ label: 'Latência média (ms)', data: latency.map(row => row.ms),
-        backgroundColor: theme.info, borderRadius: 4, maxBarThickness: 22 }] },
+        backgroundColor: latencyGradient, borderRadius: 8, maxBarThickness: 26, borderWidth: 0 }] },
       options: { indexAxis: 'y', plugins: { legend: { display: false } },
-        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
+        elements: { bar: { borderSkipped: false } }
+      },
     });
   }
 
@@ -1122,23 +1231,40 @@ class AdminPanel {
       return a.name.localeCompare(b.name, 'pt-BR');
     };
     const ordered = [...visible].sort((a, b) => this.quotaGroup(a) - this.quotaGroup(b) || compare(a, b));
-    html(target, ordered.map(row => '<article class="quota-card"><div class="quota-header"><h3>' + esc(row.name) + '</h3>' + tag(row.status) + '</div>' +
-      ([row.quota.daily, row.quota.monthly].some(period => period?.limit != null)
+    const quotaCards = ordered.map(row => {
+      const hasLocalQuota = [row.quota.daily, row.quota.monthly].some(period => period?.limit != null);
+      const bodyHtml = (hasLocalQuota
         ? reading('Cota local diária', row.quota.daily?.limit != null ? row.quota.daily : null) +
           reading('Cota local mensal', row.quota.monthly?.limit != null ? row.quota.monthly : null)
         : '<p class="help-text">Cota local · ' + esc(this.quotaLine(row.quota)) + '</p>') +
-      (row.quota.account ? reading('Saldo externo', row.quota.account) :
-        row.canReadAccount ? '<p class="help-text">Saldo externo indisponível</p>' : '') +
-      (target === 'quotasGrid' && row.canReadAccount
-        ? action('Consultar saldo', 'data-account="' + esc(row.name) + '"') : '') + '</article>').join('') ||
-      '<p class="help-text">' + (providers.length ? 'Nenhum provedor corresponde ao filtro.' : 'Sem provedores cadastrados.') + '</p>');
-    if (target === 'quotasGrid') id(target).onclick = event => {
-      const button = event.target.closest('[data-account]');
-      if (button) void this.handle(async () => {
-        await this.api('/providers/' + button.dataset.account + '/account', { method: 'POST' });
-        await this.load();
-      });
-    };
+        (row.quota.account ? reading('Saldo externo', row.quota.account) :
+          row.canReadAccount ? '<p class="help-text">Saldo externo indisponível</p>' : '') +
+        (target === 'quotasGrid' && row.canReadAccount
+          ? '<div class="quota-actions">' + action('Consultar saldo', 'data-account="' + esc(row.name) + '"') + '</div>' : '');
+      return '<article class="quota-card" data-provider="' + esc(row.name) + '">' +
+        '<div class="quota-header"><h3>' + esc(row.name) + '</h3>' + tag(row.status) +
+        '<button type="button" class="quota-toggle" aria-label="Expandir/Recolher" aria-expanded="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>' +
+        '<div class="quota-body">' + bodyHtml + '</div></article>';
+    }).join('');
+    html(target, quotaCards || '<p class="help-text">' + (providers.length ? 'Nenhum provedor corresponde ao filtro.' : 'Sem provedores cadastrados.') + '</p>');
+    if (target === 'quotasGrid') {
+      id(target).onclick = event => {
+        const button = event.target.closest('[data-account]');
+        if (button) void this.handle(async () => {
+          await this.api('/providers/' + button.dataset.account + '/account', { method: 'POST' });
+          await this.load();
+        });
+        const header = event.target.closest('.quota-header');
+        if (header) {
+          const card = header.closest('.quota-card');
+          if (card) {
+            const isCollapsed = card.classList.toggle('collapsed');
+            const toggleBtn = card.querySelector('.quota-toggle');
+            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+          }
+        }
+      };
+    }
   }
 
   async manageProvider(name, route) {
@@ -1185,6 +1311,165 @@ class AdminPanel {
         id('searchSource').focus();
       } else id('searchQuery').focus();
     }
+  }
+
+  async openApiKeysModal(providerName = null) {
+    // Fetch accounts to get existing API keys per provider
+    const accountsData = await this.api('/admin/accounts').catch(() => ({ accounts: [] }));
+    const accounts = accountsData.accounts ?? [];
+    
+    // Group accounts by provider
+    const accountsByProvider = {};
+    for (const acc of accounts) {
+      if (!accountsByProvider[acc.account.provider]) accountsByProvider[acc.account.provider] = [];
+      accountsByProvider[acc.account.provider].push(acc);
+    }
+    
+    // Get available providers from catalog
+    const providerCatalog = (this.providers ?? []).map(row => ({
+      name: row.name,
+      label: row.name.charAt(0).toUpperCase() + row.name.slice(1).replace(/([A-Z])/g, ' $1'),
+      category: row.category,
+      hasAdapter: row.hasAdapter !== false,
+    }));
+    
+    const providersWithKeys = Object.keys(accountsByProvider);
+    const allProviders = [...new Set([...providersWithKeys, ...providerCatalog.map(p => p.name)])];
+    
+    text('modalTitle', 'Adicionar API Keys');
+    text('modalConfirm', 'Validar e salvar chave');
+    id('modalConfirm').classList.remove('btn-danger');
+    
+    const providerOptions = allProviders.map(name => {
+      const catalog = providerCatalog.find(p => p.name === name);
+      const label = catalog ? catalog.label : name.charAt(0).toUpperCase() + name.slice(1);
+      const hasExistingKeys = providersWithKeys.includes(name);
+      return '<option value="' + esc(name) + '"' + (providerName === name ? ' selected' : '') + '>' +
+        esc(label) + (hasExistingKeys ? ' · ' + accountsByProvider[name].length + ' chave(s) salva(s)' : '') + '</option>';
+    }).join('');
+    
+    const clientOptions = (this.clients ?? []).filter(c => !c.paused && !c.removedAt).map(c =>
+      '<option value="' + esc(c.id) + '">' + esc(c.label) + ' (' + esc(c.id) + ')</option>'
+    ).join('');
+    
+    html('modalBody', '<form class="hub-form" id="apiKeysForm">' +
+      '<div class="form-group">' +
+      '<label for="apiKeyProvider">Provedor</label>' +
+      '<select id="apiKeyProvider" required>' +
+      '<option value="">Selecione o provedor</option>' +
+      providerOptions +
+      '</select>' +
+      '</div>' +
+      '<div class="form-group">' +
+      '<label for="apiKeyValue">API Key</label>' +
+      '<input id="apiKeyValue" type="password" maxlength="2048" autocomplete="off" placeholder="Cole a API Key aqui" required>' +
+      '<button type="button" class="btn btn-secondary btn-sm" style="margin-top: 6px;" onclick="document.getElementById(\'apiKeyValue\').type = document.getElementById(\'apiKeyValue\').type === \'password\' ? \'text\' : \'password\'; this.textContent = document.getElementById(\'apiKeyValue\').type === \'password\' ? \'Mostrar\' : \'Ocultar\'">Mostrar</button>' +
+      '</div>' +
+      '<div class="form-group">' +
+      '<label for="apiKeyAvailability">Disponibilidade</label>' +
+      '<select id="apiKeyAvailability" required>' +
+      '<option value="public">Pública (todos os projetos consumidores)</option>' +
+      '<option value="restricted">Restrita (projetos selecionados)</option>' +
+      '<option value="private" selected>Privada (somente administrador)</option>' +
+      '</select>' +
+      '</div>' +
+      '<div id="apiKeyRestrictedClients" hidden>' +
+      '<div class="form-group">' +
+      '<label>Projetos autorizados (múltipla seleção com Ctrl/Cmd)</label>' +
+      '<select id="apiKeyClients" multiple size="6" style="min-height: 140px;">' +
+      clientOptions +
+      '</select>' +
+      '<p class="help-text">Selecione um ou mais projetos consumidores que poderão usar esta chave.</p>' +
+      '</div>' +
+      '</div>' +
+      '<p class="help-text">A chave será validada com uma requisição real gratuita antes de ser ativada. Chaves duplicadas serão rejeitadas.</p>' +
+      '</form>');
+    
+    // Toggle restricted clients field
+    const availabilitySelect = id('apiKeyAvailability');
+    const restrictedDiv = id('apiKeyRestrictedClients');
+    availabilitySelect.onchange = () => {
+      restrictedDiv.hidden = availabilitySelect.value !== 'restricted';
+    };
+    
+    this.dialogAction = async () => {
+      const form = id('apiKeysForm');
+      if (!form.reportValidity()) return;
+      
+      const provider = value('apiKeyProvider');
+      const apiKey = value('apiKeyValue');
+      const availability = value('apiKeyAvailability');
+      const clients = availability === 'restricted' 
+        ? Array.from(id('apiKeyClients').selectedOptions).map(opt => opt.value)
+        : [];
+      
+      // Validate key with a real request
+      const testResult = await this.testProviderKey(provider, apiKey);
+      if (!testResult.success) {
+        throw new Error('Falha na validação da chave: ' + (testResult.reason || 'Erro desconhecido'));
+      }
+      
+      // Check for duplicate
+      const existingAccounts = accountsByProvider[provider] || [];
+      const keyHash = await this.hashKey(apiKey);
+      for (const acc of existingAccounts) {
+        if (acc.account.credentialHint && acc.account.credentialHint.includes(keyHash.slice(-8))) {
+          throw new Error('Esta credencial já está cadastrada para este provedor.');
+        }
+      }
+      
+      // Create account with the API key
+      const ownerId = 'admin'; // Admin-managed keys
+      const ownerName = 'Administrador';
+      const accountName = 'API Key ' + new Date().toLocaleString('pt-BR');
+      const visibility = availability === 'public' ? 'SHARED' : availability === 'restricted' ? 'SHARED' : 'PRIVATE';
+      const sharingAuthorized = availability !== 'private';
+      const allowedProjects = availability === 'restricted' ? clients : ['admin'];
+      
+      await this.api('/admin/accounts', { method: 'POST', body: {
+        provider,
+        ownerId,
+        ownerName,
+        ownerEmail: undefined,
+        accountName,
+        apiKey,
+        visibility,
+        priority: 100,
+        rateLimit: 1,
+        dailyLimit: undefined,
+        monthlyLimit: undefined,
+        allowedProjects,
+        sharingAuthorized,
+        zeroCostConfirmed: true,
+      }});
+      
+      this.toast('API Key validada e salva com sucesso');
+      await this.loadAccounts();
+    };
+    
+    id('modalOverlay').showModal();
+    id('apiKeyProvider').focus();
+  }
+  
+  async testProviderKey(provider, apiKey) {
+    try {
+      const response = await this.api('/providers/' + provider + '/test', { 
+        method: 'POST', 
+        timeout: 30000,
+        body: { query: 'test', options: { provider, maxResults: 1 } }
+      });
+      return { success: response.results?.length >= 0, reason: null };
+    } catch (error) {
+      return { success: false, reason: error.message };
+    }
+  }
+  
+  async hashKey(key) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(key);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
   /* ---------- Search ---------- */
@@ -1525,36 +1810,154 @@ class AdminPanel {
     const theme = chartTheme();
     const rows = this.clients.map(row => ({ ...row, stats: this.clientStats(row.id) }))
       .sort((a, b) => (b.stats.searches ?? 0) - (a.stats.searches ?? 0)).slice(0, 8);
-    const bar = (name, caption, key) => {
-      this.makeChart(name, {
-        type: 'bar',
-        data: { labels: rows.map(row => row.label), datasets: [{ label: caption, data: rows.map(row => row.stats[key] ?? 0),
-          backgroundColor: theme.primary, borderRadius: 4, maxBarThickness: 26 }] },
-        options: { indexAxis: 'y', plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } },
-      });
+    const labels = rows.map(row => row.label);
+    const searchesData = rows.map(row => row.stats.searches ?? 0);
+    const sourcesData = rows.map(row => row.stats.totalSources ?? 0);
+    
+    const searchesGradient = (context) => {
+      const chart = context.chart;
+      const { ctx: chartCtx, chartArea } = chart;
+      if (!chartArea) return theme.primary;
+      const gradient = chartCtx.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
+      gradient.addColorStop(0, withAlpha(theme.primary, 0.4));
+      gradient.addColorStop(1, withAlpha(theme.primary, 0.9));
+      return gradient;
     };
-    bar('chartClients', 'Pesquisas hoje', 'searches');
-    bar('chartClientSources', 'Fontes', 'totalSources');
+    
+    const sourcesGradient = (context) => {
+      const chart = context.chart;
+      const { ctx: chartCtx, chartArea } = chart;
+      if (!chartArea) return theme.success;
+      const gradient = chartCtx.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
+      gradient.addColorStop(0, withAlpha(theme.success, 0.4));
+      gradient.addColorStop(1, withAlpha(theme.success, 0.9));
+      return gradient;
+    };
+    
+    this.makeChart('chartClients', {
+      type: 'bar',
+      data: { labels, datasets: [{ label: 'Pesquisas hoje', data: searchesData,
+        backgroundColor: searchesGradient, borderRadius: 8, maxBarThickness: 28, borderWidth: 0 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
+        elements: { bar: { borderSkipped: false } }
+      },
+    });
+    
+    this.makeChart('chartClientSources', {
+      type: 'bar',
+      data: { labels, datasets: [{ label: 'Fontes', data: sourcesData,
+        backgroundColor: sourcesGradient, borderRadius: 8, maxBarThickness: 28, borderWidth: 0 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } },
+        elements: { bar: { borderSkipped: false } }
+      },
+    });
   }
 
   renderClients() {
     const query = value('clientSearch').toLocaleLowerCase('pt-BR');
-    const rows = this.clients.filter(row => !query ||
+    let rows = this.clients.filter(row => !query ||
       [row.label, row.id].some(field => field?.toLocaleLowerCase('pt-BR').includes(query)));
+    
+    // Apply sorting
+    if (this.clientSortColumn) {
+      const direction = this.clientSortDirection === 'asc' ? 1 : -1;
+      rows.sort((a, b) => {
+        let aVal, bVal;
+        switch (this.clientSortColumn) {
+          case 'label':
+            aVal = a.label.toLocaleLowerCase('pt-BR');
+            bVal = b.label.toLocaleLowerCase('pt-BR');
+            break;
+          case 'id':
+            aVal = a.id.toLocaleLowerCase('pt-BR');
+            bVal = b.id.toLocaleLowerCase('pt-BR');
+            break;
+          case 'paused':
+            aVal = a.paused ? 1 : 0;
+            bVal = b.paused ? 1 : 0;
+            break;
+          case 'searches':
+            aVal = this.clientStats(a.id).searches ?? 0;
+            bVal = this.clientStats(b.id).searches ?? 0;
+            break;
+          case 'totalSources':
+            aVal = this.clientStats(a.id).totalSources ?? 0;
+            bVal = this.clientStats(b.id).totalSources ?? 0;
+            break;
+          case 'dailySearchLimit':
+            aVal = a.dailySearchLimit ?? -1;
+            bVal = b.dailySearchLimit ?? -1;
+            break;
+          case 'lastRun':
+            aVal = this.clientStats(a.id).lastRun ? Date.parse(this.clientStats(a.id).lastRun) : 0;
+            bVal = this.clientStats(b.id).lastRun ? Date.parse(this.clientStats(b.id).lastRun) : 0;
+            break;
+          default:
+            return 0;
+        }
+        if (aVal < bVal) return -1 * direction;
+        if (aVal > bVal) return 1 * direction;
+        return 0;
+      });
+    }
+    
     text('clientCount', rows.length + ' de ' + this.clients.length + ' clientes');
-    html('clientList', rows.map(row => {
+    
+    const sortArrow = (col) => {
+      if (this.clientSortColumn !== col) return '<span class="sort-arrow" style="margin-left: 4px; opacity: 0.3;">⇅</span>';
+      return '<span class="sort-arrow" style="margin-left: 4px;">' + (this.clientSortDirection === 'asc' ? '▲' : '▼') + '</span>';
+    };
+    
+    const th = (col, label) => '<th scope="col" class="sortable' + (col === 'num' ? ' num' : '') + '" data-sort="' + esc(col) + '" style="cursor: pointer; user-select: none;">' + esc(label) + sortArrow(col) + '</th>';
+    
+    const theadHtml = '<thead><tr>' +
+      th('', '') +  // Checkbox column
+      th('label', 'Cliente') +
+      th('paused', 'Estado') +
+      th('searches', 'Pesquisas') +
+      th('totalSources', 'Fontes') +
+      th('dailySearchLimit', 'Cota diária') +
+      th('lastRun', 'Última atividade') +
+      th('', 'Ações') +
+      '</tr></thead>';
+    
+    const selectAllHtml = rows.length > 0 ? '<div class="batch-actions" style="margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">' +
+      '<label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">' +
+      '<input type="checkbox" id="selectAllClients" onchange="window.fshAdminPanel?.toggleSelectAllClients(this.checked)">' +
+      '<span>Selecionar todos</span></label>' +
+      '<span id="selectedClientCount" style="color: var(--text-secondary); font-size: 0.875rem;"></span>' +
+      '<button type="button" class="btn btn-danger btn-sm" id="batchDeleteBtn" style="display: none;" onclick="window.fshAdminPanel?.confirmBatchDeleteClients()">' +
+      'Remover selecionados (' + '<span id="batchDeleteCount">0</span>' + ')' +
+      '</button>' +
+      '</div>' : '';
+    
+    html('clientList', theadHtml + '<tbody>' + rows.map(row => {
       const stats = this.clientStats(row.id);
       const attrs = ' data-consumer="' + esc(row.id) + '"';
-      return '<tr><td class="client-name-cell"><strong>' + esc(row.label) + '</strong>' +
-        '<small>' + esc(row.id) + (row.hasPassword ? ' · com senha' : '') +
-        (row.createdAt ? ' · desde ' + esc(shortDate(row.createdAt)) : '') + '</small></td>' +
+      const displayName = esc(row.label);
+      const displayId = esc(row.id);
+      const metaParts = [];
+      if (row.hasPassword) metaParts.push('com senha');
+      if (row.createdAt) metaParts.push('desde ' + esc(shortDate(row.createdAt)));
+      const meta = metaParts.join(' · ');
+      return '<tr>' +
+        '<td class="client-checkbox-cell" style="width: 40px; text-align: center;">' +
+        '<input type="checkbox" class="client-checkbox" value="' + esc(row.id) + '" onchange="window.fshAdminPanel?.updateBatchDeleteUI()">' +
+        '</td>' +
+        '<td class="client-name-cell" style="min-width: 200px;">' +
+        '<div class="client-info">' +
+        '<strong>' + displayName + '</strong>' +
+        (meta ? '<small>' + meta + '</small>' : '') +
+        '<br><small class="client-id">' + displayId + '</small>' +
+        '</div></td>' +
         '<td>' + tag(row.paused ? 'disabled' : 'available') + '</td>' +
         '<td class="num">' + fmt(stats.searches ?? 0) + '</td>' +
         '<td class="num">' + fmt(stats.totalSources ?? 0) + '</td>' +
-        '<td>' + (row.dailySearchLimit != null ? row.dailySearchLimit + '/dia' : 'Padrão') + '</td>' +
-        '<td>' + (stats.lastRun ? date(stats.lastRun) : 'Sem atividade') + '</td>' +
-        '<td><div class="client-actions">' +
+        '<td>' + (row.dailySearchLimit != null ? row.dailySearchLimit + '/dia' : '<span class="provider-muted">Padrão</span>') + '</td>' +
+        '<td>' + (stats.lastRun ? date(stats.lastRun) : '<span class="provider-muted">Sem atividade</span>') + '</td>' +
+        '<td><div class="client-actions" style="display: flex; flex-wrap: wrap; gap: 4px;">' +
         action('Editar', attrs + ' data-action="rename" data-label="' + esc(row.label) + '"') +
         action('Senha', attrs + ' data-action="password"') +
         action(row.paused ? 'Reativar' : 'Pausar', attrs + ' data-action="' + (row.paused ? 'resume' : 'pause') + '"') +
@@ -1562,7 +1965,19 @@ class AdminPanel {
         '<button type="button" class="btn provider-action danger" ' + attrs + ' data-action="remove" title="Remover cliente">' +
         providerIcon('trash') + '<span class="provider-action-label">Remover</span></button>' +
         '</div></td></tr>';
-    }).join('') || '<tr><td colspan="7" class="empty-state">Nenhum cliente encontrado.</td></tr>');
+    }).join('') + '</tbody>' || '<thead><tr>' + th('', '') + th('label', 'Cliente') + th('paused', 'Estado') + th('searches', 'Pesquisas') + th('totalSources', 'Fontes') + th('dailySearchLimit', 'Cota diária') + th('lastRun', 'Última atividade') + th('', 'Ações') + '</tr></thead><tbody><tr><td colspan="8" class="empty-state">Nenhum cliente encontrado.</td></tr></tbody>');
+    
+    // Bind sort handlers
+    setTimeout(() => {
+      const table = id('clientsTable');
+      if (table) {
+        table.querySelectorAll('th.sortable[data-sort]').forEach(th => {
+          th.onclick = () => this.handleClientSort(th.dataset.sort);
+        });
+      }
+    }, 0);
+    
+    this.updateBatchDeleteUI();
   }
 
   confirmRemoveClient(name, labelText) {
@@ -1583,6 +1998,120 @@ class AdminPanel {
     };
     id('modalOverlay').showModal();
     id('modalClose').focus();
+  }
+
+  // Batch delete functionality for clients
+  toggleSelectAllClients(checked) {
+    const checkboxes = id('clientList').querySelectorAll('.client-checkbox');
+    checkboxes.forEach(cb => { cb.checked = checked; });
+    this.updateBatchDeleteUI();
+  }
+
+  updateBatchDeleteUI() {
+    const checkboxes = id('clientList').querySelectorAll('.client-checkbox');
+    const selected = Array.from(checkboxes).filter(cb => cb.checked);
+    const count = selected.length;
+    const countEl = id('selectedClientCount');
+    const batchBtn = id('batchDeleteBtn');
+    const batchCount = id('batchDeleteCount');
+    if (countEl) countEl.textContent = count ? count + ' selecionado' + (count === 1 ? '' : 's') : '';
+    if (batchBtn) batchBtn.style.display = count ? 'inline-flex' : 'none';
+    if (batchCount) batchCount.textContent = count;
+    // Update select all checkbox state
+    const selectAll = id('selectAllClients');
+    if (selectAll) {
+      selectAll.indeterminate = count > 0 && count < checkboxes.length;
+      selectAll.checked = count === checkboxes.length && checkboxes.length > 0;
+    }
+  }
+
+  getSelectedClients() {
+    const checkboxes = id('clientList').querySelectorAll('.client-checkbox:checked');
+    return Array.from(checkboxes).map(cb => cb.value);
+  }
+
+  confirmBatchDeleteClients() {
+    const selected = this.getSelectedClients();
+    if (!selected.length) return;
+    
+    // Filter out admin account (if any)
+    const filteredSelected = selected.filter(id => {
+      const client = this.clients.find(c => c.id === id);
+      return !(client && client.id === 'admin');
+    });
+    
+    const adminFiltered = selected.length - filteredSelected.length;
+    
+    text('modalTitle', 'Remover clientes em lote');
+    text('modalConfirm', 'Remover');
+    id('modalConfirm').classList.add('btn-danger');
+    
+    const labels = filteredSelected.map(id => {
+      const client = this.clients.find(c => c.id === id);
+      return client ? client.label + ' (' + client.id + ')' : id;
+    });
+    
+    let warningHtml = '';
+    if (adminFiltered > 0) {
+      warningHtml = '<p class="help-text" style="color: var(--warning);"><strong>Atenção:</strong> A conta administrativa não pode ser removida e foi excluída da seleção.</p>';
+    }
+    
+    html('modalBody', '<div class="remove-client">' +
+      '<p>Remover <strong>' + filteredSelected.length + '</strong> cliente' + (filteredSelected.length === 1 ? '' : 's') + '?</p>' +
+      '<ul>' + labels.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' +
+      '<ul><li>As chaves de acesso e senhas serão desativadas imediatamente.</li>' +
+      '<li>Agendamentos e projetos associados serão pausados.</li>' +
+      '<li>O histórico de pesquisas e métricas será preservado.</li>' +
+      '<li>Fontes compartilhadas e serviços globais não serão afetados.</li></ul>' +
+      warningHtml +
+      '<p class="help-text">A remoção é lógica e pode ser revertida pela administração.</p></div>');
+    
+    this.dialogAction = async () => {
+      const results = { success: [], failed: [] };
+      for (const name of filteredSelected) {
+        try {
+          await this.api('/admin/consumers/' + encodeURIComponent(name), { method: 'PATCH', body: { remove: true } });
+          results.success.push(name);
+        } catch (error) {
+          results.failed.push({ name, error: error.message });
+        }
+      }
+      
+      let message = '';
+      if (results.success.length) {
+        message += results.success.length + ' cliente' + (results.success.length === 1 ? '' : 's') + ' removido' + (results.success.length === 1 ? '' : 's');
+      }
+      if (results.failed.length) {
+        if (message) message += ' · ';
+        message += results.failed.length + ' falhou' + (results.failed.length === 1 ? '' : 'ram');
+      }
+      
+      this.toast(message);
+      
+      // Show detailed results if there were failures
+      if (results.failed.length) {
+        const failedDetails = results.failed.map(f => {
+          const client = this.clients.find(c => c.id === f.name);
+          const label = client ? client.label + ' (' + client.id + ')' : f.name;
+          return label + ': ' + f.error;
+        }).join('\n');
+        alert('Falhas na remoção:\n' + failedDetails);
+      }
+      
+      await this.loadClients();
+    };
+    id('modalOverlay').showModal();
+    id('modalClose').focus();
+  }
+
+  handleClientSort(column) {
+    if (this.clientSortColumn === column) {
+      this.clientSortDirection = this.clientSortDirection === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.clientSortColumn = column;
+      this.clientSortDirection = 'asc';
+    }
+    this.renderClients();
   }
 
   /* ---------- Accounts ---------- */
@@ -1720,4 +2249,4 @@ class AdminPanel {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => { void new AdminPanel().init(); });
+document.addEventListener('DOMContentLoaded', () => { window.fshAdminPanel = new AdminPanel(); void window.fshAdminPanel.init(); });

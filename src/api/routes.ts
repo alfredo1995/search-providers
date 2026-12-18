@@ -988,10 +988,11 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     });
     return { ...row, apiKey };
   });
-  server.patch('/api/admin/consumers/:id', async request => {
+server.patch('/api/admin/consumers/:id', async request => {
     const id = slug.parse(request.params.id);
+    if (id === 'admin') throw httpError('A conta administrativa não pode ser removida', 403);
     const patch = z.object({ label: z.string().trim().min(1).max(100).optional(), paused: z.boolean().optional(),
-      remove: z.literal(true).optional(), dailySearchLimit: z.number().int().min(1).max(50).nullable().optional() })
+      remove: z.literal(true).optional(), dailySearchLimit: z.number().int().min(1).max(1000000).nullable().optional() })
       .strict().parse(request.body);
     await hub.updateSettings(saved => {
       const consumers = saved.consumers ?? [];
@@ -1001,7 +1002,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
         removedAt: patch.remove ? new Date().toISOString() : undefined,
         dailySearchLimit: patch.dailySearchLimit === undefined ? row.dailySearchLimit : patch.dailySearchLimit ?? undefined,
       }), audit: patch.remove
-        ? [...(saved.audit ?? []), { at: new Date().toISOString(), actor: 'admin', action: 'consumer.remove',
+? [...(saved.audit ?? []), { at: new Date().toISOString(), actor: 'admin', action: 'consumer.remove',
           target: id, detail: patch.label ?? consumers.find(row => row.id === id)?.label }].slice(-200)
         : saved.audit };
     });
