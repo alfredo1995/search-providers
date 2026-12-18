@@ -395,14 +395,6 @@ async function loadProviders() {
     summary.textContent = 'Não foi possível carregar os provedores da sua conta.';
   }
 }
-      list.append(item);
-    }
-    renderPersonalProviders(own);
-    renderSearchProviders();
-  } catch {
-    summary.textContent = 'Não foi possível carregar os provedores da sua conta.';
-  }
-}
 
 /* ---------- Pesquisar ---------- */
 
