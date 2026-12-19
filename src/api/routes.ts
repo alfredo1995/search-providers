@@ -1008,6 +1008,60 @@ server.patch('/api/admin/consumers/:id', async request => {
     });
     return { success: true };
   });
+  server.post('/api/admin/consumers/batch-remove', async request => {
+    const input = z.object({ ids: z.array(slug).min(1).max(100) }).strict().parse(request.body);
+    const ids = input.ids;
+    if (ids.includes('admin')) throw httpError('A conta administrativa não pode ser removida', 403);
+    const results: Array<{ id: string; success: boolean; error?: string }> = [];
+    await hub.updateSettings(saved => {
+      const consumers = saved.consumers ?? [];
+      const now = new Date().toISOString();
+      const audit = [...(saved.audit ?? [])];
+      const nextConsumers = consumers.map(row => {
+        if (!ids.includes(row.id) || row.removedAt) return row;
+        const existing = consumers.find(r => r.id === row.id);
+        audit.push({ at: now, actor: 'admin', action: 'consumer.remove', target: row.id, detail: existing?.label });
+        results.push({ id: row.id, success: true });
+        return { ...row, paused: true, removedAt: now };
+      });
+      const notFound = ids.filter(id => !consumers.some(row => row.id === id && !row.removedAt));
+      for (const id of notFound) results.push({ id, success: false, error: 'Consumidor inexistente ou já removido' });
+      return {
+        ...saved,
+        consumers: nextConsumers,
+        audit: audit.slice(-200),
+      };
+    });
+    return { results };
+  });
+  server.get('/api/admin/availability', async () => {
+    const providers = await hub.getProvidersStatus();
+    const health = await hub.healthCheck(providers);
+    const grouped: Record<string, Array<{
+      name: string; status: string; healthy: boolean; circuitBreaker: string;
+      reason: string | undefined; quota: { state: string; limit: number | null; remaining: number | null; daily?: { limit: number | null; remaining: number | null } };
+      observation: { error: string | undefined; cooldownUntil: number | undefined; success: boolean; lastUsefulAt: string | undefined } | undefined;
+      priority: number; enabled: boolean; configured: boolean; integrated: boolean;
+    }>> = {};
+    for (const row of providers) {
+      const group = ['available', 'disabled', 'unconfigured', 'untested', 'unchecked'].includes(row.status) ? row.status
+        : ['quota_exhausted', 'circuit_open', 'cost_blocked'].includes(row.status) ? 'restricted'
+        : 'unavailable';
+      (grouped[group] ??= []).push({
+        name: row.name, status: row.status, healthy: row.healthy, circuitBreaker: row.circuitBreaker,
+        reason: row.reason,
+        quota: { state: row.quota.state, limit: row.quota.limit ?? null, remaining: row.quota.remaining ?? null,
+          daily: row.quota.daily ? { limit: row.quota.daily.limit ?? null, remaining: row.quota.daily.remaining ?? null } : undefined },
+        observation: row.observation ? {
+          error: row.observation.error, cooldownUntil: row.observation.cooldownUntil, success: row.observation.success,
+          lastUsefulAt: row.observation.lastUsefulAt,
+        } : undefined,
+        priority: row.priority, enabled: row.enabled, configured: row.configured, integrated: row.integrated,
+      });
+    }
+    const order = ['available', 'restricted', 'unavailable', 'disabled', 'unconfigured', 'untested', 'unchecked'];
+    return { providers, grouped, health, order };
+  });
   server.get('/api/admin/accounts', async () => {
     const accounts = await hub.getAccountsStatus();
     const settings = hub.managedSettings();

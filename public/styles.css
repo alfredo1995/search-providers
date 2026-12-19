@@ -968,7 +968,30 @@ select.form-group-select, .form-group select, .hub-filters select, .search-optio
   border-bottom: 1px solid var(--border-color);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   margin: -14px -20px 8px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
 }
+
+/* ---------- Disponibilidade ---------- */
+
+.avail-section { margin-bottom: 20px; }
+.avail-section-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border-color); }
+.avail-section-count { font-weight: 400; font-size: 0.875rem; color: var(--text-muted); }
+.avail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.avail-card { border: 1px solid var(--border-color); border-radius: var(--radius); padding: 12px; background: var(--bg-secondary); display: flex; flex-direction: column; gap: 8px; }
+.avail-card.avail-normal { border-left: 3px solid var(--success); }
+.avail-card.avail-warning { border-left: 3px solid var(--warning); }
+.avail-card.avail-danger { border-left: 3px solid var(--danger); }
+.avail-header { display: flex; justify-content: space-between; align-items: center; }
+.avail-header h3 { margin: 0; font-size: 1rem; }
+.avail-body { display: flex; flex-direction: column; gap: 6px; font-size: 0.875rem; }
+.avail-status { font-weight: 600; }
+.avail-quota, .avail-health, .avail-reason { padding: 4px 8px; border-radius: var(--radius-sm); font-size: 0.8rem; }
+.avail-quota { background: var(--bg-tertiary); color: var(--text-primary); }
+.avail-health { background: var(--bg-tertiary); color: var(--text-primary); }
+.avail-reason { background: var(--danger-light); color: var(--danger); }
+.avail-actions { margin-top: 6px; display: flex; gap: 6px; }
 
 /* ---------- Settings ---------- */
 

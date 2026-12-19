@@ -790,4 +790,39 @@ describe('HTTP e operação persistente do Hub', () => {
       undefined, undefined, `Bearer ${credential}`,
     ]);
   });
+
+  it('remove múltiplos consumidores em lote com resultados individuais e proteção de admin', async () => {
+    server = await createServer(config);
+    const login = await server.inject({ method: 'POST', url: '/api/admin/login',
+      payload: { username: 'admin', password: 'FreeSearchHub2026!Admin' } });
+    const adminHeaders = { cookie: extractSessionCookie(login.headers['set-cookie']) };
+    await server.inject({ method: 'POST', url: '/api/admin/consumers', headers: adminHeaders,
+      payload: { id: 'batch-a', label: 'Lote A' } });
+    await server.inject({ method: 'POST', url: '/api/admin/consumers', headers: adminHeaders,
+      payload: { id: 'batch-b', label: 'Lote B' } });
+    await server.inject({ method: 'POST', url: '/api/admin/consumers', headers: adminHeaders,
+      payload: { id: 'batch-c', label: 'Lote C' } });
+
+    const removed = await server.inject({ method: 'POST', url: '/api/admin/consumers/batch-remove',
+      headers: adminHeaders, payload: { ids: ['batch-a', 'batch-b', 'batch-c'] } });
+    expect(removed.statusCode).toBe(200);
+    const body = removed.json();
+    expect(body.results).toHaveLength(3);
+    expect(body.results.every((r: { success: boolean }) => r.success)).toBe(true);
+
+    const listed = (await server.inject({ url: '/api/admin/consumers', headers: adminHeaders })).json().consumers;
+    expect(listed).toHaveLength(0);
+    const settings = (await server.inject({ url: '/api/admin/settings', headers: adminHeaders })).json();
+    expect(settings.audit.filter((a: { action: string }) => a.action === 'consumer.remove')).toHaveLength(3);
+
+    const adminBlocked = await server.inject({ method: 'POST', url: '/api/admin/consumers/batch-remove',
+      headers: adminHeaders, payload: { ids: ['admin'] } });
+    expect(adminBlocked.statusCode).toBe(403);
+
+    const mixed = await server.inject({ method: 'POST', url: '/api/admin/consumers/batch-remove',
+      headers: adminHeaders, payload: { ids: ['batch-a', 'inexistente', 'admin'] } });
+    expect(mixed.statusCode).toBe(403);
+
+    await server.close();
+  });
 });

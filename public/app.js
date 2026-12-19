@@ -57,10 +57,11 @@ const navKeyFor = {
   'usage-alerts': 'consumo', 'usage-billing': 'consumo', 'usage-optimizer': 'consumo',
   'usage-projects': 'clientes', 'usage-renewals': 'quotas',
   discovery: 'fontes', sources: 'fontes', runs: 'fontes', logs: 'fontes', history: 'fontes',
+  disponibilidade: 'quotas',
 };
 const titles = {
   dashboard: 'Dashboard', search: 'Pesquisar', providers: 'Provedores', quotas: 'Cotas',
-  'usage-renewals': 'Renovação de cotas', sources: 'Fontes',
+  'usage-renewals': 'Renovação de cotas', disponibilidade: 'Disponibilidade', sources: 'Fontes',
   discovery: 'Projetos de descoberta', runs: 'Execuções', clientes: 'Clientes',
   'usage-overview': 'Consumo', 'usage-services': 'Serviços', 'usage-history': 'Histórico de consumo',
   'usage-alerts': 'Alertas', 'usage-billing': 'Custos e planos', 'usage-optimizer': 'Otimização',
@@ -71,7 +72,7 @@ const tabsFor = {
   consumo: [['#usage-overview', 'Visão geral'], ['#usage-services', 'Serviços'], ['#usage-history', 'Histórico'],
     ['#usage-alerts', 'Alertas'], ['#usage-billing', 'Custos e planos'], ['#usage-optimizer', 'Otimização']],
   clientes: [['#clientes', 'Clientes'], ['#usage-projects', 'Projetos']],
-  quotas: [['#quotas', 'Cotas'], ['#usage-renewals', 'Renovações']],
+  quotas: [['#quotas', 'Cotas'], ['#disponibilidade', 'Disponibilidade'], ['#usage-renewals', 'Renovações']],
 };
 
 const external = (url, title) => {
@@ -637,6 +638,15 @@ class AdminPanel {
       this.providers = (await this.api('/providers')).providers;
       this.renderQuotaKpis();
       this.renderQuotas('quotasGrid', this.providers);
+      return;
+    }
+    if (view === 'disponibilidade') {
+      const [providers, availability] = await Promise.all([
+        this.api('/providers'),
+        this.api('/admin/availability').catch(() => null),
+      ]);
+      this.providers = providers.providers;
+      this.renderAvailability('availabilityGrid', this.providers, availability);
       return;
     }
     if (view === 'search') {
@@ -1262,6 +1272,62 @@ class AdminPanel {
             const toggleBtn = card.querySelector('.quota-toggle');
             if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
           }
+        }
+      };
+    }
+  }
+
+  renderAvailability(target, providers, availabilityData) {
+    const grouped = availabilityData?.grouped ?? {};
+    const order = availabilityData?.order ?? ['available', 'restricted', 'unavailable', 'disabled', 'unconfigured', 'untested', 'unchecked'];
+    const groupLabels = {
+      available: 'Disponível', restricted: 'Restrito', unavailable: 'Indisponível',
+      disabled: 'Desabilitado', unconfigured: 'Não configurado', untested: 'Não testado', unchecked: 'Não verificado',
+    };
+    const sections = order.filter(group => grouped[group]?.length).map(group => {
+      const rows = grouped[group].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      const cards = rows.map(row => {
+        const tone = row.status === 'available' ? 'normal' : row.status === 'restricted' ? 'warning' : 'danger';
+        const daily = row.quota.daily;
+        const quotaHtml = daily && daily.limit != null
+          ? '<div class="avail-quota"><small>Diária: ' + esc(daily.remaining ?? '—') + '/' + esc(daily.limit) + '</small></div>'
+          : '<div class="avail-quota"><small>Sem cota local</small></div>';
+        const healthHtml = row.circuitBreaker && row.circuitBreaker !== 'closed'
+          ? '<div class="avail-health"><small>Circuito: ' + esc(row.circuitBreaker) + '</small></div>' : '';
+        const reasonHtml = row.reason ? '<div class="avail-reason"><small>' + esc(row.reason) + '</small></div>' : '';
+        const lastCheck = row.observation?.cooldownUntil ? 'Recupera em ' + date(new Date(row.observation.cooldownUntil)) : '';
+        return '<article class="avail-card avail-' + esc(tone) + '" data-provider="' + esc(row.name) + '">' +
+          '<div class="avail-header">' +
+          '<h3>' + esc(row.name) + '</h3>' + tag(row.status) +
+          '</div>' +
+          '<div class="avail-body">' +
+          '<div class="avail-status">' +
+          '<strong>' + esc(groupLabels[group] ?? group) + '</strong>' +
+          (lastCheck ? '<br><small class="provider-muted">' + esc(lastCheck) + '</small>' : '') +
+          '</div>' +
+          quotaHtml + healthHtml + reasonHtml +
+          (row.healthy === false ? '<div class="avail-actions">' + action('Testar agora', 'data-provider="' + esc(row.name) + '" data-action="test-provider"') + '</div>' : '') +
+          '</div></article>';
+      }).join('');
+      return '<section class="avail-section"><h2 class="avail-section-title">' + esc(groupLabels[group] ?? group) +
+        ' <span class="avail-section-count">(' + rows.length + ')</span></h2>' +
+        '<div class="avail-grid">' + cards + '</div></section>';
+    }).join('');
+    html(target, sections || '<p class="help-text">Nenhum dado de disponibilidade.</p>');
+    if (id(target)) {
+      id(target).onclick = event => {
+        const btn = event.target.closest('[data-action="test-provider"]');
+        if (btn) {
+          const name = btn.closest('[data-provider]').dataset.provider;
+          void this.handle(async () => {
+            try {
+              await this.api('/providers/' + encodeURIComponent(name) + '/test', { method: 'POST', body: { query: 'disponibilidade' } });
+              this.toast('Teste iniciado para ' + name);
+              await this.load();
+            } catch (error) {
+              this.report(error);
+            }
+          });
         }
       };
     }
@@ -1912,17 +1978,6 @@ class AdminPanel {
     
     const th = (col, label) => '<th scope="col" class="sortable' + (col === 'num' ? ' num' : '') + '" data-sort="' + esc(col) + '" style="cursor: pointer; user-select: none;">' + esc(label) + sortArrow(col) + '</th>';
     
-    const theadHtml = '<thead><tr>' +
-      th('', '') +  // Checkbox column
-      th('label', 'Cliente') +
-      th('paused', 'Estado') +
-      th('searches', 'Pesquisas') +
-      th('totalSources', 'Fontes') +
-      th('dailySearchLimit', 'Cota diária') +
-      th('lastRun', 'Última atividade') +
-      th('', 'Ações') +
-      '</tr></thead>';
-    
     const selectAllHtml = rows.length > 0 ? '<div class="batch-actions" style="margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">' +
       '<label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">' +
       '<input type="checkbox" id="selectAllClients" onchange="window.fshAdminPanel?.toggleSelectAllClients(this.checked)">' +
@@ -1933,7 +1988,7 @@ class AdminPanel {
       '</button>' +
       '</div>' : '';
     
-    html('clientList', theadHtml + '<tbody>' + rows.map(row => {
+    html('clientList', '<tbody>' + (rows.length ? rows.map(row => {
       const stats = this.clientStats(row.id);
       const attrs = ' data-consumer="' + esc(row.id) + '"';
       const displayName = esc(row.label);
@@ -1965,7 +2020,7 @@ class AdminPanel {
         '<button type="button" class="btn provider-action danger" ' + attrs + ' data-action="remove" title="Remover cliente">' +
         providerIcon('trash') + '<span class="provider-action-label">Remover</span></button>' +
         '</div></td></tr>';
-    }).join('') + '</tbody>' || '<thead><tr>' + th('', '') + th('label', 'Cliente') + th('paused', 'Estado') + th('searches', 'Pesquisas') + th('totalSources', 'Fontes') + th('dailySearchLimit', 'Cota diária') + th('lastRun', 'Última atividade') + th('', 'Ações') + '</tr></thead><tbody><tr><td colspan="8" class="empty-state">Nenhum cliente encontrado.</td></tr></tbody>');
+    }).join('') : '<tr><td colspan="8" class="empty-state">Nenhum cliente encontrado.</td></tr>') + '</tbody>');
     
     // Bind sort handlers
     setTimeout(() => {
@@ -2067,33 +2122,27 @@ class AdminPanel {
       '<p class="help-text">A remoção é lógica e pode ser revertida pela administração.</p></div>');
     
     this.dialogAction = async () => {
-      const results = { success: [], failed: [] };
-      for (const name of filteredSelected) {
-        try {
-          await this.api('/admin/consumers/' + encodeURIComponent(name), { method: 'PATCH', body: { remove: true } });
-          results.success.push(name);
-        } catch (error) {
-          results.failed.push({ name, error: error.message });
-        }
-      }
+      const response = await this.api('/admin/consumers/batch-remove', { method: 'POST', body: { ids: filteredSelected } });
+      const results = response.results ?? [];
+      const success = results.filter(r => r.success).map(r => r.id);
+      const failed = results.filter(r => !r.success);
       
       let message = '';
-      if (results.success.length) {
-        message += results.success.length + ' cliente' + (results.success.length === 1 ? '' : 's') + ' removido' + (results.success.length === 1 ? '' : 's');
+      if (success.length) {
+        message += success.length + ' cliente' + (success.length === 1 ? '' : 's') + ' removido' + (success.length === 1 ? '' : 's');
       }
-      if (results.failed.length) {
+      if (failed.length) {
         if (message) message += ' · ';
-        message += results.failed.length + ' falhou' + (results.failed.length === 1 ? '' : 'ram');
+        message += failed.length + ' falhou' + (failed.length === 1 ? '' : 'ram');
       }
       
       this.toast(message);
       
-      // Show detailed results if there were failures
-      if (results.failed.length) {
-        const failedDetails = results.failed.map(f => {
-          const client = this.clients.find(c => c.id === f.name);
-          const label = client ? client.label + ' (' + client.id + ')' : f.name;
-          return label + ': ' + f.error;
+      if (failed.length) {
+        const failedDetails = failed.map(f => {
+          const client = this.clients.find(c => c.id === f.id);
+          const label = client ? client.label + ' (' + client.id + ')' : f.id;
+          return label + ': ' + (f.error || 'Erro desconhecido');
         }).join('\n');
         alert('Falhas na remoção:\n' + failedDetails);
       }
