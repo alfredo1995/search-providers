@@ -268,8 +268,13 @@ export class SearchEngine {
     if (account.visibility === 'SHARED' && !account.sharingAuthorized) return 'Compartilhamento restrito';
     if (providerDefinition(account.provider)[1] === 'required' && !account.credentialEncrypted) return 'Credencial ausente';
 
-    // Check if consumer is authorized via allowedProjects
-    const isAuthorized = consumerId && account.allowedProjects.some(project => project === consumerId || (projectId && project === projectId));
+    // Check if consumer is authorized via allowedProjects.
+    // Compartilhada geral (SHARED + sharingAuthorized + allowedProjects vazio)
+    // autoriza qualquer consumidor autenticado.
+    const isAuthorized = consumerId && (
+      account.allowedProjects.some(project => project === consumerId || (projectId && project === projectId)) ||
+      (account.visibility === 'SHARED' && account.sharingAuthorized && account.allowedProjects.length === 0)
+    );
     const isAdmin = consumerId === 'alfredo-gomes-1995';
     const isOwner = consumerId && account.ownerId === consumerId;
 
@@ -316,6 +321,213 @@ export class SearchEngine {
     await this.initialize();
     const statuses = await Promise.all((this.settings.providerAccounts ?? []).map(account => this.getAccountStatus(account.id)));
     return statuses.filter((row): row is AccountRuntimeStatus => row !== undefined);
+  }
+
+  /* ---------- Consumo (inventário, permissões e limites) ---------- */
+
+  consumoMode(account: ProviderAccount): 'privada' | 'compartilhada-geral' | 'compartilhada-seletiva' | 'exclusiva' {
+    if (account.visibility === 'PRIVATE' && !account.sharingAuthorized) return 'privada';
+    if (account.visibility === 'SHARED' && account.sharingAuthorized) {
+      if (account.allowedProjects.length === 0) return 'compartilhada-geral';
+      if (account.allowedProjects.length === 1) return 'exclusiva';
+      return 'compartilhada-seletiva';
+    }
+    return 'privada';
+  }
+
+  modoLabel(modo: 'privada' | 'compartilhada-geral' | 'compartilhada-seletiva' | 'exclusiva'): string {
+    return {
+      privada: 'Privada administrativa',
+      'compartilhada-geral': 'Compartilhada geral',
+      'compartilhada-seletiva': 'Compartilhada seletiva',
+      exclusiva: 'Exclusiva',
+    }[modo];
+  }
+
+  private async consumoQuotaByProvider(): Promise<Map<string, { daily: { used: number; limit: number | null; remaining: number | null; resetAt: Date }; monthly: { used: number; limit: number | null; remaining: number | null; resetAt: Date } }>> {
+    await this.initialize();
+    const providers = await this.getProvidersStatus();
+    const map = new Map<string, { daily: { used: number; limit: number | null; remaining: number | null; resetAt: Date }; monthly: { used: number; limit: number | null; remaining: number | null; resetAt: Date } }>();
+    for (const row of providers) {
+      map.set(row.name, {
+        daily: { used: row.quota.daily?.used ?? 0, limit: row.quota.daily?.limit ?? null, remaining: row.quota.daily?.remaining ?? null, resetAt: row.quota.daily?.resetAt ?? new Date() },
+        monthly: { used: row.quota.monthly?.used ?? 0, limit: row.quota.monthly?.limit ?? null, remaining: row.quota.monthly?.remaining ?? null, resetAt: row.quota.monthly?.resetAt ?? new Date() },
+      });
+    }
+    return map;
+  }
+
+  async consumoInventory() {
+    await this.initialize();
+    const accounts = await this.getAccountsStatus();
+    const consumers = this.settings.consumers ?? [];
+    const consumerById = new Map(consumers.map(c => [c.id, c.label ?? c.id]));
+    const quotas = await this.consumoQuotaByProvider();
+
+    const inventory = accounts.map(row => {
+      const account = row.account;
+      const quota = quotas.get(account.provider);
+      const dailyLimit = account.dailyLimit ?? null;
+      const monthlyLimit = account.monthlyLimit ?? null;
+      const dailyUsed = quota?.daily.used ?? 0;
+      const monthlyUsed = quota?.monthly.used ?? 0;
+      const dailyConfigured = dailyLimit != null ? dailyLimit : (defaultDailyLimits[account.provider] ?? null);
+      const monthlyConfigured = monthlyLimit != null ? monthlyLimit : (defaultMonthlyLimits[account.provider] ?? null);
+      const dailyRemaining = dailyConfigured != null ? Math.max(0, dailyConfigured - dailyUsed) : null;
+      const monthlyRemaining = monthlyConfigured != null ? Math.max(0, monthlyConfigured - monthlyUsed) : null;
+      const dailyPct = dailyConfigured && dailyConfigured > 0 ? Math.min(100, Math.round(100 * dailyUsed / dailyConfigured)) : null;
+      const monthlyPct = monthlyConfigured && monthlyConfigured > 0 ? Math.min(100, Math.round(100 * monthlyUsed / monthlyConfigured)) : null;
+      const modo = this.consumoMode(account);
+      const authorized = (account.allowedProjects ?? []).map(id => ({ id, label: consumerById.get(id) ?? id }));
+      return {
+        id: account.id,
+        provider: account.provider,
+        accountName: account.accountName,
+        ownerId: account.ownerId,
+        ownerName: account.ownerName,
+        ownerEmail: account.ownerEmail,
+        modo,
+        modoLabel: this.modoLabel(modo),
+        visibility: account.visibility,
+        sharingAuthorized: account.sharingAuthorized,
+        enabled: account.enabled,
+        status: row.status ?? account.status,
+        allowedProjects: account.allowedProjects ?? [],
+        authorized,
+        credentialHint: account.credentialHint,
+        hasCredential: account.hasCredential,
+        priority: account.priority,
+        rateLimit: account.rateLimit,
+        dailyLimit: account.dailyLimit,
+        monthlyLimit: account.monthlyLimit,
+        dailyConfigured,
+        monthlyConfigured,
+        dailyUsed,
+        monthlyUsed,
+        dailyRemaining,
+        monthlyRemaining,
+        dailyPct,
+        monthlyPct,
+        dailyResetAt: quota?.daily.resetAt,
+        monthlyResetAt: quota?.monthly.resetAt,
+        lastUsedAt: account.lastUsedAt,
+        zeroCostConfirmed: account.zeroCostConfirmed,
+        createdAt: account.createdAt,
+        updatedAt: account.updatedAt,
+      };
+    });
+
+    const total = inventory.length;
+    const shared = inventory.filter(row => row.modo === 'compartilhada-geral' || row.modo === 'compartilhada-seletiva' || row.modo === 'exclusiva').length;
+    const privateAdmin = inventory.filter(row => row.modo === 'privada').length;
+    const exclusive = inventory.filter(row => row.modo === 'exclusiva').length;
+    const dailyConsumed = inventory.reduce((t, r) => t + r.dailyUsed, 0);
+    const monthlyConsumed = inventory.reduce((t, r) => t + r.monthlyUsed, 0);
+    const nearExhaustion = inventory.filter(row => (row.dailyPct != null && row.dailyPct >= 80) || (row.monthlyPct != null && row.monthlyPct >= 80)).length;
+
+    return { inventory, totals: { total, shared, private: privateAdmin, exclusive, dailyConsumed, monthlyConsumed, nearExhaustion }, modes: ['privada', 'compartilhada-geral', 'compartilhada-seletiva', 'exclusiva'] };
+  }
+
+  async consumoByConsumer(consumerId: string) {
+    await this.initialize();
+    const consumer = this.settings.consumers?.find(row => row.id === consumerId);
+    if (!consumer) throw new Error('Consumidor inexistente');
+    const accounts = await this.getAccountsStatus();
+    const accessible = accounts.filter(account => {
+      const issue = this.accountAccessIssue(account.account, consumerId);
+      return !issue;
+    }).map(account => {
+      return {
+        id: account.account.id,
+        provider: account.account.provider,
+        accountName: account.account.accountName,
+        ownerId: account.account.ownerId,
+        modo: this.consumoMode(account.account),
+        modoLabel: this.modoLabel(this.consumoMode(account.account)),
+        visibility: account.account.visibility,
+        sharingAuthorized: account.account.sharingAuthorized,
+        allowedProjects: account.account.allowedProjects ?? [],
+        priority: account.account.priority,
+        dailyLimit: account.account.dailyLimit,
+        monthlyLimit: account.account.monthlyLimit,
+        status: account.status,
+        issue: account.issue,
+        quota: account.quota,
+        registered: account.registered,
+      };
+    });
+    const personal = Object.entries(consumer.personalProviders ?? {}).map(([provider, entry]) => ({
+      provider, enabled: entry.enabled, hasKey: Boolean(entry.encryptedKey), custom: Boolean(entry.custom),
+    }));
+    return { consumer: { id: consumer.id, label: consumer.label, paused: Boolean(consumer.paused), dailySearchLimit: consumer.dailySearchLimit }, accounts: accessible, personal };
+  }
+
+  async setAccountMode(id: string, patch: { modo: 'privada' | 'compartilhada-geral' | 'compartilhada-seletiva' | 'exclusiva'; allowedProjects?: string[] }) {
+    await this.initialize();
+    const now = new Date().toISOString();
+    const account = this.settings.providerAccounts?.find(row => row.id === id);
+    if (!account) throw new Error('Conta de provedor inexistente');
+    if (!account.zeroCostConfirmed && patch.modo !== 'privada') {
+      throw new Error('Somente contas confirmadas como custo zero podem ser compartilhadas');
+    }
+    const projects = patch.allowedProjects?.map(p => p.trim().toLowerCase()).filter(Boolean) ?? [];
+    let visibility: 'PRIVATE' | 'SHARED';
+    let sharingAuthorized: boolean;
+    let allowedProjects: string[];
+    switch (patch.modo) {
+      case 'privada':
+        visibility = 'PRIVATE'; sharingAuthorized = false; allowedProjects = [];
+        break;
+      case 'compartilhada-geral':
+        visibility = 'SHARED'; sharingAuthorized = true; allowedProjects = [];
+        break;
+      case 'compartilhada-seletiva':
+        visibility = 'SHARED'; sharingAuthorized = true; allowedProjects = projects;
+        break;
+      case 'exclusiva':
+        visibility = 'SHARED'; sharingAuthorized = true; allowedProjects = projects.slice(0, 1);
+        break;
+    }
+    await this.updateSettings(settings => {
+      const accounts = [...(settings.providerAccounts ?? [])];
+      const index = accounts.findIndex(row => row.id === id);
+      if (index < 0) throw new Error('Conta de provedor inexistente');
+      const updated: ProviderAccount = { ...accounts[index]!, visibility, sharingAuthorized, allowedProjects, updatedAt: now };
+      accounts[index] = updated;
+      return {
+        ...settings,
+        providerAccounts: accounts,
+        audit: [...(settings.audit ?? []), { at: now, actor: 'admin', action: 'account.mode', target: id, detail: `${account.provider} → ${patch.modo}` }].slice(-200),
+      };
+    });
+    return this.getAccountStatus(id);
+  }
+
+  async setAccountLimits(id: string, patch: { dailyLimit?: number | null; monthlyLimit?: number | null }) {
+    await this.initialize();
+    const now = new Date().toISOString();
+    const account = this.settings.providerAccounts?.find(row => row.id === id);
+    if (!account) throw new Error('Conta de provedor inexistente');
+    if (patch.dailyLimit != null && patch.dailyLimit < 1) throw new Error('Limite diário inválido');
+    if (patch.monthlyLimit != null && patch.monthlyLimit < 1) throw new Error('Limite mensal inválido');
+    await this.updateSettings(settings => {
+      const accounts = [...(settings.providerAccounts ?? [])];
+      const index = accounts.findIndex(row => row.id === id);
+      if (index < 0) throw new Error('Conta de provedor inexistente');
+      const updated: ProviderAccount = {
+        ...accounts[index]!,
+        dailyLimit: patch.dailyLimit === undefined ? accounts[index]!.dailyLimit : (patch.dailyLimit ?? undefined),
+        monthlyLimit: patch.monthlyLimit === undefined ? accounts[index]!.monthlyLimit : (patch.monthlyLimit ?? undefined),
+        updatedAt: now,
+      };
+      accounts[index] = updated;
+      return {
+        ...settings,
+        providerAccounts: accounts,
+        audit: [...(settings.audit ?? []), { at: now, actor: 'admin', action: 'account.limits', target: id, detail: `diário=${patch.dailyLimit ?? accounts[index]!.dailyLimit} mensal=${patch.monthlyLimit ?? accounts[index]!.monthlyLimit}` }].slice(-200),
+      };
+    });
+    return this.getAccountStatus(id);
   }
 
   async createAccount(raw: ProviderAccountInput) {

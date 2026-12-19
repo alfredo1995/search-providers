@@ -51,13 +51,13 @@ const providerButton = (row, route, icon, title, disabled = false) => '<button t
   '" title="' + esc(title) + '"' + (disabled ? ' disabled' : '') + '>' + providerIcon(icon) +
   '<span class="provider-action-label">' + esc(title) + '</span></button>';
 
-const aliases = { 'search-tester': 'search', consumo: 'usage-overview', 'fontes-descobertas': 'sources' };
+const aliases = { 'search-tester': 'search', consumo: 'consumo', 'fontes-descobertas': 'sources' };
 const navKeyFor = {
   'usage-overview': 'consumo', 'usage-services': 'consumo', 'usage-history': 'consumo',
   'usage-alerts': 'consumo', 'usage-billing': 'consumo', 'usage-optimizer': 'consumo',
   'usage-projects': 'clientes', 'usage-renewals': 'quotas',
   discovery: 'fontes', sources: 'fontes', runs: 'fontes', logs: 'fontes', history: 'fontes',
-  disponibilidade: 'quotas',
+  disponibilidade: 'quotas', consumo: 'clientes',
 };
 const titles = {
   dashboard: 'Dashboard', search: 'Pesquisar', providers: 'Provedores', quotas: 'Cotas',
@@ -65,13 +65,14 @@ const titles = {
   discovery: 'Projetos de descoberta', runs: 'Execuções', clientes: 'Clientes',
   'usage-overview': 'Consumo', 'usage-services': 'Serviços', 'usage-history': 'Histórico de consumo',
   'usage-alerts': 'Alertas', 'usage-billing': 'Custos e planos', 'usage-optimizer': 'Otimização',
-  'usage-projects': 'Projetos de consumo', accounts: 'Contas de provedor', history: 'Histórico', logs: 'Logs', settings: 'Configurações',
+  'usage-projects': 'Projetos de consumo', accounts: 'Contas de provedor', consumo: 'Consumo', history: 'Histórico', logs: 'Logs', settings: 'Configurações',
 };
 const tabsFor = {
   fontes: [['#sources', 'Fontes'], ['#discovery', 'Projetos'], ['#runs', 'Execuções']],
   consumo: [['#usage-overview', 'Visão geral'], ['#usage-services', 'Serviços'], ['#usage-history', 'Histórico'],
-    ['#usage-alerts', 'Alertas'], ['#usage-billing', 'Custos e planos'], ['#usage-optimizer', 'Otimização']],
-  clientes: [['#clientes', 'Clientes'], ['#usage-projects', 'Projetos']],
+    ['#usage-alerts', 'Alertas'], ['#usage-billing', 'Custos e planos'], ['#usage-optimizer', 'Otimização'],
+    ['#consumo', 'Cotas e permissões']],
+  clientes: [['#clientes', 'Clientes'], ['#usage-projects', 'Projetos'], ['#consumo', 'Consumo']],
   quotas: [['#quotas', 'Cotas'], ['#disponibilidade', 'Disponibilidade'], ['#usage-renewals', 'Renovações']],
 };
 
@@ -139,6 +140,11 @@ class AdminPanel {
   quotaStatus = '';
   clientSortColumn = '';
   clientSortDirection = 'asc';
+  consumoInventory = [];
+  consumoConsumers = [];
+  consumoSearchQuery = '';
+  consumoModeFilter = '';
+  consumoStatusFilter = '';
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   async init() {
@@ -660,6 +666,7 @@ class AdminPanel {
       id('clientSearch').value = '';
       return this.loadClients();
     }
+    if (view === 'consumo') return this.loadConsumo();
     if (view === 'accounts') return this.loadAccounts();
   }
 
@@ -1981,12 +1988,9 @@ class AdminPanel {
     const th = (col, label) => '<th scope="col" class="sortable' + (col === 'num' ? ' num' : '') + '" data-sort="' + esc(col) + '" style="cursor: pointer; user-select: none;">' + esc(label) + sortArrow(col) + '</th>';
     
     const selectAllHtml = rows.length > 0 ? '<div class="batch-actions" style="margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">' +
-      '<label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">' +
-      '<input type="checkbox" id="selectAllClients">' +
-      '<span>Selecionar todos</span></label>' +
       '<span id="selectedClientCount" style="color: var(--text-secondary); font-size: 0.875rem;"></span>' +
       '<button type="button" class="btn btn-danger btn-sm" id="batchDeleteBtn" style="display: none;">' +
-      'Remover selecionados (' + '<span id="batchDeleteCount">0</span>' + ')' +
+      'Excluir selecionados (' + '<span id="batchDeleteCount">0</span>' + ')' +
       '</button>' +
       '</div>' : '';
     
@@ -2036,8 +2040,8 @@ class AdminPanel {
     }, 0);
 
     // Batch actions event listeners (programmatic to comply with CSP script-src-attr 'none')
-    const selectAll = id('selectAllClients');
-    if (selectAll) selectAll.onchange = () => this.toggleSelectAllClients(selectAll.checked);
+    const headerSelect = id('clientSelectAllHeader');
+    if (headerSelect) headerSelect.onchange = () => this.toggleSelectAllClients(headerSelect.checked);
     const batchDelete = id('batchDeleteBtn');
     if (batchDelete) batchDelete.onclick = () => this.confirmBatchDeleteClients();
 
@@ -2078,14 +2082,17 @@ class AdminPanel {
     const countEl = id('selectedClientCount');
     const batchBtn = id('batchDeleteBtn');
     const batchCount = id('batchDeleteCount');
-    if (countEl) countEl.textContent = count ? count + ' selecionado' + (count === 1 ? '' : 's') : '';
+    if (countEl) countEl.textContent = count ? count + ' selecionado' + (count === 1 ? '' : 's') + ' dos ' + checkboxes.length + ' filtrado' + (checkboxes.length === 1 ? '' : 's') : '';
     if (batchBtn) batchBtn.style.display = count ? 'inline-flex' : 'none';
     if (batchCount) batchCount.textContent = count;
-    // Update select all checkbox state
-    const selectAll = id('selectAllClients');
-    if (selectAll) {
-      selectAll.indeterminate = count > 0 && count < checkboxes.length;
-      selectAll.checked = count === checkboxes.length && checkboxes.length > 0;
+    // Update select all checkbox state (master in thead)
+    const headerSelect = id('clientSelectAllHeader');
+    if (headerSelect) {
+      headerSelect.indeterminate = count > 0 && count < checkboxes.length;
+      headerSelect.checked = count === checkboxes.length && checkboxes.length > 0;
+      headerSelect.title = count === checkboxes.length && checkboxes.length > 0
+        ? 'Deselecionar todos os clientes filtrados'
+        : 'Selecionar todos os clientes filtrados';
     }
   }
 
@@ -2170,6 +2177,260 @@ class AdminPanel {
       this.clientSortDirection = 'asc';
     }
     this.renderClients();
+  }
+
+  /* ---------- Consumo (gerenciamento e distribuição de cotas) ---------- */
+
+  async loadConsumo() {
+    const [{ inventory, totals, modes }, { consumers }] = await Promise.all([
+      this.api('/admin/consumo/inventory'),
+      this.api('/admin/consumers'),
+    ]);
+    this.consumoInventory = inventory;
+    this.consumoConsumers = consumers;
+    this.consumoSearchQuery = '';
+    this.consumoModeFilter = '';
+    this.consumoStatusFilter = '';
+    this.renderConsumoKpis(totals, modes);
+    this.renderConsumoCharts(inventory);
+    this.renderConsumoTable();
+  }
+
+  consumoModeLabel(modo) {
+    return {
+      privada: 'Privada administrativa',
+      'compartilhada-geral': 'Compartilhada geral',
+      'compartilhada-seletiva': 'Compartilhada seletiva',
+      exclusiva: 'Exclusiva',
+    }[modo] ?? modo;
+  }
+
+  renderConsumoKpis(totals, modes) {
+    const cards = [
+      ['Total de cotas', totals.total, 'contas cadastradas'],
+      ['Compartilhadas', totals.shared, 'multicliente'],
+      ['Privadas administrativas', totals.private, 'uso exclusivo admin'],
+      ['Exclusivas', totals.exclusive, 'um cliente/projeto'],
+      ['Consumo diário', fmt(totals.dailyConsumed), 'pesquisas hoje'],
+      ['Consumo mensal', fmt(totals.monthlyConsumed), 'pesquisas no mês'],
+      ['Próximas do esgotamento', totals.nearExhaustion, '>= 80% utilizado'],
+    ];
+    html('consumoKpis', cards.map(([name, value, note]) =>
+      '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
+      '<span class="metric-label">' + esc(name) + '</span>' + (note ? '<span class="metric-note">' + esc(note) + '</span>' : '') +
+      '</div></div>').join(''));
+    text('consumoCount', this.inventoryTotal() + ' de ' + (this.consumoInventory?.length ?? 0) + ' contas');
+  }
+
+  renderConsumoCharts(inventory) {
+    if (typeof Chart === 'undefined') return;
+    const theme = chartTheme();
+    const byMode = {};
+    const byProvider = {};
+    for (const row of inventory) {
+      byMode[row.modo] = (byMode[row.modo] ?? 0) + 1;
+      byProvider[row.provider] = (byProvider[row.provider] ?? 0) + 1;
+    }
+    const modeOrder = ['privada', 'compartilhada-seletiva', 'compartilhada-geral', 'exclusiva'];
+    const modeKeys = modeOrder.filter(k => byMode[k]).sort((a, b) => byMode[b] - byMode[a]);
+    const modeTotal = modeKeys.reduce((s, k) => s + byMode[k], 0);
+    const modeColors = { privada: theme.muted, 'compartilhada-seletiva': theme.warning, 'compartilhada-geral': theme.success, exclusiva: theme.danger };
+    this.renderDistChart('chartConsumoMode', 'chartConsumoModeDist',
+      modeKeys.map(k => [this.consumoModeLabel(k), byMode[k], modeColors[k] ?? theme.info]), modeTotal);
+    const provKeys = Object.entries(byProvider).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const provTotal = provKeys.reduce((s, [, c]) => s + c, 0);
+    this.renderDistChart('chartConsumoProvider', 'chartConsumoProviderDist',
+      provKeys.map(([name, count]) => [name, count, theme.primary]), provTotal);
+    text('chartConsumoModeDist', '');
+  }
+
+  consumoStatusLabel(status) {
+    return {
+      available: 'Disponível', blocked: 'Bloqueada', quota_exhausted: 'Cota esgotada',
+      cost_blocked: 'Custo não confirmado', disabled: 'Desabilitada', untested: 'Não testada',
+      unconfigured: 'Não configurada', unimplemented: 'Sem adaptador', temporary_error: 'Temporário',
+      auth_error: 'Erro de autenticação', operational_error: 'Erro operacional',
+    }[status] ?? status;
+  }
+
+  renderConsumoTable() {
+    const query = this.consumoSearchQuery.toLocaleLowerCase('pt-BR');
+    const mode = this.consumoModeFilter;
+    const status = this.consumoStatusFilter;
+    const rows = (this.consumoInventory ?? []).filter(row => {
+      if (mode && row.modo !== mode) return false;
+      if (status && row.status !== status) return false;
+      if (!query) return true;
+      const haystack = [row.provider, row.accountName, row.ownerName, row.ownerId, row.modo, row.status].join(' ').toLocaleLowerCase('pt-BR');
+      return haystack.includes(query);
+    }).sort((a, b) => a.provider.localeCompare(b.provider, 'pt-BR') || a.accountName.localeCompare(b.accountName, 'pt-BR'));
+
+    text('consumoCount', rows.length + ' de ' + (this.consumoInventory?.length ?? 0) + ' contas');
+
+    const resetDate = value => value ? new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
+    const meter = (label, used, limit, remaining, pct) => {
+      const tone = pct == null ? 'neutral' : pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'normal';
+      const cap = limit == null ? Infinity : limit;
+      return '<div class="quota-meter"><div class="quota-meter-label">' + esc(label) + '</div>' +
+        '<progress class="' + tone + '" max="' + (cap > 0 ? cap : 1) + '" value="' + (used ?? 0) + '" title="' +
+        esc(fmt(used ?? 0) + ' / ' + (limit == null ? '—' : fmt(limit)) + ' · ' + esc(fmt(remaining ?? 0)) + ' restantes (' + esc(pct != null ? pct : '—') + '%))"></progress>' +
+        '<small>' + esc(fmt(used ?? 0)) + ' / ' + esc(limit == null ? 'ilimitada' : fmt(limit)) + ' · ' + esc(pct != null ? pct + '%' : '—') + '</small></div>';
+    };
+    const modoBadge = modo => {
+      const tone = {
+        'compartilhada-geral': 'success', 'compartilhada-seletiva': 'warning', exclusiva: 'danger', privada: 'neutral',
+      }[modo] ?? 'neutral';
+      return '<span class="badge modo-badge ' + tone + '" title="' + esc(this.consumoModeLabel(modo)) + '">' +
+        esc(this.consumoModeLabel(modo)) + '</span>';
+    };
+    html('consumoTableBody', rows.map(row => {
+      const daily = meter('Dia', row.dailyUsed, row.dailyConfigured, row.dailyRemaining, row.dailyPct);
+      const monthly = meter('Mês', row.monthlyUsed, row.monthlyConfigured, row.monthlyRemaining, row.monthlyPct);
+      const authorized = row.authorized.map(a => '<span class="chip">' + esc(a.label) + '</span>').join(' ') || '<span class="provider-muted">Nenhum</span>';
+      const statusTone = row.status === 'available' ? 'success' : row.status === 'blocked' || row.status === 'quota_exhausted' || row.status === 'cost_blocked' ? 'danger' : 'neutral';
+      return '<tr data-id="' + esc(row.id) + '">' +
+        '<td class="consumo-provider"><div class="provider-identity"><span class="provider-symbol">' +
+        providerIcon(Object.hasOwn(providerIcons, row.category) ? row.category : 'search') + '</span>' +
+        '<strong>' + external(row.documentation, row.provider) + '</strong><small>' + esc(label[row.category]) + '</small></div></td>' +
+        '<td>' + esc(row.accountName) + '<br><small class="provider-muted">' + esc(row.id) + ' · ' + esc(row.credentialHint ?? 'sem chave') + '</small></td>' +
+        '<td>' + esc(row.ownerName) + '<br><small class="provider-muted">' + esc(row.ownerId) + (row.ownerEmail ? ' · ' + esc(row.ownerEmail) : '') + '</small></td>' +
+        '<td>' + modoBadge(row.modo) + '<br><small>' + esc(row.visibility) + ' · ' + (row.sharingAuthorized ? 'compartilhamento autorizado' : 'sem compartilhamento') + '</small></td>' +
+        '<td class="consumo-authorized">' + authorized + '</td>' +
+        '<td class="num">' + esc(row.provider) + '<br><small class="provider-muted">' +
+        (row.dailyConfigured != null ? fmt(row.dailyConfigured) : 'padrão') + ' / ' +
+        (row.monthlyConfigured != null ? fmt(row.monthlyConfigured) : 'padrão') + '</small></td>' +
+        '<td class="num">' + (row.dailyLimit != null ? fmt(row.dailyLimit) : '—') + '<br>' +
+        (row.monthlyLimit != null ? fmt(row.monthlyLimit) : '—') + '</td>' +
+        '<td class="num">' + daily + '<br>' + monthly + '</td>' +
+        '<td class="num"><div class="quota-meter"><small>Dia</small><progress max="100" value="' + (row.dailyPct ?? 0) + '" class="' +
+        (row.dailyPct != null && row.dailyPct >= 80 ? 'danger' : row.dailyPct != null && row.dailyPct >= 50 ? 'warning' : 'normal') + '"></progress>' +
+        '<small>' + esc(fmt(row.dailyRemaining ?? 0)) + ' restantes</small></div><div class="quota-meter"><small>Mês</small>' +
+        '<progress max="100" value="' + (row.monthlyPct ?? 0) + '" class="' +
+        (row.monthlyPct != null && row.monthlyPct >= 80 ? 'danger' : row.monthlyPct != null && row.monthlyPct >= 50 ? 'warning' : 'normal') + '"></progress>' +
+        '<small>' + esc(fmt(row.monthlyRemaining ?? 0)) + ' restantes</small></div></td>' +
+        '<td class="num"><div class="quota-meter"><small>Dia</small><strong>' + esc(pct(row.dailyPct ?? 0) ?? '—') + '</strong></div>' +
+        '<div class="quota-meter"><small>Mês</small><strong>' + esc(pct(row.monthlyPct ?? 0) ?? '—') + '</strong></div></td>' +
+        '<td>' + resetDate(row.dailyResetAt) + '<br><small>' + resetDate(row.monthlyResetAt) + '</small></td>' +
+        '<td>' + tag(row.status) + (row.reason ? '<br><small class="provider-muted">' + esc(row.reason) + '</small>' : '') + '</td>' +
+        '<td>' + (row.lastUsedAt ? date(row.lastUsedAt) : '<span class="provider-muted">Sem uso</span>') + '</td>' +
+        '<td><div class="client-actions" style="display: flex; flex-wrap: wrap; gap: 3px;">' +
+        action('Modo', 'data-id="' + esc(row.id) + '" data-action="mode"') +
+        action('Limites', 'data-id="' + esc(row.id) + '" data-action="limits"') +
+        action('Autorizados', 'data-id="' + esc(row.id) + '" data-action="authorized"') +
+        '</div></td></tr>';
+    }).join('') || '<tr><td colspan="14" class="empty-state">Nenhuma conta corresponde aos filtros.</td></tr>');
+
+    id('consumoTableBody').onclick = event => {
+      const button = event.target.closest('button[data-id]');
+      if (!button) return;
+      const idValue = button.dataset.id;
+      const actionName = button.dataset.action;
+      const row = this.consumoInventory.find(r => r.id === idValue);
+      if (!row) return;
+      if (actionName === 'mode') this.openConsumoModeModal(row);
+      else if (actionName === 'limits') this.openConsumoLimitsModal(row);
+      else if (actionName === 'authorized') this.openConsumoAuthorizedModal(row);
+    };
+
+    // Bind filters
+    const searchInput = id('consumoSearch');
+    const modeSelect = id('consumoMode');
+    const statusSelect = id('consumoStatus');
+    const refreshBtn = id('consumoRefreshBtn');
+    if (searchInput) searchInput.oninput = () => { this.consumoSearchQuery = value('consumoSearch'); this.renderConsumoTable(); };
+    if (modeSelect) modeSelect.onchange = () => { this.consumoModeFilter = value('consumoMode'); this.renderConsumoTable(); };
+    if (statusSelect) statusSelect.onchange = () => { this.consumoStatusFilter = value('consumoStatus'); this.renderConsumoTable(); };
+    if (refreshBtn) refreshBtn.onclick = () => this.handle(() => this.loadConsumo());
+  }
+
+  inventoryTotal() { return (this.consumoInventory ?? []).length; }
+
+  openConsumoModeModal(row) {
+    text('modalTitle', 'Modalidade de acesso · ' + esc(row.accountName));
+    text('modalConfirm', 'Salvar');
+    id('modalConfirm').classList.remove('btn-danger');
+    const modes = [
+      ['privada', 'Privada administrativa', 'Uso exclusivo do administrador.'],
+      ['compartilhada-geral', 'Compartilhada geral', 'Todos os consumidores autorizados.'],
+      ['compartilhada-seletiva', 'Compartilhada seletiva', 'Múltiplos clientes/projetos selecionados.'],
+      ['exclusiva', 'Exclusiva', 'Restrita a um único cliente ou projeto.'],
+    ];
+    const optionsHtml = modes.map(([value, caption, desc]) =>
+      '<label class="form-check" style="display: block; margin: 6px 0;"><input type="radio" name="consumoModeRadio" value="' + esc(value) + '" ' +
+      (row.modo === value ? 'checked' : '') + '> <strong>' + esc(caption) + '</strong><br><small class="provider-muted">' + esc(desc) + '</small></label>').join('');
+    let projectsHtml = '';
+    if (row.modo === 'compartilhada-seletiva' || row.modo === 'exclusiva') {
+      projectsHtml = '<div class="form-group"><label>Clientes e projetos autorizados</label>' +
+        '<select id="consumoModeProjects" multiple size="4">' +
+        (this.consumoConsumers ?? []).map(c => '<option value="' + esc(c.id) + '" ' +
+        (row.allowedProjects.includes(c.id) ? 'selected' : '') + '>' + esc(c.label) + ' (' + esc(c.id) + ')</option>').join('') +
+        '</select><p class="help-text">Use Ctrl/Cmd para selecionar múltiplos. Para exclusiva, selecione exatamente um.</p></div>';
+    }
+    html('modalBody', '<form class="hub-form" id="consumoModeForm">' +
+      optionsHtml + projectsHtml +
+      '</form>');
+    this.dialogAction = async () => {
+      const form = id('consumoModeForm');
+      if (!form.reportValidity()) return;
+      const modo = document.querySelector('input[name="consumoModeRadio"]:checked')?.value;
+      const projectsEl = id('consumoModeProjects');
+      const projects = projectsEl ? Array.from(projectsEl.selectedOptions).map(o => o.value) : [];
+      if (modo === 'exclusiva' && projects.length !== 1) throw new Error('Exclusiva requer exatamente um cliente ou projeto.');
+      await this.api('/admin/accounts/' + encodeURIComponent(row.id) + '/mode', {
+        method: 'PATCH', body: { modo, allowedProjects: projects },
+      });
+      this.toast('Modalidade atualizada: ' + this.consumoModeLabel(modo));
+      await this.loadConsumo();
+    };
+    id('modalOverlay').showModal();
+  }
+
+  openConsumoLimitsModal(row) {
+    text('modalTitle', 'Limites · ' + esc(row.accountName));
+    text('modalConfirm', 'Salvar');
+    id('modalConfirm').classList.remove('btn-danger');
+    html('modalBody', '<form class="hub-form" id="consumoLimitsForm">' +
+      '<div class="form-row">' +
+      '<div class="form-group"><label for="consumoDailyLimit">Limite diário (pesquisas)</label><input id="consumoDailyLimit" type="number" min="1" max="1000000" value="' +
+      (row.dailyLimit ?? '') + '"></div>' +
+      '<div class="form-group"><label for="consumoMonthlyLimit">Limite mensal (pesquisas)</label><input id="consumoMonthlyLimit" type="number" min="1" max="100000000" value="' +
+      (row.monthlyLimit ?? '') + '"></div>' +
+      '</div><p class="help-text">Deixe em branco para usar o padrão do provedor. Insira 0 para remover um limite definido.</p></form>');
+    this.dialogAction = async () => {
+      const daily = value('consumoDailyLimit');
+      const monthly = value('consumoMonthlyLimit');
+      const body = {};
+      if (daily !== '') body.dailyLimit = Number(daily) || null;
+      if (monthly !== '') body.monthlyLimit = Number(monthly) || null;
+      await this.api('/admin/accounts/' + encodeURIComponent(row.id) + '/limits', { method: 'PATCH', body });
+      this.toast('Limites atualizados');
+      await this.loadConsumo();
+    };
+    id('modalOverlay').showModal();
+    id('consumoDailyLimit')?.focus();
+  }
+
+  openConsumoAuthorizedModal(row) {
+    text('modalTitle', 'Clientes e projetos autorizados · ' + esc(row.accountName));
+    text('modalConfirm', 'Salvar');
+    id('modalConfirm').classList.remove('btn-danger');
+    html('modalBody', '<form class="hub-form" id="consumoAuthorizedForm">' +
+      '<div class="form-group"><label>Selecionar consumidores autorizados (Ctrl/Cmd para múltipla seleção)</label>' +
+      '<select id="consumoAuthorizedSelect" multiple size="8">' +
+      (this.consumoConsumers ?? []).map(c => '<option value="' + esc(c.id) + '" ' +
+      (row.authorized.map(a => a.id).includes(c.id) ? 'selected' : '') + '>' + esc(c.label) + ' (' + esc(c.id) + ')</option>').join('') +
+      '</select><p class="help-text">Define quem pode utilizar esta conta/credencial de provedor.</p></div></form>');
+    this.dialogAction = async () => {
+      const select = id('consumoAuthorizedSelect');
+      const projects = Array.from(select.selectedOptions).map(o => o.value);
+      await this.api('/admin/accounts/' + encodeURIComponent(row.id) + '/mode', {
+        method: 'PATCH', body: { modo: row.modo === 'privada' ? 'compartilhada-seletiva' : row.modo, allowedProjects: projects },
+      });
+      this.toast('Autorizados atualizados');
+      await this.loadConsumo();
+    };
+    id('modalOverlay').showModal();
+    id('consumoAuthorizedSelect')?.focus();
   }
 
   /* ---------- Accounts ---------- */

@@ -1096,6 +1096,27 @@ server.patch('/api/admin/consumers/:id', async request => {
     const id = accountIdParam.parse(request.params.id);
     return hub.revokeAccount(id);
   });
+  server.get('/api/admin/consumo/inventory', async () => hub.consumoInventory());
+  server.get('/api/admin/consumo/by-consumer/:id', async request => {
+    const id = slug.parse(request.params.id);
+    return hub.consumoByConsumer(id);
+  });
+  server.patch('/api/admin/accounts/:id/mode', async request => {
+    const id = accountIdParam.parse(request.params.id);
+    const input = z.object({
+      modo: z.enum(['privada', 'compartilhada-geral', 'compartilhada-seletiva', 'exclusiva']),
+      allowedProjects: z.array(slug).optional(),
+    }).strict().parse(request.body);
+    return hub.setAccountMode(id, input);
+  });
+  server.patch('/api/admin/accounts/:id/limits', async request => {
+    const id = accountIdParam.parse(request.params.id);
+    const input = z.object({
+      dailyLimit: z.number().int().min(1).optional().nullable(),
+      monthlyLimit: z.number().int().min(1).optional().nullable(),
+    }).strict().parse(request.body);
+    return hub.setAccountLimits(id, input);
+  });
   server.put('/api/admin/consumers/:id/password', async request => {
     const id = slug.parse(request.params.id);
     const { password } = z.object({ password: z.string().min(15).max(128) }).strict().parse(request.body);

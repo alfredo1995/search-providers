@@ -466,6 +466,7 @@
             </div>
             <div class="table-container"><div id="clientBatchActions"></div><table class="data-table" id="clientsTable">
               <thead><tr>
+                <th scope="col" class="num" style="width: 44px; text-align: center;"><input type="checkbox" id="clientSelectAllHeader" title="Selecionar todos os clientes filtrados" aria-label="Selecionar todos os clientes filtrados"></th>
                 <th scope="col">Cliente</th><th scope="col">Estado</th><th scope="col" class="num">Pesquisas</th>
                 <th scope="col" class="num">Fontes</th><th scope="col">Cota diária</th><th scope="col">Última atividade</th>
                 <th scope="col">Ações</th>
@@ -480,6 +481,72 @@
               </div>
             </p>
           </div>
+        </div>
+      </section>
+
+      <!-- View: Consumo (gerenciamento e distribuição centralizada de cotas) -->
+      <section class="view usage-view" id="view-consumo" data-view="consumo">
+        <div class="card">
+          <div class="card-header">
+            <h2>Consumo</h2>
+            <span class="chart-sub">Gerenciamento e distribuição centralizada de cotas de provedores</span>
+            <div class="consumo-toolbar">
+              <label class="provider-search">
+                <span class="visually-hidden">Buscar conta ou provedor</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+                <input id="consumoSearch" type="search" placeholder="Buscar conta ou provedor">
+              </label>
+              <label>
+                <span class="visually-hidden">Modalidade de acesso</span>
+                <select id="consumoMode"><option value="">Todas as modalidades</option><option value="privada">Privada administrativa</option><option value="compartilhada-geral">Compartilhada geral</option><option value="compartilhada-seletiva">Compartilhada seletiva</option><option value="exclusiva">Exclusiva</option></select>
+              </label>
+              <label>
+                <span class="visually-hidden">Disponibilidade</span>
+                <select id="consumoStatus"><option value="">Todas</option><option value="available">Disponível</option><option value="blocked">Bloqueada</option><option value="quota_exhausted">Cota esgotada</option><option value="cost_blocked">Custo não confirmado</option><option value="disabled">Desabilitada</option></select>
+              </label>
+              <span id="consumoCount" class="provider-count" role="status"></span>
+              <button class="btn btn-primary btn-sm" id="consumoRefreshBtn" type="button">Atualizar</button>
+            </div>
+          </div>
+          <div class="consumo-kpis" id="consumoKpis"></div>
+          <div class="chart-grid chart-grid-2">
+            <div class="card chart-card">
+              <div class="card-header"><h2>Distribuição por modalidade</h2></div>
+              <div class="chart-body"><canvas id="chartConsumoMode" role="img" aria-label="Cotas por modalidade de acesso"></canvas></div>
+              <div id="chartConsumoModeDist"></div>
+            </div>
+            <div class="card chart-card">
+              <div class="card-header"><h2>Distribuição por provedor</h2></div>
+              <div class="chart-body"><canvas id="chartConsumoProvider" role="img" aria-label="Cotas por provedor"></canvas></div>
+              <div id="chartConsumoProviderDist"></div>
+            </div>
+          </div>
+          <div class="table-container consumo-table-wrap" tabindex="0" role="region" aria-label="Inventário centralizado de cotas e contas de provedor">
+            <table class="data-table" id="consumoTable">
+              <thead>
+                <tr>
+                  <th scope="col">Provedor</th>
+                  <th scope="col">Conta / credencial</th>
+                  <th scope="col">Proprietário original</th>
+                  <th scope="col">Modalidade de acesso</th>
+                  <th scope="col">Clientes e projetos autorizados</th>
+                  <th scope="col" class="num">Limite original (dia/mês)</th>
+                  <th scope="col" class="num">Limites internos (dia/mês)</th>
+                  <th scope="col" class="num">Consumo (dia/mês)</th>
+                  <th scope="col" class="num">Saldo disponível</th>
+                  <th scope="col" class="num">Utilizado</th>
+                  <th scope="col">Renovação</th>
+                  <th scope="col">Disponibilidade</th>
+                  <th scope="col">Última utilização</th>
+                  <th scope="col">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="consumoTableBody">
+                <tr><td colspan="14" class="loading">Carregando inventário de cotas…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p id="consumoEmpty" class="help-text" hidden>Nenhuma conta de provedor cadastrada.</p>
         </div>
       </section>
 
