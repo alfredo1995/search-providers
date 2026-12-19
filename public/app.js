@@ -319,35 +319,72 @@ class AdminPanel {
       text('modalTitle', 'Adicionar provedor');
       text('modalConfirm', 'Criar conta');
       html('modalBody', '<form class="hub-form account-form" id="modalAccountForm">' +
+        '<div class="form-section"><h4>Provedor</h4>' +
         '<div class="form-row">' +
         '<div class="form-group"><label for="modalAccountProvider">Provedor</label><input id="modalAccountProvider" list="modalAccountProviderList" required placeholder="ex.: serpapi"><datalist id="modalAccountProviderList"></datalist></div>' +
         '<div class="form-group"><label for="modalAccountName">Nome da conta</label><input id="modalAccountName" required maxlength="120" placeholder="Ex.: Conta pessoal"></div>' +
-        '</div>' +
+        '</div></div>' +
+        '<div class="form-section"><h4>Conta</h4>' +
         '<div class="form-row">' +
-        '<div class="form-group"><label for="modalAccountOwnerId">Owner ID</label><input id="modalAccountOwnerId" required maxlength="100" placeholder="alfredo-gomes-1995"></div>' +
-        '<div class="form-group"><label for="modalAccountOwnerName">Owner name</label><input id="modalAccountOwnerName" required maxlength="120" placeholder="Alfredo"></div>' +
-        '<div class="form-group"><label for="modalAccountOwnerEmail">Owner email</label><input id="modalAccountOwnerEmail" type="email" maxlength="254" placeholder="opcional"></div>' +
-        '</div>' +
+        '<div class="form-group"><label for="modalAccountOwnerId">ID do proprietário</label><input id="modalAccountOwnerId" required maxlength="100" placeholder="alfredo-gomes-1995"></div>' +
+        '<div class="form-group"><label for="modalAccountOwnerName">Nome do proprietário</label><input id="modalAccountOwnerName" required maxlength="120" placeholder="Alfredo"></div>' +
+        '<div class="form-group"><label for="modalAccountOwnerEmail">Email do proprietário</label><input id="modalAccountOwnerEmail" type="email" maxlength="254" placeholder="opcional"></div>' +
+        '</div></div>' +
+        '<div class="form-section"><h4>Credencial</h4>' +
         '<div class="form-row">' +
         '<div class="form-group"><label for="modalAccountApiKey">API key</label><input id="modalAccountApiKey" type="password" maxlength="2048" autocomplete="off" placeholder="Opcional para provedores sem chave"></div>' +
-        '<div class="form-group"><label for="modalAccountProjects">Projetos autorizados</label><input id="modalAccountProjects" required placeholder="consumer-a, consumer-b"><p class="help-text">Use nomes de consumidor ou projeto separados por vírgula.</p></div>' +
-        '</div>' +
+        '</div></div>' +
+        '<div class="form-section"><h4>Limites</h4>' +
         '<div class="form-row">' +
         '<div class="form-group"><label for="modalAccountPriority">Prioridade</label><input id="modalAccountPriority" type="number" min="0" max="10000" value="100"></div>' +
         '<div class="form-group"><label for="modalAccountRateLimit">Requisições por segundo</label><input id="modalAccountRateLimit" type="number" min="1" max="10000" value="1"></div>' +
         '<div class="form-group"><label for="modalAccountDailyLimit">Limite diário</label><input id="modalAccountDailyLimit" type="number" min="1" max="1000000" placeholder="Padrão do provedor"></div>' +
         '<div class="form-group"><label for="modalAccountMonthlyLimit">Limite mensal</label><input id="modalAccountMonthlyLimit" type="number" min="1" max="100000000" placeholder="Padrão do provedor"></div>' +
-        '</div>' +
+        '</div></div>' +
+        '<div class="form-section"><h4>Permissões</h4>' +
         '<div class="form-row">' +
-        '<label class="form-check"><input type="radio" name="modalAccountVisibility" value="PRIVATE" checked> Conta privada</label>' +
-        '<label class="form-check"><input type="radio" name="modalAccountVisibility" value="SHARED"> Compartilhada</label>' +
-        '<label class="form-check"><input type="checkbox" id="modalAccountSharing"> Autorizar compartilhamento</label>' +
-        '<label class="form-check"><input type="checkbox" id="modalAccountZeroCost"> Confirmei que a conta é gratuita e bloqueia cobrança/recarga</label>' +
-        '</div>' +
+        '<div class="form-group" id="cps-container-provider"></div>' +
+        '</div></div>' +
+        '<div class="form-section cps-advanced" style="display: none;"><h4>Configurações avançadas</h4>' +
+        '<div class="form-row">' +
+        '<label class="form-check"><input type="radio" name="modalAccountVisibility" value="PRIVATE" checked> Privada administrativa</label>' +
+        '<label class="form-check"><input type="radio" name="modalAccountVisibility" value="SHARED"> Compartilhada geral</label>' +
+        '<label class="form-check"><input type="checkbox" id="modalAccountSharing"> Autorizar compartilhamento pelo proprietário</label>' +
+        '<label class="form-check"><input type="checkbox" id="modalAccountZeroCost"> Confirmei que a conta é gratuita e bloqueia cobrança/recarga automática</label>' +
+        '</div></div>' +
+        '<div class="form-row" style="margin-top: 12px;"><button type="button" class="btn btn-secondary" id="toggleAdvanced">Mostrar configurações avançadas</button></div>' +
         '</form>');
+      
       const providerList = id('modalAccountProviderList');
       providerList.innerHTML = (this.providers ?? []).map(row => '<option value="' + esc(row.name) + '"></option>').join('');
+      
+      // Initialize ClientProjectSelector for provider modal
+      this.cpsProvider = new window.ClientProjectSelector(id('cps-container-provider'), {
+        name: 'providerAllowedProjects',
+        placeholder: 'Buscar cliente ou projeto...',
+        multiple: true,
+        showSelectAll: true,
+        showClear: true,
+        onChange: (selection) => {
+          this.providerSelection = selection;
+        }
+      });
+      
+      // Toggle advanced settings
+      id('toggleAdvanced').onclick = () => {
+        const advanced = document.querySelector('.cps-advanced');
+        const btn = id('toggleAdvanced');
+        if (advanced.style.display === 'none') {
+          advanced.style.display = 'block';
+          btn.textContent = 'Ocultar configurações avançadas';
+        } else {
+          advanced.style.display = 'none';
+          btn.textContent = 'Mostrar configurações avançadas';
+        }
+      };
+      
       this.dialogAction = async () => {
+        const visibility = document.querySelector('input[name="modalAccountVisibility"]:checked')?.value ?? 'PRIVATE';
         const body = {
           provider: value('modalAccountProvider'),
           ownerId: value('modalAccountOwnerId'),
@@ -355,12 +392,13 @@ class AdminPanel {
           ownerEmail: value('modalAccountOwnerEmail') || undefined,
           accountName: value('modalAccountName'),
           apiKey: value('modalAccountApiKey') || undefined,
-          visibility: document.querySelector('input[name="modalAccountVisibility"]:checked')?.value ?? 'PRIVATE',
+          visibility: visibility,
           priority: Number(value('modalAccountPriority')) || 100,
           rateLimit: Number(value('modalAccountRateLimit')) || 1,
           dailyLimit: value('modalAccountDailyLimit') ? Number(value('modalAccountDailyLimit')) : undefined,
           monthlyLimit: value('modalAccountMonthlyLimit') ? Number(value('modalAccountMonthlyLimit')) : undefined,
-          allowedProjects: list(value('modalAccountProjects'), ',').map(project => project.toLowerCase()),
+          allowedClients: this.providerSelection?.clients?.map(c => c.id) ?? [],
+          allowedProjects: this.providerSelection?.projects?.map(p => p.id) ?? [],
           sharingAuthorized: id('modalAccountSharing').checked,
           zeroCostConfirmed: id('modalAccountZeroCost').checked,
         };
@@ -1173,16 +1211,94 @@ class AdminPanel {
     const critical = readings.filter(row => { const p = pctOf(row); return p != null && p >= 90 && p < 100; }).length;
     const exhausted = readings.filter(row => { const p = pctOf(row); return p != null && p >= 100; }).length
       + this.providers.filter(row => row.status === 'quota_exhausted').length;
+
+    // Consolidated credit indicator
+    let totalConfigured = 0;
+    let totalUsed = 0;
+    let totalAvailable = 0;
+    let hasUnlimited = false;
+    let hasUnknown = false;
+    let hasOutdated = false;
+    let lastUpdated = null;
+
+    for (const row of this.providers) {
+      const daily = row.quota?.daily;
+      const monthly = row.quota?.monthly;
+      const account = row.quota?.account;
+
+      // Check for unlimited/unknown/outdated
+      if (daily?.limit == null && monthly?.limit == null && !account?.limit) {
+        hasUnknown = true;
+      }
+      if (daily?.limit === Infinity || monthly?.limit === Infinity || account?.limit === Infinity) {
+        hasUnlimited = true;
+      }
+      if (daily?.checkedAt || monthly?.checkedAt || account?.checkedAt) {
+        const checked = new Date(daily?.checkedAt || monthly?.checkedAt || account?.checkedAt);
+        if (lastUpdated === null || checked > lastUpdated) {
+          lastUpdated = checked;
+        }
+      }
+      // Check if quota data is stale (older than 1 hour)
+      const now = Date.now();
+      const staleThreshold = 60 * 60 * 1000;
+      if ((daily?.checkedAt && now - new Date(daily.checkedAt).getTime() > staleThreshold) ||
+          (monthly?.checkedAt && now - new Date(monthly.checkedAt).getTime() > staleThreshold) ||
+          (account?.checkedAt && now - new Date(account.checkedAt).getTime() > staleThreshold)) {
+        hasOutdated = true;
+      }
+
+      // Sum up daily limits (only count each provider once)
+      if (daily?.limit != null && daily?.limit !== Infinity) {
+        totalConfigured += daily.limit;
+        totalUsed += daily.used ?? 0;
+        totalAvailable += daily.remaining ?? 0;
+      } else if (monthly?.limit != null && monthly?.limit !== Infinity) {
+        totalConfigured += monthly.limit;
+        totalUsed += monthly.used ?? 0;
+        totalAvailable += monthly.remaining ?? 0;
+      }
+      // Note: We don't add account limits to avoid double counting
+    }
+
+    const pctUsed = totalConfigured > 0 ? (100 * totalUsed / totalConfigured).toFixed(1) : null;
+    const consolidatedPct = pctUsed ? pctUsed.replace('.', ',') + '%' : '-';
+    const consolidatedAvailable = totalAvailable > 0 ? fmt(totalAvailable) : '0';
+    const consolidatedUsed = totalUsed > 0 ? fmt(totalUsed) : '0';
+    const consolidatedTotal = totalConfigured > 0 ? fmt(totalConfigured) : '0';
+
     const cards = [
       ['Cotas configuradas', readings.length, this.providers.length + ' provedores'],
       ['Próximas do limite', near, '70-89% utilizado'],
       ['Críticas', critical, '90-99% utilizado'],
       ['Esgotadas', exhausted, 'limite atingido'],
+      ['Total de créditos', consolidatedTotal, 'Disponível: ' + consolidatedAvailable + ' . Utilizado: ' + consolidatedUsed + ' (' + consolidatedPct + ')'],
     ];
     html('quotaKpis', cards.map(([name, value, note]) =>
       '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
       '<span class="metric-label">' + esc(name) + '</span>' + (note ? '<span class="metric-note">' + esc(note) + '</span>' : '') +
       '</div></div>').join(''));
+
+    // Add progress bar and details for consolidated credits
+    if (totalConfigured > 0) {
+      const progressHtml = '<div class="quota-consolidated" style="margin-top: 12px; padding: 12px; background: var(--bg-tertiary); border-radius: var(--radius);">' +
+        '<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">' +
+        '<div style="flex: 1; min-width: 200px; height: 8px; background: var(--bg-field); border-radius: 4px; overflow: hidden;">' +
+        '<div class="quota-fill" style="width: ' + Math.min(100, parseFloat(pctUsed)) + '%; background: ' +
+        (parseFloat(pctUsed) >= 90 ? 'var(--danger)' : parseFloat(pctUsed) >= 70 ? 'var(--warning)' : 'var(--success)') +
+        '; height: 100%; transition: width 0.5s ease;"></div>' +
+        '</div>' +
+        '<small style="color: var(--text-muted); white-space: nowrap;">' + consolidatedPct + ' utilizado</small>' +
+        '</div>' +
+        '<div style="margin-top: 8px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 11px; color: var(--text-secondary);">' +
+        (hasUnlimited ? '<span>⚠ Alguns provedores com cota ilimitada</span>' : '') +
+        (hasUnknown ? '<span>? Alguns provedores com cota desconhecida</span>' : '') +
+        (hasOutdated ? '<span>⏱ Alguns dados de cota desatualizados</span>' : '') +
+        (lastUpdated ? '<span>Última atualização: ' + date(lastUpdated) + '</span>' : '') +
+        '</div>' +
+        '</div>';
+      html('quotaKpis', id('quotaKpis').innerHTML + progressHtml);
+    }
   }
 
   quotaPeriods(row) {
@@ -1411,7 +1527,7 @@ class AdminPanel {
     const providersWithKeys = Object.keys(accountsByProvider);
     const allProviders = [...new Set([...providersWithKeys, ...providerCatalog.map(p => p.name)])];
     
-    text('modalTitle', 'Adicionar API Keys');
+    text('modalTitle', 'Adicionar API Key');
     text('modalConfirm', 'Validar e salvar chave');
     id('modalConfirm').classList.remove('btn-danger');
     
@@ -1423,48 +1539,54 @@ class AdminPanel {
         esc(label) + (hasExistingKeys ? ' . ' + accountsByProvider[name].length + ' chave(s) salva(s)' : '') + '</option>';
     }).join('');
     
-    const clientOptions = (this.clients ?? []).filter(c => !c.paused && !c.removedAt).map(c =>
-      '<option value="' + esc(c.id) + '">' + esc(c.label) + ' (' + esc(c.id) + ')</option>'
-    ).join('');
-    
     html('modalBody', '<form class="hub-form" id="apiKeysForm">' +
-      '<div class="form-group">' +
-      '<label for="apiKeyProvider">Provedor</label>' +
-      '<select id="apiKeyProvider" required>' +
-      '<option value="">Selecione o provedor</option>' +
-      providerOptions +
-      '</select>' +
-      '</div>' +
-      '<div class="form-group">' +
-      '<label for="apiKeyValue">API Key</label>' +
-      '<input id="apiKeyValue" type="password" maxlength="2048" autocomplete="off" placeholder="Cole a API Key aqui" required>' +
-      '<button type="button" class="btn btn-secondary btn-sm" style="margin-top: 6px;" onclick="document.getElementById(\'apiKeyValue\').type = document.getElementById(\'apiKeyValue\').type === \'password\' ? \'text\' : \'password\'; this.textContent = document.getElementById(\'apiKeyValue\').type === \'password\' ? \'Mostrar\' : \'Ocultar\'">Mostrar</button>' +
-      '</div>' +
-      '<div class="form-group">' +
-      '<label for="apiKeyAvailability">Disponibilidade</label>' +
-      '<select id="apiKeyAvailability" required>' +
-      '<option value="public">Pública (todos os projetos consumidores)</option>' +
-      '<option value="restricted">Restrita (projetos selecionados)</option>' +
-      '<option value="private" selected>Privada (somente administrador)</option>' +
-      '</select>' +
-      '</div>' +
-      '<div id="apiKeyRestrictedClients" hidden>' +
-      '<div class="form-group">' +
-      '<label>Projetos autorizados (múltipla seleção com Ctrl/Cmd)</label>' +
-      '<select id="apiKeyClients" multiple size="6" style="min-height: 140px;">' +
-      clientOptions +
-      '</select>' +
-      '<p class="help-text">Selecione um ou mais projetos consumidores que poderão usar esta chave.</p>' +
-      '</div>' +
-      '</div>' +
+      '<div class="form-section"><h4>Provedor</h4>' +
+      '<div class="form-row">' +
+      '<div class="form-group"><label for="apiKeyProvider">Provedor</label><select id="apiKeyProvider" required><option value="">Selecione o provedor</option>' + providerOptions + '</select></div>' +
+      '<div class="form-group"><label for="apiKeyAccountName">Nome da chave</label><input id="apiKeyAccountName" required maxlength="120" placeholder="Ex.: Chave produção serpapi"></div>' +
+      '</div></div>' +
+      '<div class="form-section"><h4>Credencial</h4>' +
+      '<div class="form-row">' +
+      '<div class="form-group"><label for="apiKeyValue">API Key</label><input id="apiKeyValue" type="password" maxlength="2048" autocomplete="off" placeholder="Cole a API Key aqui" required><button type="button" class="btn btn-secondary btn-sm" style="margin-top: 6px;" onclick="document.getElementById(\'apiKeyValue\').type = document.getElementById(\'apiKeyValue\').type === \'password\' ? \'text\' : \'password\'; this.textContent = document.getElementById(\'apiKeyValue\').type === \'password\' ? \'Mostrar\' : \'Ocultar\'">Mostrar</button></div>' +
+      '</div></div>' +
+      '<div class="form-section"><h4>Modalidade de acesso</h4>' +
+      '<div class="form-row">' +
+      '<div class="form-group"><label for="apiKeyAvailability">Disponibilidade</label><select id="apiKeyAvailability" required><option value="private">Privada administrativa</option><option value="shared">Compartilhada geral</option><option value="selective">Compartilhada seletiva</option><option value="exclusive">Exclusiva</option></select></div>' +
+      '</div></div>' +
+      '<div class="form-section" id="apiKeyProjectsSection" hidden><h4>Clientes e projetos autorizados</h4>' +
+      '<div class="form-row"><div class="form-group" id="cps-container-apikey"></div></div>' +
+      '<p class="help-text" id="apiKeyProjectsHint">Selecione os clientes e/ou projetos que terão acesso a esta chave.</p></div>' +
       '<p class="help-text">A chave será validada com uma requisição real gratuita antes de ser ativada. Chaves duplicadas serão rejeitadas.</p>' +
       '</form>');
     
-    // Toggle restricted clients field
+    // Initialize ClientProjectSelector for API Key modal
+    this.cpsApiKey = new window.ClientProjectSelector(id('cps-container-apikey'), {
+      name: 'apiKeyAllowedProjects',
+      placeholder: 'Buscar cliente ou projeto...',
+      multiple: true,
+      showSelectAll: true,
+      showClear: true,
+      onChange: (selection) => {
+        this.apiKeySelection = selection;
+      }
+    });
+    
+    // Toggle projects section based on availability
     const availabilitySelect = id('apiKeyAvailability');
-    const restrictedDiv = id('apiKeyRestrictedClients');
+    const projectsSection = id('apiKeyProjectsSection');
+    const projectsHint = id('apiKeyProjectsHint');
+    
     availabilitySelect.onchange = () => {
-      restrictedDiv.hidden = availabilitySelect.value !== 'restricted';
+      const val = availabilitySelect.value;
+      if (val === 'selective') {
+        projectsSection.hidden = false;
+        projectsHint.textContent = 'Selecione os clientes e/ou projetos que terão acesso a esta chave.';
+      } else if (val === 'exclusive') {
+        projectsSection.hidden = false;
+        projectsHint.textContent = 'Selecione exatamente UM cliente ou projeto que terá acesso exclusivo a esta chave.';
+      } else {
+        projectsSection.hidden = true;
+      }
     };
     
     this.dialogAction = async () => {
@@ -1473,12 +1595,28 @@ class AdminPanel {
       
       const provider = value('apiKeyProvider');
       const apiKey = value('apiKeyValue');
+      const accountName = value('apiKeyAccountName');
       const availability = value('apiKeyAvailability');
-      const clients = availability === 'restricted' 
-        ? Array.from(id('apiKeyClients').selectedOptions).map(opt => opt.value)
-        : [];
       
-      // Validate key with a real request
+      let allowedClients = [];
+      let allowedProjects = [];
+      
+      if (availability === 'selective' || availability === 'exclusive') {
+        const selection = this.apiKeySelection;
+        if (selection) {
+          allowedClients = selection.clients?.map(c => c.id) ?? [];
+          allowedProjects = selection.projects?.map(p => p.id) ?? [];
+        }
+        
+        if (availability === 'exclusive') {
+          const total = allowedClients.length + allowedProjects.length;
+          if (total !== 1) {
+            throw new Error('Modalidade Exclusiva exige exatamente UM destinatário (cliente OU projeto).');
+          }
+        }
+      }
+      
+      // Validate key with a real request (cost-zero check)
       const testResult = await this.testProviderKey(provider, apiKey);
       if (!testResult.success) {
         throw new Error('Falha na validação da chave: ' + (testResult.reason || 'Erro desconhecido'));
@@ -1493,15 +1631,20 @@ class AdminPanel {
         }
       }
       
-      // Create account with the API key
-      const ownerId = 'admin'; // Admin-managed keys
-      const ownerName = 'Administrador';
-      const accountName = 'API Key ' + new Date().toLocaleString('pt-BR');
-      const visibility = availability === 'public' ? 'SHARED' : availability === 'restricted' ? 'SHARED' : 'PRIVATE';
+      // Map availability to visibility
+      const visibilityMap = {
+        'private': 'PRIVATE',
+        'shared': 'SHARED',
+        'selective': 'SHARED',
+        'exclusive': 'SHARED',
+      };
+      const visibility = visibilityMap[availability];
       const sharingAuthorized = availability !== 'private';
-      const allowedProjects = availability === 'restricted' ? clients : ['admin'];
       
-      await this.api('/admin/accounts', { method: 'POST', body: {
+      const ownerId = 'admin';
+      const ownerName = 'Administrador';
+      
+      const body = {
         provider,
         ownerId,
         ownerName,
@@ -1513,10 +1656,13 @@ class AdminPanel {
         rateLimit: 1,
         dailyLimit: undefined,
         monthlyLimit: undefined,
+        allowedClients,
         allowedProjects,
         sharingAuthorized,
         zeroCostConfirmed: true,
-      }});
+      };
+      
+      await this.api('/admin/accounts', { method: 'POST', body });
       
       this.toast('API Key validada e salva com sucesso');
       await this.loadAccounts();

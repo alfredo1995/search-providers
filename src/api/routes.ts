@@ -896,6 +896,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
 
   const cap = z.number().int().nonnegative().max(1000000000);
   const accountIdParam = z.string().regex(/^acc-[a-z0-9]{8,32}$/);
+  const accessModeEnum = z.enum(['PRIVADA', 'COMPARTILHADA_GERAL', 'COMPARTILHADA_SELETIVA', 'EXCLUSIVA']);
   const accountCreateInput = z.object({
     provider: slug,
     ownerId: z.string().trim().min(1).max(100),
@@ -903,12 +904,13 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     ownerEmail: z.string().email().max(254).optional(),
     accountName: z.string().trim().min(1).max(120),
     apiKey: z.string().trim().min(1).max(2048).optional(),
+    accessMode: accessModeEnum.optional(),
     visibility: z.enum(['PRIVATE', 'SHARED']).default('PRIVATE'),
     priority: z.number().int().min(0).max(10000).default(100),
     rateLimit: z.number().int().min(1).max(10000).default(1),
     dailyLimit: z.number().int().min(1).max(1000000).optional(),
     monthlyLimit: z.number().int().min(1).max(100000000).optional(),
-    allowedProjects: z.array(slug).min(1).max(100),
+    allowedProjects: z.array(slug).max(100).optional().default([]),
     sharingAuthorized: z.boolean().default(false),
     zeroCostConfirmed: z.boolean().default(false),
     metadata: z.record(z.string(), z.unknown()).optional(),
@@ -920,6 +922,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     accountName: z.string().trim().min(1).max(120).optional(),
     apiKey: z.string().trim().min(1).max(2048).optional(),
     clearCredential: z.boolean().optional(),
+    accessMode: accessModeEnum.optional(),
     visibility: z.enum(['PRIVATE', 'SHARED']).optional(),
     enabled: z.boolean().optional(),
     status: z.enum(['PENDING', 'ACTIVE', 'COST_BLOCKED', 'SHARING_RESTRICTED', 'REVOKED']).optional(),
@@ -927,7 +930,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     rateLimit: z.number().int().min(1).max(10000).optional(),
     dailyLimit: z.number().int().min(1).max(1000000).nullable().optional().transform(value => value ?? undefined),
     monthlyLimit: z.number().int().min(1).max(100000000).nullable().optional().transform(value => value ?? undefined),
-    allowedProjects: z.array(slug).min(1).max(100).optional(),
+    allowedProjects: z.array(slug).max(100).optional(),
     sharingAuthorized: z.boolean().optional(),
     zeroCostConfirmed: z.boolean().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),

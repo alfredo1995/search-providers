@@ -107,6 +107,7 @@ export interface ProviderAccountInput {
   ownerEmail?: string;
   accountName: string;
   apiKey?: string;
+  accessMode?: 'PRIVADA' | 'COMPARTILHADA_GERAL' | 'COMPARTILHADA_SELETIVA' | 'EXCLUSIVA';
   visibility?: AccountVisibility;
   priority?: number;
   rateLimit?: number;

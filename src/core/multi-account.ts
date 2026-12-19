@@ -50,8 +50,36 @@ export function maskSecret(value?: string): string | undefined {
 }
 
 export function normalizeAccountInput(input: ProviderAccountInput): ProviderAccountInput {
-  const allowedProjects = [...new Set(input.allowedProjects.map(project => project.trim().toLowerCase()))]
+  const accessMode = input.accessMode;
+  let visibility: 'PRIVATE' | 'SHARED' = input.visibility ?? 'PRIVATE';
+  let sharingAuthorized = input.sharingAuthorized ?? false;
+  let allowedProjects = [...new Set(input.allowedProjects.map(project => project.trim().toLowerCase()))]
     .filter(project => project.length > 0);
+
+  if (accessMode) {
+    switch (accessMode) {
+      case 'PRIVADA':
+        visibility = 'PRIVATE';
+        sharingAuthorized = false;
+        allowedProjects = [];
+        break;
+      case 'COMPARTILHADA_GERAL':
+        visibility = 'SHARED';
+        sharingAuthorized = true;
+        allowedProjects = [];
+        break;
+      case 'COMPARTILHADA_SELETIVA':
+        visibility = 'SHARED';
+        sharingAuthorized = true;
+        break;
+      case 'EXCLUSIVA':
+        visibility = 'SHARED';
+        sharingAuthorized = true;
+        allowedProjects = allowedProjects.slice(0, 1);
+        break;
+    }
+  }
+
   return {
     ...input,
     accountName: input.accountName.trim(),
@@ -62,6 +90,8 @@ export function normalizeAccountInput(input: ProviderAccountInput): ProviderAcco
     priority: input.priority ?? 100,
     rateLimit: input.rateLimit ?? 1,
     metadata: input.metadata,
+    visibility,
+    sharingAuthorized,
   };
 }
 
