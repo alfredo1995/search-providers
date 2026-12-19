@@ -3,12 +3,12 @@ const value = name => id(name).value.trim();
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
-const date = value => value ? new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
-const shortDate = value => value ? new Date(value).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
+const date = value => value ? new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '-';
+const shortDate = value => value ? new Date(value).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '-';
 const list = (value, separator = ',') => value.split(separator).map(item => item.trim()).filter(Boolean);
 const num = new Intl.NumberFormat('pt-BR');
-const fmt = value => value == null ? '—' : num.format(value);
-const pct = value => value == null ? '—' : (value <= 1 ? value * 100 : value).toFixed(1) + '%';
+const fmt = value => value == null ? '-' : num.format(value);
+const pct = value => value == null ? '-' : (value <= 1 ? value * 100 : value).toFixed(1) + '%';
 
 const label = {
   available: 'Disponível', disabled: 'Desabilitado', unconfigured: 'Não configurado', untested: 'Não testado',
@@ -47,7 +47,7 @@ const providerIcons = {
 const providerIcon = name => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
   'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + providerIcons[name] + '</svg>';
 const providerButton = (row, route, icon, title, disabled = false) => '<button type="button" class="btn provider-action" ' +
-  'data-action="' + route + '" data-provider="' + esc(row.name) + '" aria-label="' + esc(title + ' · ' + row.name) +
+  'data-action="' + route + '" data-provider="' + esc(row.name) + '" aria-label="' + esc(title + ' . ' + row.name) +
   '" title="' + esc(title) + '"' + (disabled ? ' disabled' : '') + '>' + providerIcon(icon) +
   '<span class="provider-action-label">' + esc(title) + '</span></button>';
 
@@ -119,7 +119,7 @@ const CHART_COLORS = ['#4F46E5', '#818CF8', '#0D9488', '#D97706', '#DC2626', '#6
 // Distribuição em barras: cada item é [rótulo, quantidade, cor]. A lista HTML
 // abaixo do gráfico exibe quantidade e percentual de forma acessível.
 const distPct = (count, total) => total > 0
-  ? (count / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
+  ? (count / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '-';
 
 class AdminPanel {
   consumerKey = '';
@@ -206,7 +206,7 @@ class AdminPanel {
       });
       const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
       if (!response.ok) {
-        const detail = data?.issues?.map(row => row.path.join('.') + ' ' + row.message).join(' · ');
+        const detail = data?.issues?.map(row => row.path.join('.') + ' ' + row.message).join(' . ');
         const message = detail || data?.message || 'Resposta inesperada do servidor';
         const reference = data?.requestId ? ' Referência: ' + data.requestId + '.' : '';
         throw Object.assign(new Error(message + ' (HTTP ' + response.status + ', ' + path + ').' + reference), { data, status: response.status });
@@ -518,7 +518,7 @@ class AdminPanel {
         button.disabled = true;
         try {
           const run = await this.api('/discovery/projects/' + button.dataset.project + '/run', { method: 'POST', timeout: 120000 });
-          this.toast(label[run.status] + ' · ' + run.added + ' novas fontes');
+          this.toast(label[run.status] + ' . ' + run.added + ' novas fontes');
           await this.navigate('runs', true);
         } finally { button.disabled = false; }
       });
@@ -629,7 +629,7 @@ class AdminPanel {
       ]);
       this.providers = providers;
       const first = plan?.effectiveOrder?.[0];
-      text('providerFirst', first ? 'Primeiro na pesquisa web · ' + first :
+      text('providerFirst', first ? 'Primeiro na pesquisa web . ' + first :
         plan ? 'Pesquisa web sem provedor elegível' : 'Ordem efetiva da pesquisa web');
       this.renderProviderKpis();
       this.renderProviderCharts();
@@ -869,24 +869,24 @@ class AdminPanel {
       '<div class="metric-card"><div class="metric-info"><span class="metric-value">' + esc(value) + '</span>' +
       '<span class="metric-label">' + esc(name) + '</span>' + (note ? '<span class="metric-note">' + esc(note) + '</span>' : '') +
       '</div></div>').join(''));
-    text('dashNote', 'Período: ' + this.periodLabel() + ' · ' + metrics.totalSearches + ' pesquisas no histórico · ' +
-      metrics.providerAttempts + ' tentativas · ' + metrics.cachedSearches + ' respostas em cache · horário de Brasília');
+    text('dashNote', 'Período: ' + this.periodLabel() + ' . ' + metrics.totalSearches + ' pesquisas no histórico . ' +
+      metrics.providerAttempts + ' tentativas . ' + metrics.cachedSearches + ' respostas em cache . horário de Brasília');
     this.renderDashboardCharts(rows);
     this.renderAttention();
     html('qualityMetrics', [
-      ['Última execução automática', lastScheduledRun ? date(lastScheduledRun.started) + ' · ' + (label[lastScheduledRun.status] ?? lastScheduledRun.status) : 'Sem registro'],
-      ['Próxima execução automática', productivity?.nextRun ? date(productivity.nextRun) : '—'],
-      ['Consumidores ativos', productivity?.activeConsumers ?? '—'],
+      ['Última execução automática', lastScheduledRun ? date(lastScheduledRun.started) + ' . ' + (label[lastScheduledRun.status] ?? lastScheduledRun.status) : 'Sem registro'],
+      ['Próxima execução automática', productivity?.nextRun ? date(productivity.nextRun) : '-'],
+      ['Consumidores ativos', productivity?.activeConsumers ?? '-'],
       ['Tentativas em cotas diárias locais', providers.some(row => row.quota.daily?.limit != null)
         ? providers.reduce((total, row) => total + (row.quota.daily?.limit == null ? 0 : row.quota.daily.used), 0) : 'Indisponível'],
       ['Provedores integrados indisponíveis', integrated.filter(row => row.status !== 'available').length],
     ].map(([name, count]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(count) + '</dd></div>').join(''));
     html('dashboardQuality', [
-      ['Resultados úteis confirmados', productivity?.usefulResults ?? '—'],
-      ['Fontes relevantes verificadas', productivity?.relevantSources ?? '—'],
-      ['Fontes improdutivas', productivity?.unproductiveSources ?? '—'],
+      ['Resultados úteis confirmados', productivity?.usefulResults ?? '-'],
+      ['Fontes relevantes verificadas', productivity?.relevantSources ?? '-'],
+      ['Fontes improdutivas', productivity?.unproductiveSources ?? '-'],
       ['Aproveitamento dos resultados avaliados', productivity?.evaluatedResults
-        ? pct(productivity.usefulResults / productivity.evaluatedResults) : '—'],
+        ? pct(productivity.usefulResults / productivity.evaluatedResults) : '-'],
     ].map(([name, count]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(count) + '</dd></div>').join(''));
   }
 
@@ -932,7 +932,7 @@ class AdminPanel {
       ['Erro', totals.error, theme.danger],
     ];
     this.renderDistChart('chartResults', 'chartResultsDist', resultItems, totalResults);
-    text('chartResultsSub', totalResults + ' pesquisas · ' + this.sum(rows, 'cached') + ' em cache');
+    text('chartResultsSub', totalResults + ' pesquisas . ' + this.sum(rows, 'cached') + ' em cache');
 
     const statusGroups = {};
     for (const row of this.dash.providers) {
@@ -991,7 +991,7 @@ class AdminPanel {
         ctx.parentElement.appendChild(empty);
       }
     }
-    text('chartPerformanceSub', 'ms por pesquisa · fallbacks por período');
+    text('chartPerformanceSub', 'ms por pesquisa . fallbacks por período');
   }
   
   createGradient(ctx, color, alpha) {
@@ -1024,7 +1024,7 @@ class AdminPanel {
     const silent = providers.filter(row => row.status === 'available' && !row.observation?.timestamp).length;
     text('dashAttentionSub', attention.length
       ? attention.length + (attention.length === 1 ? ' ponto de atenção' : ' pontos de atenção') +
-        (silent ? ' · ' + silent + ' operacional' + (silent === 1 ? '' : 'is') + ' sem telemetria recente' : '')
+        (silent ? ' . ' + silent + ' operacional' + (silent === 1 ? '' : 'is') + ' sem telemetria recente' : '')
       : 'Nenhum ponto de atenção');
     html('dashAttention', attention.length
       ? attention.slice(0, 8).map(item =>
@@ -1116,7 +1116,7 @@ class AdminPanel {
     ).sort((a, b) => a.priority - b.priority);
     text('providerCount', rows.length + ' de ' + this.providers.length + ' provedores');
     const number = new Intl.NumberFormat('pt-BR');
-    const format = value => value == null ? '—' : number.format(value);
+    const format = value => value == null ? '-' : number.format(value);
     const meter = (period, window) => {
       if (period?.limit == null) return '';
       const percent = Math.min(100, Math.round(100 * period.used / period.limit));
@@ -1124,14 +1124,14 @@ class AdminPanel {
       return '<div class="provider-meter"><span>' + window + '</span><span>' + format(period.used) + ' / ' +
         format(period.limit) + '</span><progress class="' + tone + '" max="' + esc(period.limit) + '" value="' + esc(period.used) +
         '" aria-label="Consumo ' + window.toLowerCase() + '" title="' + esc(format(period.remaining) + ' restantes') +
-        '"></progress><small>' + percent + '% · ' + format(period.remaining) + ' restantes</small></div>';
+        '"></progress><small>' + percent + '% . ' + format(period.remaining) + ' restantes</small></div>';
     };
     html('providersTableBody', rows.map(row => {
       const observation = row.observation;
       const plan = row.quota.account?.plan ?? (row.quota.account?.freePlan ? 'Gratuito confirmado' :
         row.accessMode === 'keyless-free' ? 'Acesso público' : 'Plano indisponível');
       const access = row.accessMode === 'keyless-free' ? 'Sem chave' :
-        (label[row.authentication] ?? 'Acesso indisponível') + (row.hasCredential ? ' · salva' : '');
+        (label[row.authentication] ?? 'Acesso indisponível') + (row.hasCredential ? ' . salva' : '');
       const notes = [...new Set([row.reason, observation?.lastError].filter(Boolean))];
       const details = notes.length ? '<details class="provider-notes"><summary>' +
         (row.status === 'available' ? 'Ver ocorrência' : 'Ver motivo') + '</summary>' +
@@ -1146,7 +1146,7 @@ class AdminPanel {
         '</small></td><td class="provider-usage" data-column="Consumo">' +
         (usage || '<span class="provider-muted">' + esc(label[row.quota.state] ?? 'Indisponível') + '</span>') +
         '</td><td class="provider-latency num" data-column="Latência">' +
-        (observation?.latencyMs == null ? '—' : format(observation.latencyMs) + ' ms') +
+        (observation?.latencyMs == null ? '-' : format(observation.latencyMs) + ' ms') +
         (observation?.timestamp ? '<small title="Última verificação">' + esc(date(observation.timestamp)) + '</small>' : '') +
         '</td><td class="provider-management"><div class="provider-actions">' +
         providerButton(row, 'edit', 'edit', 'Configurar') +
@@ -1175,8 +1175,8 @@ class AdminPanel {
       + this.providers.filter(row => row.status === 'quota_exhausted').length;
     const cards = [
       ['Cotas configuradas', readings.length, this.providers.length + ' provedores'],
-      ['Próximas do limite', near, '70–89% utilizado'],
-      ['Críticas', critical, '90–99% utilizado'],
+      ['Próximas do limite', near, '70-89% utilizado'],
+      ['Críticas', critical, '90-99% utilizado'],
       ['Esgotadas', exhausted, 'limite atingido'],
     ];
     html('quotaKpis', cards.map(([name, value, note]) =>
@@ -1233,11 +1233,11 @@ class AdminPanel {
       const { used, limit, remaining, resetAt, checkedAt } = period;
       const percent = used != null && limit > 0 ? Math.round(100 * used / limit) : null;
       const tone = percent == null ? '' : percent >= 100 ? 'danger' : percent >= 90 ? 'danger' : percent >= 70 ? 'warning' : 'normal';
-      return '<div class="quota-reading"><h4>' + title + '</h4><p>' + esc(used ?? '—') + ' usados · ' +
-        esc(limit ?? '—') + ' de limite · ' + esc(remaining ?? '—') + ' restantes</p>' +
+      return '<div class="quota-reading"><h4>' + title + '</h4><p>' + esc(used ?? '-') + ' usados . ' +
+        esc(limit ?? '-') + ' de limite . ' + esc(remaining ?? '-') + ' restantes</p>' +
         (percent == null ? '' : '<div class="quota-bar"><div class="quota-fill ' + tone + '" style="width:' + Math.min(100, percent) + '%"></div></div>' +
           '<small>' + percent + '% utilizado</small>') +
-        '<small>Renovação ' + date(resetAt) + (checkedAt ? ' · consultada em ' + date(checkedAt) : '') + '</small></div>';
+        '<small>Renovação ' + date(resetAt) + (checkedAt ? ' . consultada em ' + date(checkedAt) : '') + '</small></div>';
     };
     const sortKey = this.quotaSort ?? 'name';
     const profiles = new Map(visible.map(row => [row.name, this.quotaProfile(row)]));
@@ -1255,7 +1255,7 @@ class AdminPanel {
       const bodyHtml = (hasLocalQuota
         ? reading('Cota local diária', row.quota.daily?.limit != null ? row.quota.daily : null) +
           reading('Cota local mensal', row.quota.monthly?.limit != null ? row.quota.monthly : null)
-        : '<p class="help-text">Cota local · ' + esc(this.quotaLine(row.quota)) + '</p>') +
+        : '<p class="help-text">Cota local . ' + esc(this.quotaLine(row.quota)) + '</p>') +
         (row.quota.account ? reading('Saldo externo', row.quota.account) :
           row.canReadAccount ? '<p class="help-text">Saldo externo indisponível</p>' : '') +
         (target === 'quotasGrid' && row.canReadAccount
@@ -1299,7 +1299,7 @@ class AdminPanel {
         const tone = row.status === 'available' ? 'normal' : row.status === 'restricted' ? 'warning' : 'danger';
         const daily = row.quota.daily;
         const quotaHtml = daily && daily.limit != null
-          ? '<div class="avail-quota"><small>Diária: ' + esc(daily.remaining ?? '—') + '/' + esc(daily.limit) + '</small></div>'
+          ? '<div class="avail-quota"><small>Diária: ' + esc(daily.remaining ?? '-') + '/' + esc(daily.limit) + '</small></div>'
           : '<div class="avail-quota"><small>Sem cota local</small></div>';
         const healthHtml = row.circuitBreaker && row.circuitBreaker !== 'closed'
           ? '<div class="avail-health"><small>Circuito: ' + esc(row.circuitBreaker) + '</small></div>' : '';
@@ -1420,7 +1420,7 @@ class AdminPanel {
       const label = catalog ? catalog.label : name.charAt(0).toUpperCase() + name.slice(1);
       const hasExistingKeys = providersWithKeys.includes(name);
       return '<option value="' + esc(name) + '"' + (providerName === name ? ' selected' : '') + '>' +
-        esc(label) + (hasExistingKeys ? ' · ' + accountsByProvider[name].length + ' chave(s) salva(s)' : '') + '</option>';
+        esc(label) + (hasExistingKeys ? ' . ' + accountsByProvider[name].length + ' chave(s) salva(s)' : '') + '</option>';
     }).join('');
     
     const clientOptions = (this.clients ?? []).filter(c => !c.paused && !c.removedAt).map(c =>
@@ -1553,7 +1553,7 @@ class AdminPanel {
     const current = id('searchProvider').value;
     html('searchProvider', '<option value="auto">Automático (com fallback)</option>' + this.providers.map(row =>
       '<option value="' + esc(row.name) + '"' + (!row.eligible || ['quota_exhausted', 'circuit_open'].includes(row.status) ? ' disabled' : '') + '>' +
-      esc(row.name + ' · ' + label[row.status]) + '</option>').join(''));
+      esc(row.name + ' . ' + label[row.status]) + '</option>').join(''));
     if ([...id('searchProvider').options].some(option => option.value === current && !option.disabled)) id('searchProvider').value = current;
     this.sourceField();
   }
@@ -1596,14 +1596,14 @@ class AdminPanel {
       const response = await this.api(endpoint, { method: 'POST', timeout: 120000, body: { query: source ? '' : input, options } });
       if (fallback) {
         id('fallbackTestResults').hidden = false;
-        html('fallbackTestResults', '<p>' + esc(response.provider) + ' · ' + response.results.length + ' resultados</p><ol class="trace-timeline">' + this.trace(response.execution) + '</ol>');
+        html('fallbackTestResults', '<p>' + esc(response.provider) + ' . ' + response.results.length + ' resultados</p><ol class="trace-timeline">' + this.trace(response.execution) + '</ol>');
         await this.loadFallback();
         return;
       }
       text('searchJson', JSON.stringify(response, null, 2));
       id('searchResultsCard').hidden = false;
       id('fallbackSequence').hidden = !(response.execution && !response.fromCache);
-      text('resultProvider', response.provider + (response.fromCache ? ' · cache' : ''));
+      text('resultProvider', response.provider + (response.fromCache ? ' . cache' : ''));
       text('resultTookMs', response.tookMs);
       text('resultTotal', (response.execution?.beforeDeduplication ?? response.results.length) + ' recebidos → ' + response.results.length + ' após deduplicação');
       text('resultFallbacks', (response.execution?.fallbacks ?? 0) + ' fallbacks');
@@ -1629,7 +1629,7 @@ class AdminPanel {
     const remaining = [];
     if (quota.daily?.limit != null) remaining.push(quota.daily.remaining + ' de ' + quota.daily.limit + ' hoje');
     if (quota.monthly?.limit != null) remaining.push(quota.monthly.remaining + ' de ' + quota.monthly.limit + ' no mês');
-    return remaining.length ? remaining.join(' · ') + ' restantes' : label[quota.state];
+    return remaining.length ? remaining.join(' . ') + ' restantes' : label[quota.state];
   }
 
   /* ---------- Fallback ---------- */
@@ -1645,7 +1645,7 @@ class AdminPanel {
       return '<li class="fallback-step-item"><span class="fallback-rank">' + (index + 1) + '</span>' +
         '<span class="fallback-step-name">' + esc(name) + '</span>' + tag(row?.status ?? 'unconfigured') + '</li>';
     }).join('') || '<li class="fallback-step-item"><span>Nenhum provedor elegível</span></li>');
-    text('fallbackLastSuccess', lastSuccess ? 'Último sucesso automático: ' + lastSuccess.provider + ' · ' +
+    text('fallbackLastSuccess', lastSuccess ? 'Último sucesso automático: ' + lastSuccess.provider + ' . ' +
       date(lastSuccess.timestamp) : 'Sem sucesso automático registrado no histórico.');
     this.fallbackSkipped = new Map((skipped ?? []).map(row => [row.name, row.reason]));
     this.renderFallback();
@@ -1657,9 +1657,9 @@ class AdminPanel {
       const reason = this.fallbackSkipped?.get(name) || row?.reason;
       return '<li class="fallback-row"><span class="fallback-rank">' + (index + 1) + '</span>' +
         '<div class="fallback-info"><strong>' + esc(name) + '</strong>' +
-        '<small>' + esc(label[row?.category]) + (reason ? ' · ' + esc(reason) : '') + '</small></div>' +
+        '<small>' + esc(label[row?.category]) + (reason ? ' . ' + esc(reason) : '') + '</small></div>' +
         '<div class="fallback-side">' + tag(row?.status ?? 'unconfigured') +
-        '<small>' + esc(row ? this.quotaLine(row.quota) : '—') + '</small></div>' +
+        '<small>' + esc(row ? this.quotaLine(row.quota) : '-') + '</small></div>' +
         '<div class="hub-actions fallback-move">' +
         action('Subir', 'data-index="' + index + '" data-step="-1"' + (index ? '' : ' disabled')) +
         action('Descer', 'data-index="' + index + '" data-step="1"' + (index === this.fallbackOrder.length - 1 ? ' disabled' : '')) +
@@ -1723,7 +1723,7 @@ class AdminPanel {
       : '<p class="empty-state">Nenhum registro.</p>';
     html(target, response.items.map(row => this.renderRow(route, row)).join('') || noRows);
     html(route + 'Pages', '<div class="hub-filters pagination"><span>Página ' + response.page + ' de ' + last +
-      ' · ' + response.total + ' registros</span>' +
+      ' . ' + response.total + ' registros</span>' +
       action('Anterior', 'data-page="-1"' + (response.page <= 1 ? ' disabled' : '')) +
       action('Próxima', 'data-page="1"' + (response.page >= last ? ' disabled' : '')) + '</div>');
     id(route + 'Pages').onclick = event => {
@@ -1736,9 +1736,9 @@ class AdminPanel {
 
   renderRow(route, row) {
     if (route === 'history') return '<tr><td>' + date(row.timestamp) + '</td><td>' + esc(row.query || 'Fonte direta') +
-      '</td><td>' + esc(row.requestedProvider + ' → ' + (row.provider ?? '—')) + '</td><td class="num">' + row.results + '</td><td class="num">' +
+      '</td><td>' + esc(row.requestedProvider + ' → ' + (row.provider ?? '-')) + '</td><td class="num">' + row.results + '</td><td class="num">' +
       row.latencyMs + '</td><td>' + tag(row.status) + (row.error ? '<small class="row-error">' + esc(row.error) + '</small>' : '') +
-      '</td><td>' + (row.fromCache ? 'Cache' : 'Rede') + ' · ' + row.fallbacks + '</td><td><details><summary>Detalhes</summary><code>' +
+      '</td><td>' + (row.fromCache ? 'Cache' : 'Rede') + ' . ' + row.fallbacks + '</td><td><details><summary>Detalhes</summary><code>' +
       esc(row.id) + '</code>' + (row.consumer || row.project ? '<p>' + esc(row.consumer ?? row.project) + '</p>' : '') +
       '<ol class="trace-timeline">' + this.trace(row) + '</ol></details></td></tr>';
     if (route === 'logs') return '<article class="hub-entry"><time>' + date(row.timestamp) + '</time> ' + tag(row.status) +
@@ -1748,23 +1748,23 @@ class AdminPanel {
       const percent = row.score == null ? null : Math.round(row.score * 100);
       return '<tr><td><strong>' + external(row.url, row.title || row.url) + '</strong><small class="source-url">' +
         esc(row.url) + '</small>' + (row.quality ? '<details><summary>Evidências</summary><p>' +
-          esc(label[row.quality.classification]) + ' · ' + esc(row.quality.score) + '/100 · ' +
+          esc(label[row.quality.classification]) + ' . ' + esc(row.quality.score) + '/100 . ' +
           esc(row.usefulResults) + ' resultados úteis</p><p>Próxima verificação ' + date(row.nextCheck) +
-          ' · intervalo ' + esc(row.monitoringMinutes) + ' min</p><ul>' + row.quality.reasons.map(reason =>
-            '<li>' + esc(reason.detail) + ' · ' + esc(reason.value) + '/100</li>').join('') + '</ul></details>' : '') +
+          ' . intervalo ' + esc(row.monitoringMinutes) + ' min</p><ul>' + row.quality.reasons.map(reason =>
+            '<li>' + esc(reason.detail) + ' . ' + esc(reason.value) + '/100</li>').join('') + '</ul></details>' : '') +
         '</td><td>' + esc(row.project) + '</td><td>' + esc(row.type) +
         '<small>' + (row.kind === 'source' ? 'Fonte permanente' : 'Conteúdo') + '</small></td><td class="relevance-cell">' +
-        (percent == null ? '—' : '<div class="relevance-bar"><progress max="100" value="' + percent +
+        (percent == null ? '-' : '<div class="relevance-bar"><progress max="100" value="' + percent +
           '" aria-label="Relevância ' + percent + '%"></progress><span>' + percent + '%</span></div>') + '</td><td>' +
         tag(row.availability ?? 'unchecked') + (row.monitoringError ? '<small>' + esc(row.monitoringError) + '</small>' : '') +
         '</td><td>' + date(row.lastChecked) + (row.lastChanged ? '<small>Atualizada ' + date(row.lastChanged) + '</small>' : '') +
         '<small>Detectada ' + date(row.lastSeen) + '</small></td></tr>';
     }
-    return '<article class="hub-entry"><strong>' + esc(row.project) + '</strong> ' + tag(row.status) + ' · ' + label[row.trigger] +
-      '<p>' + date(row.started) + ' → ' + date(row.ended) + ' · ' + row.found + ' encontradas · ' + row.added +
-      ' novas' + (row.domainsAdded == null ? '' : ' · ' + row.domainsAdded + ' domínios inéditos') + '</p>' +
-      (row.monitored == null ? '' : '<p>' + row.monitored + ' verificadas · ' + row.monitoringFailures + ' falhas</p>') +
-      (row.generatedQueries?.length ? '<p>Consulta gerada · ' + esc(row.generatedQueries.join(', ')) + '</p>' : '') +
+    return '<article class="hub-entry"><strong>' + esc(row.project) + '</strong> ' + tag(row.status) + ' . ' + label[row.trigger] +
+      '<p>' + date(row.started) + ' → ' + date(row.ended) + ' . ' + row.found + ' encontradas . ' + row.added +
+      ' novas' + (row.domainsAdded == null ? '' : ' . ' + row.domainsAdded + ' domínios inéditos') + '</p>' +
+      (row.monitored == null ? '' : '<p>' + row.monitored + ' verificadas . ' + row.monitoringFailures + ' falhas</p>') +
+      (row.generatedQueries?.length ? '<p>Consulta gerada . ' + esc(row.generatedQueries.join(', ')) + '</p>' : '') +
       '<small>' + esc(row.id) + '</small>' + row.errors.map(error => '<p>' + esc(error) + '</p>').join('') + '</article>';
   }
 
@@ -1794,7 +1794,7 @@ class AdminPanel {
       return '<article class="hub-entry project-entry"><div class="project-head"><strong>' + esc(row.topic) + '</strong>' +
         ' <small>' + esc(row.id) + '</small>' + tag(row.paused ? 'disabled' : 'available') + '</div><p>' +
         (row.nextRun ? 'Próxima execução ' + date(row.nextRun) : 'Execução manual') +
-        (row.lastRun ? ' · Última execução ' + date(row.lastRun) : '') + '</p>' +
+        (row.lastRun ? ' . Última execução ' + date(row.lastRun) : '') + '</p>' +
         (row.queries.length ? '<details><summary>Consultas configuradas</summary><ul>' +
           row.queries.map(query => '<li>' + esc(query) + '</li>').join('') + '</ul></details>' : '') +
         '<div class="hub-actions">' + action(row.paused ? 'Retomar' : 'Pausar', attrs + ' data-action="toggle-pause"') + ' ' +
@@ -2003,7 +2003,7 @@ class AdminPanel {
       const metaParts = [];
       if (row.hasPassword) metaParts.push('com senha');
       if (row.createdAt) metaParts.push('desde ' + esc(shortDate(row.createdAt)));
-      const meta = metaParts.join(' · ');
+      const meta = metaParts.join(' . ');
       return '<tr>' +
         '<td class="client-checkbox-cell" style="width: 40px; text-align: center;">' +
         '<input type="checkbox" class="client-checkbox" value="' + esc(row.id) + '"' +
@@ -2148,7 +2148,7 @@ class AdminPanel {
         message += success.length + ' cliente' + (success.length === 1 ? '' : 's') + ' removido' + (success.length === 1 ? '' : 's');
       }
       if (failed.length) {
-        if (message) message += ' · ';
+        if (message) message += ' . ';
         message += failed.length + ' falhou' + (failed.length === 1 ? '' : 'ram');
       }
       
@@ -2267,14 +2267,14 @@ class AdminPanel {
 
     text('consumoCount', rows.length + ' de ' + (this.consumoInventory?.length ?? 0) + ' contas');
 
-    const resetDate = value => value ? new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
+    const resetDate = value => value ? new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '-';
     const meter = (label, used, limit, remaining, pct) => {
       const tone = pct == null ? 'neutral' : pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'normal';
       const cap = limit == null ? Infinity : limit;
       return '<div class="quota-meter"><div class="quota-meter-label">' + esc(label) + '</div>' +
         '<progress class="' + tone + '" max="' + (cap > 0 ? cap : 1) + '" value="' + (used ?? 0) + '" title="' +
-        esc(fmt(used ?? 0) + ' / ' + (limit == null ? '—' : fmt(limit)) + ' · ' + esc(fmt(remaining ?? 0)) + ' restantes (' + esc(pct != null ? pct : '—') + '%))"></progress>' +
-        '<small>' + esc(fmt(used ?? 0)) + ' / ' + esc(limit == null ? 'ilimitada' : fmt(limit)) + ' · ' + esc(pct != null ? pct + '%' : '—') + '</small></div>';
+        esc(fmt(used ?? 0) + ' / ' + (limit == null ? '-' : fmt(limit)) + ' . ' + esc(fmt(remaining ?? 0)) + ' restantes (' + esc(pct != null ? pct : '-') + '%') + '"></progress>' +
+        '<small>' + esc(fmt(used ?? 0)) + ' / ' + esc(limit == null ? 'ilimitada' : fmt(limit)) + ' . ' + esc(pct != null ? pct + '%' : '-') + '</small></div>';
     };
     const modoBadge = modo => {
       const tone = {
@@ -2292,15 +2292,15 @@ class AdminPanel {
         '<td class="consumo-provider"><div class="provider-identity"><span class="provider-symbol">' +
         providerIcon(Object.hasOwn(providerIcons, row.category) ? row.category : 'search') + '</span>' +
         '<strong>' + external(row.documentation, row.provider) + '</strong><small>' + esc(label[row.category]) + '</small></div></td>' +
-        '<td>' + esc(row.accountName) + '<br><small class="provider-muted">' + esc(row.id) + ' · ' + esc(row.credentialHint ?? 'sem chave') + '</small></td>' +
-        '<td>' + esc(row.ownerName) + '<br><small class="provider-muted">' + esc(row.ownerId) + (row.ownerEmail ? ' · ' + esc(row.ownerEmail) : '') + '</small></td>' +
-        '<td>' + modoBadge(row.modo) + '<br><small>' + esc(row.visibility) + ' · ' + (row.sharingAuthorized ? 'compartilhamento autorizado' : 'sem compartilhamento') + '</small></td>' +
+        '<td>' + esc(row.accountName) + '<br><small class="provider-muted">' + esc(row.id) + ' . ' + esc(row.credentialHint ?? 'sem chave') + '</small></td>' +
+        '<td>' + esc(row.ownerName) + '<br><small class="provider-muted">' + esc(row.ownerId) + (row.ownerEmail ? ' . ' + esc(row.ownerEmail) : '') + '</small></td>' +
+        '<td>' + modoBadge(row.modo) + '<br><small>' + esc(row.visibility) + ' . ' + (row.sharingAuthorized ? 'compartilhamento autorizado' : 'sem compartilhamento') + '</small></td>' +
         '<td class="consumo-authorized">' + authorized + '</td>' +
         '<td class="num">' + esc(row.provider) + '<br><small class="provider-muted">' +
         (row.dailyConfigured != null ? fmt(row.dailyConfigured) : 'padrão') + ' / ' +
         (row.monthlyConfigured != null ? fmt(row.monthlyConfigured) : 'padrão') + '</small></td>' +
-        '<td class="num">' + (row.dailyLimit != null ? fmt(row.dailyLimit) : '—') + '<br>' +
-        (row.monthlyLimit != null ? fmt(row.monthlyLimit) : '—') + '</td>' +
+        '<td class="num">' + (row.dailyLimit != null ? fmt(row.dailyLimit) : '-') + '<br>' +
+        (row.monthlyLimit != null ? fmt(row.monthlyLimit) : '-') + '</td>' +
         '<td class="num">' + daily + '<br>' + monthly + '</td>' +
         '<td class="num"><div class="quota-meter"><small>Dia</small><progress max="100" value="' + (row.dailyPct ?? 0) + '" class="' +
         (row.dailyPct != null && row.dailyPct >= 80 ? 'danger' : row.dailyPct != null && row.dailyPct >= 50 ? 'warning' : 'normal') + '"></progress>' +
@@ -2308,8 +2308,8 @@ class AdminPanel {
         '<progress max="100" value="' + (row.monthlyPct ?? 0) + '" class="' +
         (row.monthlyPct != null && row.monthlyPct >= 80 ? 'danger' : row.monthlyPct != null && row.monthlyPct >= 50 ? 'warning' : 'normal') + '"></progress>' +
         '<small>' + esc(fmt(row.monthlyRemaining ?? 0)) + ' restantes</small></div></td>' +
-        '<td class="num"><div class="quota-meter"><small>Dia</small><strong>' + esc(pct(row.dailyPct ?? 0) ?? '—') + '</strong></div>' +
-        '<div class="quota-meter"><small>Mês</small><strong>' + esc(pct(row.monthlyPct ?? 0) ?? '—') + '</strong></div></td>' +
+        '<td class="num"><div class="quota-meter"><small>Dia</small><strong>' + esc(pct(row.dailyPct ?? 0) ?? '-') + '</strong></div>' +
+        '<div class="quota-meter"><small>Mês</small><strong>' + esc(pct(row.monthlyPct ?? 0) ?? '-') + '</strong></div></td>' +
         '<td>' + resetDate(row.dailyResetAt) + '<br><small>' + resetDate(row.monthlyResetAt) + '</small></td>' +
         '<td>' + tag(row.status) + (row.reason ? '<br><small class="provider-muted">' + esc(row.reason) + '</small>' : '') + '</td>' +
         '<td>' + (row.lastUsedAt ? date(row.lastUsedAt) : '<span class="provider-muted">Sem uso</span>') + '</td>' +
@@ -2346,7 +2346,7 @@ class AdminPanel {
   inventoryTotal() { return (this.consumoInventory ?? []).length; }
 
   openConsumoModeModal(row) {
-    text('modalTitle', 'Modalidade de acesso · ' + esc(row.accountName));
+    text('modalTitle', 'Modalidade de acesso . ' + esc(row.accountName));
     text('modalConfirm', 'Salvar');
     id('modalConfirm').classList.remove('btn-danger');
     const modes = [
@@ -2386,7 +2386,7 @@ class AdminPanel {
   }
 
   openConsumoLimitsModal(row) {
-    text('modalTitle', 'Limites · ' + esc(row.accountName));
+    text('modalTitle', 'Limites . ' + esc(row.accountName));
     text('modalConfirm', 'Salvar');
     id('modalConfirm').classList.remove('btn-danger');
     html('modalBody', '<form class="hub-form" id="consumoLimitsForm">' +
@@ -2411,7 +2411,7 @@ class AdminPanel {
   }
 
   openConsumoAuthorizedModal(row) {
-    text('modalTitle', 'Clientes e projetos autorizados · ' + esc(row.accountName));
+    text('modalTitle', 'Clientes e projetos autorizados . ' + esc(row.accountName));
     text('modalConfirm', 'Salvar');
     id('modalConfirm').classList.remove('btn-danger');
     html('modalBody', '<form class="hub-form" id="consumoAuthorizedForm">' +
@@ -2464,15 +2464,15 @@ class AdminPanel {
       const account = row.account;
       const ownerTypeLabel = account.ownerType === 'admin' ? 'Administrador' : account.ownerType === 'neto-freeroll' ? 'Netão Freeroll' : 'Cliente';
       const limits = [account.dailyLimit != null ? fmt(account.dailyLimit) + '/dia' : null,
-        account.monthlyLimit != null ? fmt(account.monthlyLimit) + '/mês' : null].filter(Boolean).join(' · ') || 'Padrão';
+        account.monthlyLimit != null ? fmt(account.monthlyLimit) + '/mês' : null].filter(Boolean).join(' . ') || 'Padrão';
       const status = row.status === 'blocked' ? tag('blocked') : tag(row.status);
       return '<tr><td><strong>' + esc(account.accountName) + '</strong><small>' + esc(account.id) + '</small></td>' +
         '<td>' + esc(account.provider) + '</td>' +
         '<td>' + esc(account.ownerName) + ' <small>(' + ownerTypeLabel + ')</small>' + (account.ownerEmail ? '<small>' + esc(account.ownerEmail) + '</small>' : '') + '</td>' +
         '<td>' + (account.visibility === 'SHARED' ? tag('shared') : tag('private')) + '</td>' +
         '<td>' + status + '<small>' + esc(account.credentialHint ?? (account.hasCredential ? 'credencial salva' : 'sem chave')) + '</small></td>' +
-        '<td>' + esc(account.allowedProjects.join(', ') || '—') + '</td>' +
-        '<td>' + esc(limits) + '<br><small>prioridade ' + fmt(account.priority) + ' · ' + fmt(account.rateLimit) + '/s</small></td>' +
+        '<td>' + esc(account.allowedProjects.join(', ') || '-') + '</td>' +
+        '<td>' + esc(limits) + '<br><small>prioridade ' + fmt(account.priority) + ' . ' + fmt(account.rateLimit) + '/s</small></td>' +
         '<td>' + (row.registered ? 'registrada' : 'não registrada') + '</td>' +
         '<td>' + action('Editar', 'data-edit="' + esc(account.id) + '"') + ' ' + (row.status === 'blocked' ? '' : action('Revogar', 'data-revoke="' + esc(account.id) + '"')) + '</td></tr>';
     }).join('') || '<tr><td colspan="9" class="empty-state">Nenhuma conta de provedor.</td></tr>');
@@ -2544,7 +2544,7 @@ class AdminPanel {
   systemHealth(health) {
     this.connection(health);
     if (Number.isInteger(health.providers)) {
-      text('systemInfo', health.providers + ' provedores cadastrados · ' + health.healthyProviders + ' disponíveis');
+      text('systemInfo', health.providers + ' provedores cadastrados . ' + health.healthyProviders + ' disponíveis');
     }
   }
 
