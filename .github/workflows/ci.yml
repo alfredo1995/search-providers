@@ -1,0 +1,59 @@
+name: CI/CD (Cloudflare)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-deploy:
+    if: github.ref == 'refs/heads/main'
+    name: Validate and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check deployment configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm run build
+      - run: npm pack --dry-run --ignore-scripts
+      - name: Validate Worker bundles
+        run: |
+          npm run cloud -- deploy --dry-run --config wrangler.usage.jsonc
+          npm run cloud -- deploy --dry-run --config wrangler.jsonc
+      - name: Deploy usage service and main Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm run cloud -- deploy --config wrangler.usage.jsonc
+          npm run cloud -- deploy --config wrangler.jsonc
+      - name: Verify public health
+        run: |
+          curl -fsS --retry 3 --retry-all-errors --max-time 20 https://search-providers.ag7.workers.dev/api/health
