@@ -9,6 +9,7 @@ import type {
   ProviderQuotaStatus,
 } from '@/types';
 import type { ProviderAdapter } from '@/providers/types';
+import type { ProviderCapability } from '@/providers/capabilities';
 import { trackSubrequest } from '@/core/subrequest-budget';
 import { getLogger } from '@/utils/logger';
 
@@ -54,6 +55,14 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
   abstract getQuotaStatus(config: ProviderConfig): Promise<ProviderQuotaStatus>;
   abstract normalizeResults(rawResults: unknown[]): SearchResult[];
   abstract validateResult(result: SearchResult): boolean;
+
+  /**
+   * Operações implementadas pelo adaptador. Adaptadores que adicionem crawl, scrape,
+   * extract ou map devem sobrescrever este membro.
+   */
+  get capabilities(): readonly ProviderCapability[] {
+    return ['search'];
+  }
 
   protected async callMcpTool(url: string, name: string, args: Record<string, unknown>, headers?: Record<string, string>) {
     const response = await this.makeRequest<string | McpToolResponse>('post', url, {

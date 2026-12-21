@@ -22,6 +22,12 @@ export {
   type SearchProvider,
   type ProviderAdapter,
   type ProviderRegistry,
+  providerCapabilities,
+  providerCapabilityProfile,
+  providersWithCapability,
+  capabilityAudit,
+  type ProviderCapability,
+  type ProviderCapabilityProfile,
 } from '@/providers';
 
 // Types

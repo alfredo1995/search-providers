@@ -42,6 +42,27 @@ O catálogo em [src/providers/catalog.ts](./src/providers/catalog.ts) alimenta o
 | [Valyu](https://docs.valyu.ai/api-reference/endpoint/search) | Pesquisa + datasets | `VALYU_API_KEY` | `api.valyu.ai/v1/search` |
 | [Oxylabs](https://developers.oxylabs.io/products/web-scraper-api/) | Pesquisa Google | `OXYLABS_API_KEY` | `realtime.oxylabs.io/v1/queries` |
 
+## Capacidades de operação
+
+A classificação fica em [src/providers/capabilities.ts](./src/providers/capabilities.ts) e é apenas descritiva: não altera o roteamento nem o fluxo de cotas atual. Cada provedor recebe o conjunto de operações normalizadas (`search`, `crawl`, `scrape`, `extract`, `map`) para uso futuro do Free Quota Router. Entradas com `verified: false` usam a categoria do catálogo como base e precisam ser confirmadas na documentação do fornecedor antes da ativação; as franquias registradas em `freeTier` refletem apenas o que já está documentado neste arquivo.
+
+| Provedor | Operações | Verificado | Franquia gratuita (referência) |
+| --- | --- | --- | --- |
+| Tavily | search, crawl, extract | Sim | 1.000/mês |
+| Exa | search, extract | Sim | 1.000/mês |
+| Firecrawl | search, crawl, extract | Sim | anônimo limitado por IP |
+| Jina | search, extract | Sim | 10.000/mês |
+| Brave | search | Sim | 2.000/mês |
+| DuckDuckGo | search | Sim | — |
+| SearXNG | search | Sim | — |
+| LangSearch | search | Sim | tokens; Hub limita 33/dia |
+| Apify | search, crawl, extract | Sim | depende do Actor |
+| RSS | crawl, extract | Sim | — |
+| Atom | crawl, extract | Sim | — |
+| Sitemap | crawl | Sim | — |
+
+Os demais provedores do catálogo estão classificados de forma derivada (`verified: false`): busca (`search`) para a maioria dos provedores de pesquisa, `search, scrape` para os serviços de scraping/SERP e `crawl, scrape` para os de crawling. Use `providerCapabilityProfile()` e `providersWithCapability()` para consultar a classificação efetiva em [src/providers/capabilities.ts](./src/providers/capabilities.ts).
+
 ## Política de chamadas e limites
 
 - O serviço libera uma credencial externa quando há confirmação de bloqueio de cobrança no provedor e um teto local adequado. O painel indica as contas que ainda precisam dessa confirmação. O limite local contabiliza tentativas e o valor informado pelo serviço externo contabiliza créditos ou unidades da conta.

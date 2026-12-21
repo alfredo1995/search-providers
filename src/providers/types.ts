@@ -6,8 +6,40 @@ import type {
   ProviderQuotaStatus,
   ProviderHealthStatus,
 } from '@/types';
+import type { ProviderCapability } from './capabilities';
 
 export type { ProviderConfig } from '@/types';
+export type { ProviderCapability } from './capabilities';
+
+/**
+ * Contrato padronizado das operações de extração.
+ *
+ * `search` já existe via {@link ProviderAdapter.search}. As operações crawl, scrape,
+ * extract e map compartilham o mesmo envelope para permitir roteamento uniforme.
+ */
+export interface OperationRequest {
+  /** URL alvo (crawl, scrape, extract, map) ou consulta textual. */
+  target: string;
+  /** Consulta textual opcional para operações de extração estruturada. */
+  query?: string;
+  maxResults?: number;
+  options?: Record<string, unknown>;
+}
+
+export interface OperationResultItem {
+  url: string;
+  title?: string;
+  content?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface OperationResponse {
+  provider: string;
+  operation: ProviderCapability;
+  results: OperationResultItem[];
+  tookMs: number;
+  usage?: Record<string, unknown>;
+}
 
 export interface SearchProvider {
   readonly name: string;
@@ -31,7 +63,13 @@ export interface SearchProvider {
 
 export interface ProviderAdapter {
   readonly providerName: string;
+  /** Operações efetivamente implementadas pelo adaptador. Predefinição: `['search']`. */
+  readonly capabilities?: readonly ProviderCapability[];
   search(query: SearchQuery): Promise<SearchResponse>;
+  crawl?(request: OperationRequest): Promise<OperationResponse>;
+  scrape?(request: OperationRequest): Promise<OperationResponse>;
+  extract?(request: OperationRequest): Promise<OperationResponse>;
+  map?(request: OperationRequest): Promise<OperationResponse>;
   healthCheck(config: ProviderConfig): Promise<ProviderHealthStatus>;
   getQuotaStatus(config: ProviderConfig): Promise<ProviderQuotaStatus>;
   normalizeResults(rawResults: unknown[]): SearchResult[];
