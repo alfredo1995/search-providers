@@ -1178,7 +1178,11 @@ class AdminPanel {
       return '<tr><td class="provider-name-cell"><div class="provider-identity"><span class="provider-symbol">' +
         providerIcon(Object.hasOwn(providerIcons, row.category) ? row.category : 'search') +
         '</span><div><strong>' + external(row.documentation, row.name) +
-        '</strong><small>' + esc(label[row.category]) + '</small></div></div></td><td class="provider-status-cell">' +
+        '</strong><small>' + esc(label[row.category]) + '</small>' +
+        (Array.isArray(row.operations) && row.operations.length
+          ? '<small class="provider-operations">' + row.operations.map(op => '<span class="op-badge">' + esc(op) + '</span>').join('') + '</small>'
+          : '') +
+        '</div></div></td><td class="provider-status-cell">' +
         tag(row.status) + details + '</td><td class="provider-priority num" data-column="Prioridade">' + esc(row.priority) +
         '</td><td class="provider-access" data-column="Acesso e plano">' + esc(access) + '<small>' + esc(plan) +
         '</small></td><td class="provider-usage" data-column="Consumo">' +

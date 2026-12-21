@@ -23,15 +23,18 @@ interface SourcesPage {
   total: number;
 }
 
-export function createHubClient(options: { baseUrl: string; apiKey?: string; timeoutMs?: number; retries?: number }) {
-  const base = new URL(options.baseUrl);
-  if (base.username || base.password || (base.protocol !== 'https:' && !(
-    base.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
-  ))) throw new Error('Use HTTPS para acessar o Hub');
+interface ClientOptions {
+  baseUrl: string;
+  apiKey?: string;
+  timeoutMs?: number;
+  retries?: number;
+}
+
+function buildRequest(base: URL, prefix: string, options: ClientOptions) {
   const retries = Math.max(0, Math.min(3, options.retries ?? 2));
   const timeout = options.timeoutMs ?? 15000;
-  async function request<T>(path: string, data?: object, params?: Record<string, string | number | undefined>): Promise<T> {
-    const url = new URL('/api' + path, base);
+  return async function request<T>(path: string, data?: object, params?: Record<string, string | number | undefined>): Promise<T> {
+    const url = new URL(prefix + path, base);
     for (const [name, value] of Object.entries(params ?? {})) {
       if (value !== undefined) url.searchParams.set(name, String(value));
     }
@@ -60,7 +63,20 @@ export function createHubClient(options: { baseUrl: string; apiKey?: string; tim
       }
       await new Promise(resolve => setTimeout(resolve, Math.max(0, wait)));
     }
-  }
+  };
+}
+
+function ensureSecureBase(baseUrl: string): URL {
+  const base = new URL(baseUrl);
+  if (base.username || base.password || (base.protocol !== 'https:' && !(
+    base.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
+  ))) throw new Error('Use HTTPS para acessar o Hub');
+  return base;
+}
+
+export function createHubClient(options: ClientOptions) {
+  const base = ensureSecureBase(options.baseUrl);
+  const request = buildRequest(base, '/api', options);
   return {
     search: (query: SearchQuery) => request<SearchResponse>('/search', query),
     sources: (params?: { project?: string; q?: string; status?: string; minScore?: number; page?: number; limit?: number; sort?: 'quality' | 'recent' | 'useful' }) =>
@@ -79,5 +95,81 @@ export function createHubClient(options: { baseUrl: string; apiKey?: string; tim
       request('/usage/forecast', undefined, params),
     reportUsage: (event: UsageEvent) => request<{ accepted: boolean; duplicate: boolean }>('/usage/events', event),
     health: () => request('/health'),
+  };
+}
+
+export interface GatewaySearchRequest {
+  query: string;
+  provider?: string;
+  strategy?: 'free-only';
+  max_results?: number;
+  max_cost?: number;
+  fallback?: boolean;
+}
+
+export type GatewayOperation = 'search' | 'crawl' | 'scrape' | 'extract' | 'map';
+
+export interface GatewayDocument {
+  title: string;
+  url: string;
+  snippet: string;
+  score?: number;
+  published_at?: string;
+  source: string;
+}
+
+export interface GatewaySearchResult {
+  provider: string;
+  query: string;
+  results: GatewayDocument[];
+  total: number;
+  took_ms: number;
+  cached: boolean;
+  cost: 0;
+}
+
+export interface GatewayProvider {
+  name: string;
+  status: string;
+  capabilities: GatewayOperation[];
+  eligible: boolean;
+  healthy: boolean;
+  free: boolean;
+}
+
+export interface GatewayProvidersResult {
+  count: number;
+  providers: GatewayProvider[];
+  routing: Record<GatewayOperation, string[]>;
+}
+
+export interface GatewayQuota {
+  name: string;
+  remaining: number | null;
+  limit: number | null;
+  exhausted: boolean;
+  renews_at: string | null;
+}
+
+interface UrlTarget { url: string; respect_robots?: boolean; timeout_ms?: number }
+
+/**
+ * Client da API pública `/v1` (Free Search & Crawl Gateway).
+ * Custo marginal sempre zero: nenhum método dispara cobrança.
+ */
+export function createGatewayClient(options: ClientOptions) {
+  const base = ensureSecureBase(options.baseUrl);
+  const request = buildRequest(base, '/v1', options);
+  return {
+    search: (body: GatewaySearchRequest) => request<GatewaySearchResult>('/search', { strategy: 'free-only', max_cost: 0, ...body }),
+    crawl: (body: UrlTarget & { max_pages?: number; same_origin?: boolean }) => request('/crawl', body),
+    scrape: (body: UrlTarget & { format?: 'text' | 'html' }) => request('/scrape', body),
+    extract: (body: UrlTarget & { max_links?: number }) => request('/extract', body),
+    map: (body: UrlTarget & { limit?: number }) => request('/map', body),
+    providers: () => request<GatewayProvidersResult>('/providers'),
+    quotas: () => request<{ providers: GatewayQuota[] }>('/quotas'),
+    usage: () => request<{ consumer: string; usage: unknown }>('/usage'),
+    health: () => request('/health'),
+    openapi: () => request('/openapi.json'),
   };
 }

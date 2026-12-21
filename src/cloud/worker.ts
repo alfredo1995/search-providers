@@ -228,7 +228,7 @@ export class HubObject implements Fetcher {
 export default {
   fetch(request: Request, env: Env) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/v1/')) {
       return env.HUB.getByName('primary').fetch(request);
     }
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) url.pathname = '/';

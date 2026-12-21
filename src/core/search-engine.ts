@@ -7,6 +7,7 @@ import { createLogger, getLogger } from '@/utils/logger';
 import { ProviderFactory } from '@/providers/factory';
 import { providerDefinition } from '@/providers/catalog';
 import { readAccountUsage, supportedAccountUsage, type AccountProvider } from '@/providers/account-usage';
+import { providerCapabilityProfile } from '@/providers/capabilities';
 import { ProviderManager } from './provider-manager';
 import { subrequestBudget, SUBREQUEST_BUDGET_LIMIT } from './subrequest-budget';
 import { QuotaManager } from './quota-manager';
@@ -1079,6 +1080,7 @@ export class SearchEngine {
           : category === 'discovery' ? name : category,
         hasCredential: Boolean(config.apiKey),
         priority: config.priority, enabled: config.enabled, healthy: status === 'available', circuitBreaker,
+        operations: [...providerCapabilityProfile(name).capabilities],
         quota: { ...quota, state: quotaState, account: this.accountUsage.get(name) }, observation, reason, freeOnly: Boolean(config.freeOnly),
         canReadAccount: supportedAccountUsage.some(provider => provider === name) && Boolean(config.apiKey),
         actorId: name === 'apify' ? config.actorId : undefined,

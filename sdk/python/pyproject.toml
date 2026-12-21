@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "free-search-gateway"
+version = "1.0.1"
+description = "SDK Python do Free Search & Crawl Gateway (API /v1 do FREE SEARCH HUB)"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "FREE SEARCH HUB Contributors" }]
+keywords = ["search", "crawl", "scrape", "free", "gateway", "api"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://search-providers.ag7.workers.dev"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["free_search_gateway*"]

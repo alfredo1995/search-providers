@@ -19,6 +19,7 @@ import type { StorageBackend } from '@/storage';
 import { createHubUsage, type UsageTelemetryBinding } from '@/usage/hub';
 import { consumerUsageRoute, usageRoutes } from '@/usage/routes';
 import { createAccountControls, readAccountSession, signAccountSession } from './accounts';
+import { registerV1Routes } from './v1';
 
 const logger = getLogger().child({ component: 'api' });
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
@@ -110,7 +111,7 @@ export interface HubRequest {
 }
 
 export type HubMethod = 'GET' | 'POST' | 'PUT' | 'PATCH';
-interface HubReply {
+export interface HubReply {
   code(status: number): HubReply;
   send(payload: unknown): HubReply;
   header(name: string, value: string): HubReply;
@@ -293,6 +294,36 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
   const routes = usageRoutes(usage, () => (hub.managedSettings().consumers ?? []).map(row => row.id));
   const register = (method: HubMethod) => (path: string, handle: HubHandler) => { routes.push({ method, path, handle }); };
   const server = { get: register('GET'), post: register('POST'), put: register('PUT'), patch: register('PATCH') };
+
+  function authenticateV1(request: HubRequest): string {
+    const auth = request.headers.authorization;
+    const provided = typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
+    if (!provided) throw httpError('Informe uma chave válida do Hub', 401);
+    if (equal(provided, admin())) return 'admin';
+    if (equal(provided, key())) return 'hub';
+    if (provided.startsWith('fsh_')) {
+      const hash = tokenHash(provided);
+      const consumer = hub.managedSettings().consumers?.find(row => !row.paused && (equal(row.tokenHash, hash)
+        || row.previousTokenHashes?.some(previous => equal(previous, hash))
+        || Boolean(row.validationKey && row.validationKey.expiresAt > Date.now() && equal(row.validationKey.tokenHash, hash))));
+      if (consumer) { request.consumer = consumer.id; request.consumerToken = true; return consumer.id; }
+    }
+    throw httpError('Chave inválida', 401);
+  }
+
+  // API pública padronizada v1. Reutiliza as mesmas cotas e o mesmo motor de busca;
+  // não altera o fluxo das rotas /api nem o recimento de cota dos consumidores atuais.
+  registerV1Routes(server, {
+    authenticate: authenticateV1,
+    reserve: reserveProjectUse,
+    release: releaseProjectUse,
+    quota: consumer => accounts.quota(consumer, consumerById(consumer)?.dailySearchLimit),
+    search: (input, request) => hub.search(input, { consumer: request.consumer,
+      channel: request.consumerToken ? 'external' : request.account ? 'dashboard' : undefined }),
+    inventory: () => hub.getProvidersStatus(),
+    usage: consumer => hub.getMetrics(consumer),
+    health: () => hub.healthCheck(),
+  });
 
   function authorize(request: HubRequest) {
     const { path } = request;

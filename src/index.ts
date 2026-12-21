@@ -33,7 +33,19 @@ export {
 // Types
 export * from '@/types';
 export { DiscoveryEngine, discoveryProjectSchema, normalizeSourceUrl, type DiscoveryProject } from '@/discovery/engine';
-export { createHubClient, HubApiError, type HubSource } from '@/client';
+export {
+  createHubClient,
+  createGatewayClient,
+  HubApiError,
+  type HubSource,
+  type GatewaySearchRequest,
+  type GatewayOperation,
+  type GatewayDocument,
+  type GatewaySearchResult,
+  type GatewayProvider,
+  type GatewayProvidersResult,
+  type GatewayQuota,
+} from '@/client';
 export type { FeedbackStatus, QualityWeights } from '@/discovery/quality';
 
 // Adapters
