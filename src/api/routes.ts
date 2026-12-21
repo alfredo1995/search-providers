@@ -1,3 +1,4 @@
+import { quotaRetryResponse } from './quota-retry';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { SearchEngine } from '@/core/search-engine';
@@ -508,10 +509,22 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
         cronActive: options.cloud ? cronActive : null, ...scheduler },
     } };
   });
-  server.post('/api/search', async request => {
+  server.post('/api/search', async (request, reply) => {
     const input = searchInput.parse(request.body);
     if (request.consumer && !await reserveProjectUse(request.consumer)) {
-      throw httpError('Cota diária de pesquisas atingida. A cota é renovada às 00:00 UTC.', 429);
+      // A rejeição de cota não executa a busca nem altera o limite. Informe ao
+      // consumidor o instante real de renovação para evitar novas tentativas.
+      const quota = await accounts.quota(request.consumer, consumerById(request.consumer)?.dailySearchLimit)
+        .catch(() => null);
+      const { resetAt, retryAfter } = quotaRetryResponse(quota?.resetAt);
+      return reply.header('Retry-After', String(retryAfter))
+        .header('Cache-Control', 'no-store')
+        .code(429)
+        .send({
+          message: 'Cota diária de pesquisas atingida. A cota é renovada às 00:00 UTC.',
+          code: 'DAILY_SEARCH_QUOTA_EXHAUSTED',
+          resetAt,
+        });
     }
     try {
       return await hub.search(input, { consumer: request.consumer,
