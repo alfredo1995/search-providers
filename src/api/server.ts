@@ -33,9 +33,12 @@ export async function createServer(config?: Partial<AppConfig>): Promise<Fastify
   const server = Fastify({ logger: false, bodyLimit: 262144 });
   const identities = new WeakMap<FastifyRequest, Pick<HubRequest, 'consumer' | 'consumerToken' | 'session' | 'account'>>();
   server.addHook('onClose', service.close);
-  await server.register(helmet, { contentSecurityPolicy: {
-    directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:'], styleSrc: ["'self'", "'unsafe-inline'"] },
-  } });
+  await server.register(helmet, {
+    frameguard: false,
+    contentSecurityPolicy: {
+      directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:'], styleSrc: ["'self'", "'unsafe-inline'"], frameAncestors: ["'self'", 'https:'] },
+    },
+  });
   await server.register(cors, { origin: (origin, cb) => cb(null, Boolean(origin && service.origins().includes(origin))) });
   await server.register(rateLimit, { max: 100, timeWindow: '1 minute' });
   await server.register(fastifyStatic, {
@@ -44,7 +47,7 @@ export async function createServer(config?: Partial<AppConfig>): Promise<Fastify
   });
   server.addHook('onRequest', async (request, reply) => {
     const adapted = adapt(request);
-    if (!adapted.path.startsWith('/api/')) return;
+    if (!adapted.path.startsWith('/api/') && !adapted.path.startsWith('/v1/')) return;
     reply.header('Cache-Control', 'no-store');
     const failure = service.authorize(adapted);
     if (failure) return reply.code(failure.status).send({ message: failure.message });

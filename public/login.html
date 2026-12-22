@@ -282,6 +282,25 @@
         </button>
       </form>
 
+      <form class="login-form" id="setupForm" hidden>
+        <div class="error-message" id="setupError" role="alert"></div>
+        <div class="form-group">
+          <label for="setupEmail">E-mail administrativo</label>
+          <input id="setupEmail" name="username" type="email" maxlength="254" autocomplete="username" placeholder="voce@exemplo.com" required>
+        </div>
+        <div class="form-group">
+          <label for="setupPassword">Senha</label>
+          <input id="setupPassword" name="password" type="password" minlength="12" maxlength="128"
+            autocomplete="new-password" aria-describedby="setupPasswordHint" required>
+          <small id="setupPasswordHint">Use pelo menos 12 caracteres.</small>
+        </div>
+        <div class="form-group">
+          <label for="setupConfirmPassword">Confirmar senha</label>
+          <input id="setupConfirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+        </div>
+        <button type="submit" class="btn-login">Criar administrador</button>
+      </form>
+
       <form class="login-form" id="registerForm" hidden>
         <div class="error-message" id="registerError" role="alert"></div>
         <div class="form-group">
@@ -326,6 +345,6 @@
     </div>
   </div>
 
-  <script src="/login.js?v=2" defer></script>
+  <script src="/login.js?v=3" defer></script>
 </body>
 </html>

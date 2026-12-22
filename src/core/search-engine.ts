@@ -86,6 +86,7 @@ export class SearchEngine {
   private readonly credentials = new ProviderCredentials();
   private readonly personal = new Map<string, { provider: string; config: ProviderConfig; entry: PersonalProvider }>();
   private runningProbe?: Promise<void>;
+  private readonly inFlightSearches = new Map<string, Promise<SearchResponse>>();
 
   constructor(config?: Partial<AppConfig>, private readonly managed = false, private readonly storageOverride?: StorageBackend) {
     const resolved = resolveAppConfig(config);
@@ -275,7 +276,8 @@ export class SearchEngine {
       account.allowedProjects.some(project => project === consumerId || (projectId && project === projectId)) ||
       (account.visibility === 'SHARED' && account.sharingAuthorized && account.allowedProjects.length === 0)
     );
-    const isAdmin = consumerId === 'alfredo-gomes-1995';
+    const ownerUsername = this.settings.ownerLogin?.username?.toLowerCase();
+    const isAdmin = consumerId === 'alfredo-gomes-1995' || Boolean(ownerUsername && consumerId?.toLowerCase() === ownerUsername);
     const isOwner = consumerId && account.ownerId === consumerId;
 
     if (!isAuthorized && !isAdmin && !isOwner) {
@@ -846,15 +848,17 @@ export class SearchEngine {
     };
   }
 
-  private cacheKey({ query, options }: SearchQuery): string {
+  private cacheKey({ query, options }: SearchQuery, scope?: string): string {
+    const normalizedQuery = query.trim().replace(/\s+/g, ' ').toLowerCase();
     const values = [
-      query.trim().toLowerCase(), options?.maxResults ?? 10, options?.language, options?.region,
+      normalizedQuery, options?.provider ?? 'auto', options?.maxResults ?? 10, options?.language, options?.region,
       options?.safeSearch ?? true, options?.timeRange, options?.recencyDays,
       [...(options?.includeDomains ?? [])].sort(), [...(options?.excludeDomains ?? [])].sort(),
     ];
     if (options?.accountId) values.push(options.accountId);
     if (options?.category && options.category !== 'search') values.push(options.category);
-    return 'cache:search:v2:' + createHash('sha256').update(JSON.stringify(values)).digest('hex');
+    if (scope) values.push(scope);
+    return 'cache:search:v3:' + createHash('sha256').update(JSON.stringify(values)).digest('hex');
   }
 
   async search(query: SearchQuery, attribution?: Pick<SearchExecution, 'consumer' | 'project' | 'channel'>, discoveryYield?: DiscoveryYield): Promise<SearchResponse> {
@@ -876,15 +880,33 @@ export class SearchEngine {
       .map(provider => personalName(account.id, provider)) : [];
     const accountNames = account ? await this.accountOrder(account.id, query, attribution?.project) : [];
     const cache = this.config.cache.enabled && preference !== 'personal_only' && personalNames.length === 0
-      && !accountNames.length && !selected && !options?.bypassCache && !options?.sourceUrls?.length;
-    const key = this.cacheKey(query);
+      && !accountNames.length && !options?.bypassCache && !options?.sourceUrls?.length;
+    const cacheScope = options?.accountId ? `account:${options.accountId}` : undefined;
+    const key = this.cacheKey(query, cacheScope);
     let response: SearchResponse;
+    let joinedInFlight = false;
+    let resolveInFlight: ((res: SearchResponse) => void) | undefined;
+    let rejectInFlight: ((err: unknown) => void) | undefined;
     try {
       const cached = cache ? await this.storage.getCache<SearchResponse>(key).catch(() => null) : null;
       if (cached) {
         response = { ...cached, query: original, fromCache: true };
         execution.beforeDeduplication = cached.execution?.beforeDeduplication ?? cached.results.length;
+      } else if (cache && this.inFlightSearches.has(key)) {
+        const shared = await this.inFlightSearches.get(key)!;
+        response = { ...shared, query: original, fromCache: true };
+        execution.beforeDeduplication = shared.execution?.beforeDeduplication ?? shared.results.length;
+        joinedInFlight = true;
       } else {
+        if (cache) {
+          const flight = new Promise<SearchResponse>((resolve, reject) => {
+            resolveInFlight = resolve;
+            rejectInFlight = reject;
+          });
+          // Avoid unhandled rejection if no concurrent waiter subscribes.
+          flight.catch(() => undefined);
+          this.inFlightSearches.set(key, flight);
+        }
         const plan = this.managed ? await this.fallbackPlan(query, discoveryYield) : undefined;
         const baseShared = selected ? [selected] : plan?.candidates ?? this.fallbackOrder();
         const shared = options?.accountId ? accountNames
@@ -958,6 +980,10 @@ export class SearchEngine {
         };
       }
     } catch (error) {
+      if (resolveInFlight || rejectInFlight) {
+        this.inFlightSearches.delete(key);
+        rejectInFlight?.(error);
+      }
       const skipped = execution.attempts.find(row => row.status === 'skipped');
       const reason = execution.attempts.some(row => row.status === 'error')
         ? errorMessage(error)
@@ -976,6 +1002,10 @@ export class SearchEngine {
     response = attachExecution({ ...response, tookMs: execution.latencyMs }, execution);
     if (cache && !response.fromCache && response.results.length) {
       await this.storage.setCache(key, response, this.config.cache.ttlSeconds).catch(() => undefined);
+    }
+    if (resolveInFlight && !joinedInFlight) {
+      this.inFlightSearches.delete(key);
+      resolveInFlight(response);
     }
     return response;
   }

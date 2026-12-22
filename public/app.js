@@ -168,7 +168,8 @@ class AdminPanel {
       }
       if (session.authenticated) {
         this.adminUser = session.username;
-        text('userName', session.username === 'Administrador' ? 'Administrador' : session.username);
+        text('userName', 'Admin proprietário');
+        id('userName').title = session.username;
         const tasks = [this.navigate(this.requestedView), this.loadSettings()];
         await Promise.allSettled(tasks);
       } else {

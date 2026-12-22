@@ -37,7 +37,7 @@ const providerConfigSchema = z.object({
 });
 
 const serverConfigSchema = z.object({
-  host: z.string().default('127.0.0.1'),
+  host: z.string().default('0.0.0.0'),
   port: z.number().int().positive().default(3000),
   nodeEnv: z.enum(['development', 'production', 'test']).default('development'),
   logLevel: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -87,7 +87,7 @@ const appConfigSchema = z.object({
   cache: cacheConfigSchema,
   discovery: discoveryConfigSchema,
   metrics: metricsConfigSchema,
-  databaseUrl: z.string().default('sqlite:./data/free-search-hub.db'),
+  databaseUrl: z.string().default('json:./data/free-search-hub.json'),
   quotaResetDay: z.number().int().min(1).max(28).default(1),
 });
 
@@ -193,7 +193,7 @@ export class ConfigurationManager {
 
     // Server config
     config['server'] = {
-      host: env.HOST || '127.0.0.1',
+      host: env.HOST || '0.0.0.0',
       port: parseInt(env.PORT || '3000', 10),
       nodeEnv: (env.NODE_ENV as 'development' | 'production' | 'test') || 'development',
       logLevel: (env.LOG_LEVEL as 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace') || 'info',
@@ -267,7 +267,7 @@ export class ConfigurationManager {
     };
 
     // Database
-    config['databaseUrl'] = env.DATABASE_URL || 'sqlite:./data/free-search-hub.db';
+    config['databaseUrl'] = env.DATABASE_URL || 'json:./data/free-search-hub.json';
     config['quotaResetDay'] = this.parseNumber(env.QUOTA_RESET_DAY, 1);
 
     return config;

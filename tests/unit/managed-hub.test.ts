@@ -364,7 +364,7 @@ describe('HTTP e operação persistente do Hub', () => {
     // Sessão válida com cookie
     const verified = await server.inject({ url, headers: { cookie } });
     expect(verified.statusCode).toBe(200);
-    expect(verified.json()).toEqual({ authenticated: true, username: 'admin' });
+    expect(verified.json()).toEqual({ authenticated: true, username: 'admin', role: 'admin' });
     expect(verified.headers['cache-control']).toBe('no-store');
     expect((await server.inject({ url: '/api/discovery/projects', headers: { cookie } })).statusCode).toBe(200);
     const exchange = await server.inject({ method: 'POST', url, headers: { authorization: 'Bearer ' + config.server!.adminApiKey } });

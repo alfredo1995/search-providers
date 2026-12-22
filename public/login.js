@@ -1,4 +1,5 @@
 const loginForm = document.getElementById('loginForm');
+const setupForm = document.getElementById('setupForm');
 const registerForm = document.getElementById('registerForm');
 const passwordInput = document.getElementById('password');
 const togglePassword = document.getElementById('togglePassword');
@@ -97,3 +98,31 @@ adminKeyForm.addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+
+if (setupForm) {
+  const setupConfirm = document.getElementById('setupConfirmPassword');
+  setupForm.addEventListener('input', () => setupConfirm.setCustomValidity(''));
+  setupForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const { username, password } = setupForm.elements;
+    setupConfirm.setCustomValidity(setupConfirm.value === password.value ? '' : 'As senhas precisam ser iguais.');
+    if (!setupForm.reportValidity()) return;
+    void submitCredentials(setupForm, document.getElementById('setupError'), '/api/admin/setup', {
+      username: username.value.trim().toLowerCase(), password: password.value,
+    });
+  });
+
+  fetch('/api/admin/setup-status')
+    .then(response => response.ok ? response.json() : null)
+    .then(status => {
+      if (!status?.needsSetup) return;
+      setupForm.hidden = false;
+      loginForm.hidden = true;
+      registerForm.hidden = true;
+      document.getElementById('adminKeyLogin').hidden = true;
+      showRegister.hidden = true;
+      document.getElementById('loginTitle').textContent = 'Configurar administrador';
+      setupForm.elements.username.focus();
+    })
+    .catch(() => {});
+}

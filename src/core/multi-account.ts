@@ -27,10 +27,13 @@ export function getDefaultVisibility(ownerId: string, settings?: ManagedSettings
 }
 
 export function getOwnerType(ownerId: string, settings?: ManagedSettings): OwnerType {
-  const policy = settings?.ownerPolicy?.[ownerId];
+  const normalized = ownerId.trim().toLowerCase();
+  const policy = settings?.ownerPolicy?.[normalized] ?? settings?.ownerPolicy?.[ownerId];
   if (policy) return policy.ownerType;
-  if (ownerId === 'alfredo-gomes-1995') return 'admin';
-  if (ownerId === 'netao-freeroll' || ownerId === 'netaofreeroll') return 'neto-freeroll';
+  if (normalized === OWNER_ID || (settings?.ownerLogin?.username && normalized === settings.ownerLogin.username.toLowerCase())) {
+    return 'admin';
+  }
+  if (normalized === 'netao-freeroll' || normalized === 'netaofreeroll') return 'neto-freeroll';
   return 'client';
 }
 

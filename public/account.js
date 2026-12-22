@@ -74,6 +74,16 @@ async function api(path, body, method = 'GET') {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (response.status === 401) {
+    try {
+      const adminSession = await fetch('/api/admin/session', { cache: 'no-store', credentials: 'include' });
+      const data = adminSession.ok ? await adminSession.json() : null;
+      if (data?.authenticated && data?.role === 'admin') {
+        location.replace('/admin');
+        throw new Error('Redirecionando para o painel administrativo.');
+      }
+    } catch (error) {
+      if (error?.message === 'Redirecionando para o painel administrativo.') throw error;
+    }
     location.assign('/login');
     throw new Error('Entre na sua conta de projeto.');
   }

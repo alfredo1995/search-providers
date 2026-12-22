@@ -8,9 +8,9 @@ https://github.com/user-attachments/assets/f4e3ee0a-3da4-4dff-bf5d-d317964ea806
 
 
 
-O SEARCH PROVIDERS é uma plataforma de pesquisa e descoberta da web **Plug & Play** para aplicações. O usuário cria uma conta, recebe automaticamente seu projeto, uma API Key individual e acesso aos provedores compartilhados elegíveis. Pode conectar suas próprias chaves (BYOK) e pesquisar usando uma única chave do SEARCH PROVIDERS — o orquestrador gerencia provedores, cotas, fallback, descoberta, telemetria e recuperação operacional.
+O **SEARCH PROVIDERS** é um **Free Search & Crawl Gateway** independente e **Plug & Play** para aplicações, com roteamento inteligente estritamente gratuito (`free-only`) para operações de **Search, Crawl, Scrape, Extract e Map**. O usuário cria uma conta, recebe automaticamente seu projeto, uma API Key individual e acesso aos provedores compartilhados elegíveis. Pode conectar suas próprias chaves (BYOK) e operar usando uma única chave — o gateway gerencia provedores, cotas, cache, deduplicação single-flight, fallback, descoberta, telemetria, proteção SSRF e recuperação operacional.
 
-[Painel em produção](https://search-providers.ag7.workers.dev) · [Guia de operação](./OPERACAO.md) · [Estado operacional](./PROJECT_STATUS.md)
+[Painel em produção](https://search-providers.ag7.workers.dev) · [Gateway `/v1/*`](./docs/GATEWAY.md) · [Guia de operação](./OPERACAO.md) · [Estado operacional](./PROJECT_STATUS.md)
 
 ## Arquitetura
 
@@ -104,7 +104,7 @@ O painel administrativo inclui **Contas de provedor** para múltiplas chaves por
 
 ## Fluxo de pesquisa
 
-A API valida a chave e a consulta. O fluxo automático filtra provedores pela categoria, estado, política de custo, cotas, cooldown e circuit breaker. A ordem efetiva considera a prioridade configurada e sinais operacionais. Uma busca com `options.provider` usa somente o provedor selecionado e segue sem cache.
+A API valida a chave e a consulta. O fluxo automático filtra provedores pela categoria, estado, política de custo, cotas, cooldown e circuit breaker. A ordem efetiva considera a prioridade configurada e sinais operacionais. Buscas com `options.provider` usam o provedor selecionado e **participam do cache** com chave normalizada (incluindo provedor, parâmetros e espaços colapsados) e deduplicação single-flight para requisições concorrentes idênticas.
 
 ```mermaid
 flowchart TD
@@ -189,6 +189,25 @@ Defina `FSH_CONSUMER_KEY` no ambiente do terminal com a chave de consumo antes d
 | `GET /api/discovery/status` | Consultar o estado da descoberta |
 | `POST /api/discovery/run` | Executar o projeto vinculado à chave |
 | `POST /api/feedback` | Registrar feedback sobre um resultado entregue à mesma chave |
+
+### API Gateway `/v1/*` (OpenAPI 3.1.0)
+
+| Rota | Autenticação | Finalidade |
+| --- | --- | --- |
+| `GET /v1/health` | Pública | Saúde do gateway e disponibilidade das 5 operações |
+| `GET /v1/openapi.json` | Pública | Especificação OpenAPI 3.1.0 completa |
+| `POST /v1/search` | Chave / Sessão | Pesquisa web `free-only` com cache e fallback |
+| `POST /v1/scrape` | Chave / Sessão | Extração limpa de conteúdo HTTP público (`free-http`, SSRF-safe) |
+| `POST /v1/map` | Chave / Sessão | Mapeamento de URLs via sitemap e links internos |
+| `POST /v1/crawl` | Chave / Sessão | Crawl BFS limitado por profundidade, páginas e duração |
+| `POST /v1/extract` | Chave / Sessão | Extração estruturada (seletores CSS, JSON-LD, OpenGraph) |
+| `GET /v1/providers` | Chave / Sessão | Inventário dos 53 provedores, capacidades e motor local `free-http` |
+| `GET /v1/quotas` | Chave / Sessão | Cotas separadas por unidade e renovações |
+| `GET /v1/usage` | Chave / Sessão | Consumo isolado por cliente e economia estimada por cache |
+| `GET /v1/free-tiers/catalog` | Chave / Sessão | Catálogo auditável de franquias gratuitas (sem cadastro automático) |
+| `GET /v1/free-tiers/monitor` | Chave / Sessão | Monitoramento periódico (cache 24h) de deriva e quarentena |
+
+SDKs sem dependências externas: [TypeScript](./sdk/typescript/search-providers-client.ts) · [Python](./sdk/python/search_providers_client.py) · [Documentação do Gateway](./docs/GATEWAY.md)
 
 ### Uso como pacote TypeScript
 

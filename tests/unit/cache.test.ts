@@ -184,6 +184,44 @@ describe('SearchEngine — cache', () => {
       expect(second.fromCache).toBe(true);
       expect(vi.mocked(mockProvider.search)).toHaveBeenCalledTimes(1);
     });
+
+    it('normalises internal whitespace and caches explicit provider queries', async () => {
+      await buildEngine();
+
+      const first = await engine.search({ query: '  free   search   gateway ', options: { provider: 'duckduckgo' } });
+      const second = await engine.search({ query: 'free search gateway', options: { provider: 'duckduckgo' } });
+
+      expect(first.fromCache).toBe(false);
+      expect(second.fromCache).toBe(true);
+      expect(vi.mocked(mockProvider.search)).toHaveBeenCalledTimes(1);
+    });
+
+    it('deduplicates concurrent identical searches (single-flight)', async () => {
+      mockProvider = makeMockProvider();
+      let calls = 0;
+      vi.mocked(mockProvider.search).mockImplementation(async () => {
+        calls++;
+        await new Promise(resolve => setTimeout(resolve, 40));
+        return {
+          results: [{ id: '1', title: 'SingleFlight', url: 'https://mock.test/sf', snippet: 'S', source: 'web', provider: 'duckduckgo' }],
+          provider: 'duckduckgo', query: 'concurrent query', tookMs: 40, page: 1, perPage: 10, fromCache: false,
+        };
+      });
+      vi.spyOn(ProviderFactory, 'createProvider').mockReturnValue(mockProvider);
+      const cfg = makeConfig(true, 300);
+      cfg.databaseUrl = `sqlite:${path.join(tmpDir, 'sf.db')}`;
+      engine = new SearchEngine(cfg as any);
+      await engine.initialize();
+
+      const [r1, r2, r3] = await Promise.all([
+        engine.search({ query: 'concurrent query', options: { provider: 'duckduckgo' } }),
+        engine.search({ query: 'concurrent query', options: { provider: 'duckduckgo' } }),
+        engine.search({ query: '  CONCURRENT   QUERY ', options: { provider: 'duckduckgo' } }),
+      ]);
+
+      expect(calls).toBe(1);
+      expect([r1.fromCache, r2.fromCache, r3.fromCache].filter(Boolean)).toHaveLength(2);
+    });
   });
 
   describe('cache disabled', () => {

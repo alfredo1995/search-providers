@@ -10,7 +10,7 @@ import { publicUrl } from '@/utils/public-fetch';
 import { discoveryProductivity } from '@/discovery/productivity';
 import { resolveAppConfig } from '@/config';
 import { getLogger } from '@/utils/logger';
-import { getOwnerType } from '@/core/multi-account';
+import { DEFAULT_OWNER_POLICY, getOwnerType } from '@/core/multi-account';
 import type { AppConfig } from '@/types';
 import { supportedAccountUsage } from '@/providers/account-usage';
 import { providerDefinition } from '@/providers/catalog';
@@ -19,6 +19,7 @@ import type { StorageBackend } from '@/storage';
 import { createHubUsage, type UsageTelemetryBinding } from '@/usage/hub';
 import { consumerUsageRoute, usageRoutes } from '@/usage/routes';
 import { createAccountControls, readAccountSession, signAccountSession } from './accounts';
+import { createGatewayRoutes } from '@/gateway/routes';
 
 const logger = getLogger().child({ component: 'api' });
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
@@ -31,6 +32,10 @@ const loginInput = z.object({
   username: z.string().trim().min(1).max(256),
   password: z.string().min(1).max(256),
   adminKey: z.string().max(2048).optional(),
+}).strict();
+const setupInput = z.object({
+  username: z.string().trim().email('Informe um e-mail válido').max(254).toLowerCase(),
+  password: z.string().min(12, 'Use pelo menos 12 caracteres').max(128),
 }).strict();
 const feedbackInput = z.object({
   searchId: z.string().uuid(), url: z.string().url().max(2000), status: feedbackStatus,
@@ -110,7 +115,7 @@ export interface HubRequest {
 }
 
 export type HubMethod = 'GET' | 'POST' | 'PUT' | 'PATCH';
-interface HubReply {
+export interface HubReply {
   code(status: number): HubReply;
   send(payload: unknown): HubReply;
   header(name: string, value: string): HubReply;
@@ -226,7 +231,25 @@ function getClientIp(request: HubRequest): string {
 }
 
 function setSessionCookie(reply: HubReply, token: string, maxAge: number, secure = true) {
-  reply.header('Set-Cookie', `${SESSION_COOKIE_NAME}=${token}; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Path=/; Max-Age=${maxAge}`);
+  const attrs = secure ? 'Secure; SameSite=None; Partitioned' : 'SameSite=Lax';
+  reply.header('Set-Cookie', `${SESSION_COOKIE_NAME}=${token}; HttpOnly; ${attrs}; Path=/; Max-Age=${maxAge}`);
+}
+
+function isSameOriginMutation(request: HubRequest, allowedOrigins: string[]): boolean {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return true;
+  if (request.headers['x-requested-with']) return true;
+  const originHeader = request.headers.origin;
+  const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
+  if (!origin) return true;
+  if (allowedOrigins.includes(origin)) return true;
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const forwardedHost = String(request.headers['x-forwarded-host'] ?? '').split(',')[0]!.trim().toLowerCase();
+    const host = typeof request.headers.host === 'string' ? request.headers.host.trim().toLowerCase() : '';
+    return Boolean((forwardedHost && originHost === forwardedHost) || (host && originHost === host));
+  } catch {
+    return false;
+  }
 }
 
 export async function createHubService(config?: Partial<AppConfig>, options: ServiceOptions = {}) {
@@ -296,31 +319,37 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
 
   function authorize(request: HubRequest) {
     const { path } = request;
-    if (!path.startsWith('/api/')) return;
-    if (['/api/health', '/api/admin/login', '/api/admin/logout', '/api/login', '/api/register'].includes(path)) return;
+    if (!path.startsWith('/api/') && !path.startsWith('/v1/')) return;
+    if (['/api/health', '/api/admin/login', '/api/admin/logout', '/api/admin/setup-status', '/api/admin/setup', '/api/login', '/api/register', '/v1/health', '/v1/openapi.json'].includes(path)) return;
 
     const cookies = parseCookies(request.headers.cookie);
     const sessionToken = cookies[SESSION_COOKIE_NAME];
     const accountRoute = path === '/api/account' || path.startsWith('/api/account/');
     const usagePath = path.startsWith('/api/usage/');
-    const consumerRoute = request.method === 'POST' && ['/api/search', '/api/feedback', '/api/discovery/run'].includes(path)
-      || ['GET', 'HEAD'].includes(request.method) && ['/api/metrics', '/api/sources', '/api/discovery/status', '/api/providers', '/api/consumer/providers'].includes(path)
+    const consumerRoute = request.method === 'POST' && ['/api/search', '/api/feedback', '/api/discovery/run', '/v1/search', '/v1/scrape', '/v1/map', '/v1/crawl', '/v1/extract'].includes(path)
+      || ['GET', 'HEAD'].includes(request.method) && ['/api/metrics', '/api/sources', '/api/discovery/status', '/api/providers', '/api/consumer/providers', '/v1/providers', '/v1/quotas', '/v1/usage', '/v1/free-tiers/catalog', '/v1/free-tiers/monitor'].includes(path)
       || usagePath && consumerUsageRoute(path, request.method);
     const auth = request.headers.authorization;
     const provided = typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
     if (sessionToken) {
+      const session = accountRoute ? null : verifySession(sessionToken, admin());
+      if (session) {
+        if (!provided && !isSameOriginMutation(request, origins())) {
+          return { status: 403, message: 'Origem da requisição inválida' };
+        }
+        request.session = session;
+        return;
+      }
       const account = readAccountSession(sessionToken, getSessionSecret(admin()));
       if (account && projectAccount(account)) {
+        if (!provided && !isSameOriginMutation(request, origins())) {
+          return { status: 403, message: 'Origem da requisição inválida' };
+        }
         request.account = account;
         if (accountRoute || (consumerRoute && !provided)) {
           request.consumer = account;
           return;
         }
-      }
-      const session = accountRoute ? null : verifySession(sessionToken, admin());
-      if (session) {
-        request.session = session;
-        return;
       }
     }
 
@@ -369,7 +398,8 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
       const credentials = getAdminCredentials();
       const owner = hub.managedSettings().ownerLogin;
       const environmentAdmin = credentials && equal(input.username, credentials.username) && equal(input.password, credentials.password);
-      const ownerAdmin = owner && equal(input.username.toLowerCase(), owner.username) && equal(input.adminKey, admin())
+      const ownerAdmin = owner && equal(input.username.toLowerCase(), owner.username)
+        && (!input.adminKey || equal(input.adminKey, admin()))
         && await accounts.matchesPassword(input.password, owner.password);
       if (environmentAdmin || ownerAdmin) {
         success = true;
@@ -391,6 +421,42 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     }
     return reply.code(401).send({ message: 'Credenciais inválidas' });
   }
+  let setupPending = false;
+  const needsAdminSetup = () => !getAdminCredentials() && !hub.managedSettings().ownerLogin;
+  server.get('/api/admin/setup-status', async () => ({ needsSetup: needsAdminSetup() }));
+  server.post('/api/admin/setup', async (request, reply) => {
+    if (!isSameOriginMutation(request, origins())) {
+      return reply.code(403).send({ message: 'Origem da requisição inválida' });
+    }
+    if (!needsAdminSetup() || setupPending) {
+      return reply.code(409).send({ message: 'O administrador já está configurado.' });
+    }
+    const input = setupInput.parse(request.body);
+    setupPending = true;
+    try {
+      const password = await accounts.hashPassword(input.password);
+      await hub.updateSettings(saved => {
+        if (saved.ownerLogin || getAdminCredentials()) {
+          throw httpError('O administrador já está configurado.', 409);
+        }
+        return {
+          ...saved,
+          ownerLogin: { username: input.username, password },
+          ownerPolicy: {
+            ...DEFAULT_OWNER_POLICY,
+            ...(saved.ownerPolicy ?? {}),
+            [input.username]: { defaultProviderVisibility: 'PRIVATE', ownerType: 'admin' },
+          },
+        };
+      });
+      const sessionData = { username: input.username, exp: Date.now() + SESSION_TTL_SECONDS * 1000 };
+      const signedToken = signSession(sessionData, admin());
+      setSessionCookie(reply, signedToken, SESSION_TTL_SECONDS, sessionSecure(request));
+      return reply.code(201).send({ authenticated: true, username: input.username, role: 'admin' });
+    } finally {
+      setupPending = false;
+    }
+  });
   server.post('/api/admin/login', (request, reply) => login(request, reply, false));
   server.post('/api/login', (request, reply) => login(request, reply, true));
   server.post('/api/register', async (request, reply) => {
@@ -398,7 +464,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     if (!accounts.reserveSignup(getClientIp(request))) {
       throw httpError('Limite de cadastros atingido. Tente novamente na próxima hora.', 429);
     }
-    if (['admin', 'administrador', getAdminCredentials()?.username.toLowerCase()].includes(username)) {
+    if (['admin', 'administrador', getAdminCredentials()?.username.toLowerCase(), hub.managedSettings().ownerLogin?.username.toLowerCase()].includes(username)) {
       throw httpError('Escolha outro nome de usuário', 409);
     }
     if (hub.managedSettings().consumers?.some(row => row.id === username)) {
@@ -481,7 +547,7 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
 
   server.get('/api/admin/session', async request => {
     if (request.session) {
-      return { authenticated: true, username: request.session.username };
+      return { authenticated: true, username: request.session.username, role: 'admin' };
     }
     if (request.account) return { authenticated: false, projectAccount: true };
     return { authenticated: false };
@@ -981,12 +1047,22 @@ export async function createHubService(config?: Partial<AppConfig>, options: Ser
     audit: (hub.managedSettings().audit ?? []).slice(-50) }));
   server.put('/api/admin/owner-login', async request => {
     const auth = request.headers.authorization;
-    if (typeof auth !== 'string' || !equal(auth, `Bearer ${admin()}`)) throw httpError('Informe a chave administrativa', 403);
-    const input = z.object({ username: z.string().email().max(254).toLowerCase(), password: z.string().min(4).max(128) })
+    if (!request.session && (typeof auth !== 'string' || !equal(auth, `Bearer ${admin()}`))) {
+      throw httpError('Informe a chave administrativa', 403);
+    }
+    const input = z.object({ username: z.string().email().max(254).toLowerCase(), password: z.string().min(12).max(128) })
       .strict().parse(request.body);
     const password = await accounts.hashPassword(input.password);
-    await hub.updateSettings(saved => ({ ...saved, ownerLogin: { username: input.username, password } }));
-    return { username: input.username, requiresAdminKey: true };
+    await hub.updateSettings(saved => ({
+      ...saved,
+      ownerLogin: { username: input.username, password },
+      ownerPolicy: {
+        ...DEFAULT_OWNER_POLICY,
+        ...(saved.ownerPolicy ?? {}),
+        [input.username]: { defaultProviderVisibility: 'PRIVATE', ownerType: 'admin' },
+      },
+    }));
+    return { username: input.username, requiresAdminKey: false };
   });
   server.get('/api/admin/consumers', async () => ({
     consumers: (hub.managedSettings().consumers ?? []).filter(row => !row.removedAt)
@@ -1381,6 +1457,16 @@ server.patch('/api/admin/consumers/:id', async request => {
     await discovery.close();
     await hub.shutdown();
   };
+  routes.push(...createGatewayRoutes({
+    hub,
+    reserveConsumerUse: reserveProjectUse,
+    releaseConsumerUse: releaseProjectUse,
+    consumerQuota: async id => {
+      const consumer = consumerById(id);
+      if (!consumer || !(consumer.password || consumer.dailySearchLimit)) return null;
+      return accounts.quota(id, consumer.dailySearchLimit);
+    },
+  }));
   return { routes, authorize, origins, close, discovery, usage, probeDue: () => hub.probeDue() };
 }
 
