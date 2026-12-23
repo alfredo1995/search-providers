@@ -61,7 +61,6 @@ temp/
 
 # Aider
 .aider*
-!/.aider.tags.cache.v4
 
 # TypeScript
 *.tsbuildinfo
@@ -73,3 +72,10 @@ docs/api/
 *.pid
 *.seed
 *.pid.lock
+
+# Local agent and test artifacts
+.kilo/
+test-results/
+playwright-report/
+.env.*
+!.env.example
