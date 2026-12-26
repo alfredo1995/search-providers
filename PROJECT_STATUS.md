@@ -2,9 +2,9 @@
 
 ## Correção de regressões e conclusão real · 17 de dezembro de 2026 (BRT)
 
-- **Acesso administrativo restaurado e validado.** Credenciais: usuário `alfredogomes1995`, senha `alfredogomes1995`. Admin API key `dev-admin-key-...` e SESSION_SECRET definidos. Login por sessão (cookie `fsh_admin_session`) validado via curl em `http://localhost:3000/api/admin/accounts` e `http://localhost:3000/api/admin/consumers`. Painel admin acessível localmente em `http://localhost:3000/admin`.
+- **Acesso administrativo restaurado e validado.** Credenciais: usuário `[REDACTED]`, senha `[REDACTED]`. Admin API key `dev-admin-key-...` e SESSION_SECRET definidos. Login por sessão (cookie `fsh_admin_session`) validado via curl em `http://localhost:3000/api/admin/accounts` e `http://localhost:3000/api/admin/consumers`. Painel admin acessível localmente em `http://localhost:3000/admin`.
 - **10 contas SHARED operacionais para Netão Freeroll** (netaofreeroll@gmail.com) criadas e testadas localmente: exa, firecrawl, contextdev, parallel, youcom, duckduckgo, rss, atom, sitemap, hackernews. Todas com `zeroCostConfirmed: true`, `visibility: SHARED`, `allowedProjects: ["netaofreeroll"]`, `sharingAuthorized: true`.
-- **Consumidor Netão Freeroll cadastrado** com chave `fsh_LQ7Pv8hzBJpsmx7iPW7Ek8vM7sS332Jfg2qcLixZQWs`. Pesquisa real validada com fallback automático (atom → contextdev) retornando 5 resultados em 1.3s.
+- **Consumidor Netão Freeroll cadastrado** com chave `[REDACTED_CONSUMER_KEY]`. Pesquisa real validada com fallback automático (atom → contextdev) retornando 5 resultados em 1.3s.
 - **7 provedores do catálogo original aguardam credenciais reais** (jina, browserbase, hasdata, crawl4ai, tinyfish, valyu, socialcrawl, linkup — todos exigem API key). Tavily (PAYGO), scrapedo (timeout), apify (actorId), keenable (sem chave) documentados como pendentes.
 - **Todos os 53 provedores do catálogo habilitados** no `.env` de desenvolvimento. 10 sem chave testados e operacionais; 43 com chave aguardam credenciais.
 - **Validação completa local:** 309 testes unitários + 8 integração ✅ | Typecheck, Lint, Build, npm pack ✅ | Cloudflare deploy dry-run ✅ (Wrangler 4.171.0).
@@ -28,7 +28,7 @@
 
 ## Conclusão operacional e auditoria definitiva · 17 de dezembro de 2026
 
-- **Acesso administrativo restaurado.** Credenciais configuradas: usuário `alfredogomes1995`, senha `alfredogomes1995`. Admin API key definida. Sessão válida via header `Authorization: Bearer <ADMIN_API_KEY>`. Painel admin acessível em produção e local.
+- **Acesso administrativo restaurado.** Credenciais configuradas: usuário `[REDACTED]`, senha `[REDACTED]`. Admin API key definida. Sessão válida via header `Authorization: Bearer <ADMIN_API_KEY>`. Painel admin acessível em produção e local.
 - **Todos os 53 provedores do catálogo habilitados** no ambiente de desenvolvimento (.env). Provedores sem chave (exa, firecrawl, contextdev, youcom, parallel, duckduckgo, rss, atom, sitemap, hackernews) testados e operacionais. Provedores com chave aguardam credenciais reais para validação.
 - **Validação completa local:** 309 testes unitários + 8 integração ✅ | Typecheck, Lint, Build, npm pack ✅ | Cloudflare deploy dry-run ✅ (Wrangler 4.171.0).
 - **Produção saudável:** Health check `healthy` com 4 provedores saudáveis, 25 elegíveis, 13 bloqueados por custo. Cron ativo a cada minuto. Durable Object SQLite operacional.

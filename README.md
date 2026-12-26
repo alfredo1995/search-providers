@@ -1,6 +1,18 @@
-# SEARCH PROVIDERS
+# Search Providers
 
+**Open-source free-tier quota router for Search & Crawl.**
 
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg) ![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6) ![Self-hosted](https://img.shields.io/badge/Self--hosted-ready-brightgreen)
+
+O Search Providers é uma plataforma open source de roteamento de cotas gratuitas para busca e crawling. Uma API unificada seleciona provedores elegíveis, distribui consultas conforme a capacidade disponível, reaproveita respostas em cache e alterna automaticamente entre provedores quando ocorre uma falha ou esgotamento de cota.
+
+An open-source, self-hostable gateway for search, crawling, scraping, extraction and URL mapping, with free-tier quota management, provider fallback, caching and a unified API. External provider quotas and terms may change. The gateway does not provide unlimited free access to third-party services.
+
+**[Quick start](#executar-localmente) · [API Gateway](./docs/GATEWAY.md) · [Provider catalog](./PROVIDERS.md) · [Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md)**
+
+> Status: projeto de código aberto disponível para instalação local e contribuições. A operação da instância pública e suas cotas não são garantidas. Priorize uma instalação própria com credenciais de sua titularidade.
+
+## Demonstração
 
 https://github.com/user-attachments/assets/f4e3ee0a-3da4-4dff-bf5d-d317964ea806
 
@@ -10,7 +22,7 @@ https://github.com/user-attachments/assets/f4e3ee0a-3da4-4dff-bf5d-d317964ea806
 
 O **SEARCH PROVIDERS** é um **Free Search & Crawl Gateway** independente e **Plug & Play** para aplicações, com roteamento inteligente estritamente gratuito (`free-only`) para operações de **Search, Crawl, Scrape, Extract e Map**. O usuário cria uma conta, recebe automaticamente seu projeto, uma API Key individual e acesso aos provedores compartilhados elegíveis. Pode conectar suas próprias chaves (BYOK) e operar usando uma única chave — o gateway gerencia provedores, cotas, cache, deduplicação single-flight, fallback, descoberta, telemetria, proteção SSRF e recuperação operacional.
 
-[Painel em produção](https://search-providers.ag7.workers.dev) · [Gateway `/v1/*`](./docs/GATEWAY.md) · [Guia de operação](./OPERACAO.md) · [Estado operacional](./PROJECT_STATUS.md)
+[Instância de referência (operação não garantida)](https://search-providers.ag7.workers.dev) · [Gateway `/v1/*`](./docs/GATEWAY.md) · [Guia de operação](./OPERACAO.md) · [Estado operacional](./PROJECT_STATUS.md)
 
 ## Arquitetura
 
@@ -61,9 +73,9 @@ flowchart LR
 
 O armazenamento do Hub conserva configurações, cache, cotas, histórico de pesquisas, projetos, execuções e fontes. O Usage Monitor reúne consumo, limites, renovações, alertas e custos registrados por serviço ou projeto. [Usage Monitor](./USAGE_MONITOR.md)
 
-## Onboarding Plug & Play
+## Onboarding Plug & Play (instância configurada)
 
-1. **Criar conta** em [/login](https://search-providers.ag7.workers.dev/login) — o sistema provisiona automaticamente:
+1. **Criar conta** no painel da sua instância (`/login`) — o sistema provisiona automaticamente:
    - Conta e perfil do usuário
    - Projeto inicial com descoberta configurada
    - API Key individual (`fsh_...`)
@@ -151,7 +163,22 @@ As sementes podem incluir feeds RSS, Atom e sitemaps. A pontuação considera re
 
 ## Executar localmente
 
-Requer Node.js 20 ou superior e npm. No PowerShell, a partir da raiz do repositório:
+Requer Node.js 20 ou superior e npm. Clone o repositório e abra o diretório:
+
+```bash
+git clone https://github.com/alfredo1995/search-providers.git
+cd search-providers
+```
+
+Em Linux ou macOS:
+
+```bash
+[ -f .env ] || cp .env.example .env
+npm ci
+npm run dev:admin
+```
+
+No PowerShell:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
@@ -244,6 +271,10 @@ npm.cmd run cloud -- deploy --dry-run
 
 A integração consulta provedores reais. Para validar com dados existentes, use uma cópia isolada da base. Consulte as evidências de operação e os detalhes de hospedagem em [PROJECT_STATUS.md](./PROJECT_STATUS.md) e [OPERACAO.md](./OPERACAO.md).
 
+## Contribuições
+
+Contribuições são bem-vindas. Consulte [CONTRIBUTING.md](./CONTRIBUTING.md) para preparar alterações, adicionar adaptadores, testar localmente e abrir pull requests. Para vulnerabilidades, siga [SECURITY.md](./SECURITY.md).
+
 ## Licença
 
-[MIT](./LICENSE)
+[MIT](./LICENSE). O código licenciado pode ser usado, modificado e redistribuído conforme os termos da licença. APIs, conteúdo, marcas e serviços de terceiros mantêm seus respectivos termos e limites de uso.

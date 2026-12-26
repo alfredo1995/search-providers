@@ -52,7 +52,7 @@
 |---|---|
 | **ID** | netaofreeroll |
 | **Label** | Netão Freeroll |
-| **API Key** | fsh_LQ7Pv8hzBJpsmx7iPW7Ek8vM7sS332Jfg2qcLixZQWs |
+| **API Key** | [REDACTED_CONSUMER_KEY] |
 | **Criado em** | 2026-12-17T06:52:03.715Z |
 
 ---
@@ -86,7 +86,7 @@
 ## Conclusão Operacional e Auditoria Definitiva (2026-12-17)
 
 ### Acesso Administrativo Restaurado
-- ✅ Credenciais configuradas: usuário `alfredogomes1995`, senha `alfredogomes1995`
+- ✅ Credenciais configuradas: usuário `[REDACTED]`, senha `[REDACTED]`
 - ✅ Admin API key definida no ambiente
 - ✅ Sessão válida via header `Authorization: Bearer <ADMIN_API_KEY>`
 - ✅ Painel admin acessível em produção: https://search-providers.ag7.workers.dev/admin
@@ -122,7 +122,7 @@ Conforme regra permanente para todos os projetos:
 - Aplicação: SEARCH PROVIDERS
 - URL produção: https://search-providers.ag7.workers.dev
 - URL login admin: https://search-providers.ag7.workers.dev/admin
-- Usuário: alfredogomes1995
+- Usuário: [REDACTED]
 - E-mail: (cadastrado no cofre de credenciais)
 - Referência senha: Cofre seguro acessível ao proprietário
 - Chaves admin: ADMIN_API_KEY, SESSION_SECRET no cofre

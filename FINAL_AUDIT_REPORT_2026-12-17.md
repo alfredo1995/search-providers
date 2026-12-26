@@ -161,7 +161,7 @@ DEFAULT_OWNER_POLICY = {
 
 | Risco | Severidade | Localização | Status |
 |-------|------------|-------------|--------|
-| ADMIN_USERNAME/ADMIN_PASSWORD iguais (`alfredogomes1995`) | 🔴 Crítico | `.env`, `.env.example` | **Não rotacionado** — credencial previsível |
+| ADMIN_USERNAME/ADMIN_PASSWORD iguais (`[REDACTED]`) | 🔴 Crítico | `.env`, `.env.example` | **Não rotacionado** — credencial previsível |
 | ADMIN_API_KEY hardcoded no `.env` (`dev-admin-key-...`) | 🔴 Crítico | `.env` | **Não rotacionado** — padrão de desenvolvimento |
 | SESSION_SECRET hardcoded (`dev-session-secret-...`) | 🔴 Crítico | `.env` | **Não rotacionado** — deve ser ≥32 chars aleatórios |
 | `FREE_SEARCH_HUB_ZERO_COST_ONLY=false` no `.env` | 🟡 Médio | `.env` | Permite provedores pagos em dev |
@@ -231,7 +231,7 @@ DEFAULT_OWNER_POLICY = {
 
 | Consumer ID | Label | API Key | Daily Limit | Status | Provedores Acessíveis |
 |-------------|-------|---------|-------------|--------|----------------------|
-| netaofreeroll | Netão Freeroll | `fsh_LQ7Pv8hzBJpsmx7iPW7Ek8vM7sS332Jfg2qcLixZQWs` | 20 | Ativo | 10 SHARED keyless locais |
+| netaofreeroll | Netão Freeroll | `[REDACTED_CONSUMER_KEY]` | 20 | Ativo | 10 SHARED keyless locais |
 | senha-freeroll-poker | Senha Freeroll Poker | (chave própria) | 20 | Ativo | Produção: 13 SHARED operacionais |
 | job-agent-ai | Job Agent AI | (chave própria) | 20 | Ativo | Produção: 13 SHARED operacionais |
 | alfredo-gomes-1995 | Alfredo | (chave própria) | 20 | Ativo | PRIVATE por padrão |
@@ -405,7 +405,7 @@ Status: ✅ FUNCIONAL
 
 | # | Risco | Severidade | Ação Requerida |
 |---|-------|------------|----------------|
-| 1 | Admin credentials previsíveis (user=pass=alfredogomes1995) | 🔴 Crítico | Rotacionar com autorização |
+| 1 | Admin credentials previsíveis (user=pass=[REDACTED]) | 🔴 Crítico | Rotacionar com autorização |
 | 2 | ADMIN_API_KEY e SESSION_SECRET hardcoded em `.env` | 🔴 Crítico | Gerar secrets aleatórios ≥32 bytes |
 | 3 | BYOK_ENCRYPTION_KEY não verificado em produção | 🟡 Médio | Confirmar se definido no Worker secrets |
 | 4 | 13 contas `cost_blocked` em produção com credenciais reais | 🟡 Médio | Confirmar `zeroCostConfirmed` ou revogar |

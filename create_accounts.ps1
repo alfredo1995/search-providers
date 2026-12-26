@@ -1,5 +1,9 @@
+if ([string]::IsNullOrWhiteSpace($env:ADMIN_API_KEY)) {
+    throw "Set ADMIN_API_KEY in the local environment before running this script."
+}
+
 $headers = @{ 
-    "Authorization" = "Bearer dev-admin-key-12345678901234567890123456789012"
+    "Authorization" = "Bearer $env:ADMIN_API_KEY"
     "Content-Type" = "application/json"
 }
 

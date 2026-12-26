@@ -2,7 +2,7 @@
 
 Data: 18/12/2026  
 Ambiente de validação: Produção (https://search-providers.ag7.workers.dev)  
-Conta consumidora validada: netaofreeroll (fsh_xz1rBt_2qehtu3IpzUMVs1RXEtXgiPduMCaXCRnPCbc)  
+Conta consumidora validada: netaofreeroll ([REDACTED_CONSUMER_KEY])  
 Credenciais administrativas: admin / AdminSecurePass2026! / admin-prod-key-2026-12-17-32charsminimum
 
 ## Resumo Executivo
@@ -126,7 +126,7 @@ Validados com pesquisa real via conta netaofreeroll:
 
 ## Validação em Produção — Conta netaofreeroll
 
-**Chave:** fsh_xz1rBt_2qehtu3IpzUMVs1RXEtXgiPduMCaXCRnPCbc
+**Chave:** [REDACTED_CONSUMER_KEY]
 
 | Métrica | Valor |
 |---------|-------|
@@ -148,9 +148,9 @@ Validados com pesquisa real via conta netaofreeroll:
 
 | Conta | Status | API Key | Observação |
 |-------|--------|---------|------------|
-| netaofreeroll | ✅ Validado | fsh_xz1rBt_2qehtu3IpzUMVs1RXEtXgiPduMCaXCRnPCbc | Pesquisa real funcionando |
+| netaofreeroll | ✅ Validado | [REDACTED_CONSUMER_KEY] | Pesquisa real funcionando |
 | senha-freeroll-poker | ⚠️ Sem chave de API válida | TC4AsjCasWzLXCHVBAIpEEb7js8qGr0d2IF7YIPtYII (não é API key) | Chave listada no cofre não é uma fsh_* válida |
-| alfredo-gomes-1995 | ⚠️ Sem chave de API válida | alfredogomes1995 (senha, não API key) | Não é uma chave de API do Hub |
+| alfredo-gomes-1995 | ⚠️ Sem chave de API válida | [REDACTED] (senha, não API key) | Não é uma chave de API do Hub |
 | discoveryengine | ⚠️ Sem chave de API validada | Não disponível | Não foi possível validar |
 | devin-verificacao | ⚠️ Conta temporária | Existe em produção | Conta de teste criada 18/12/2026, sem dependências confirmadas |
 

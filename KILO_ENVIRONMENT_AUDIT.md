@@ -82,8 +82,8 @@
 
 ### Authentication
 - ADMIN_API_KEY=dev-admin-key-... ✅ (32+ chars)
-- ADMIN_USERNAME=alfredogomes1995 ✅
-- ADMIN_PASSWORD=alfredogomes1995 ✅
+- ADMIN_USERNAME=[REDACTED] ✅
+- ADMIN_PASSWORD=[REDACTED] ✅
 - SESSION_SECRET=dev-session-secret-... ✅ (32+ chars)
 
 ### Provider Keys
